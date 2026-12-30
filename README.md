@@ -23,29 +23,28 @@ Seelen's own styles. None were taken on a real laptop yet.
 | `chrome-theme/` | A dark ink band for Chrome and a paper new tab page | Stage 2 |
 | `title-bar/` | Ink-drop pictures for minimize, maximize, restore and close | Stage 7 |
 | `docs/title-bar.md` | How to give every window the dark, thin bar | Stage 2 |
+| `setup/` | Makes the one-file Ondah Setup | Any time |
 | `tools/` | Checks the theme against Seelen's source and draws the pictures above | Any time |
 
 ## Put it on
 
-1. Install Seelen UI from the Microsoft Store, version 2.8.13 or later, and open it once.
-2. On this page choose **Code**, then **Download ZIP**, and unzip it.
-3. In that folder, right-click an empty spot, choose **Open in Terminal**, and run:
+Open **Ondah-Setup.exe**. It has everything inside: Seelen UI, Ondah and the Node it runs on.
 
-   ```
-   powershell -ExecutionPolicy Bypass -File .\install.ps1
-   ```
+1. Windows may say it protected your PC, because the file isn't signed. Choose **More info**, then **Run anyway**.
+2. Setup copies your `Inbox`, `Todo`, `Keep` and `Read` folders to `Ondah backup` in your user folder, installs
+   Seelen UI if it is missing (Windows asks for permission once), adds Ondah and turns it on.
+3. Seelen asks once for each kind of thing Ondah's parts may do. Choose **Allow**.
 
-   Add `-LookOnly` at the end to put on the theme without Home and Memo. Those two need
-   [Node](https://nodejs.org) 20 or later. **Back up your notes folder before the first time.**
+**To go back:** the shortcut **Back to normal Windows** on the desktop closes it all until you next sign in or choose
+**Turn Ondah on** in the Start menu. To take it off for good, remove **Ondah** in Windows Settings under Apps. If the
+screen is ever stuck, press Ctrl + Shift + Esc, choose **Run new task** and type `explorer`.
 
-4. Restart Seelen UI. In its settings, turn on the theme **Ondah**, then the widgets
-   **Ondah Home**, **Memo**, **Study**, **Sticky notes**, **Find** and **All windows**. Turn off **Seasonal events**, which
-   swaps the look on some days.
-5. For Chrome: open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**
-   and pick the `chrome-theme` folder. Keep that folder; Chrome reads it from there.
-6. For the thin dark bar on every window, follow [docs/title-bar.md](docs/title-bar.md).
+Two extras are still by hand: the [thin dark bar on every window](docs/title-bar.md), and the Chrome look (in
+`chrome://extensions` turn on **Developer mode**, choose **Load unpacked**, pick `chrome-theme`).
 
 Day and night follow the Windows light and dark setting.
+
+To make the Setup file yourself, see `setup/build.sh`. From this folder without Setup, `install.ps1` still works.
 
 ## Home and Memo
 
@@ -159,9 +158,8 @@ Your settings are in `%APPDATA%\Ondah\settings.json`.
 
 ## Take it off
 
-- **Ondah:** run `powershell -ExecutionPolicy Bypass -File .\install.ps1 -Remove`, then restart Seelen UI. Your notes and settings stay.
-- **Everything:** quit Seelen UI. The normal Windows taskbar comes back.
-- **Chrome:** Settings, Appearance, **Reset to default**.
+Remove **Ondah** in Windows Settings, under Apps. It asks whether Seelen UI should go too. Your notes stay.
+Without Setup: `powershell -ExecutionPolicy Bypass -File .\install.ps1 -Remove`.
 
 ## Not tried yet
 
@@ -174,6 +172,8 @@ Nothing here has run on a real Windows laptop. What has been checked:
   also when the connection drops at any point. Not yet with your real online copy, or with Windows locking the code.
 - The real Claude Code ran a job against a stand-in for the AI service. It had only the notes reader.
 - `install.ps1` works with stand-in folders.
+- The Setup file holds the right files, and its script handles a new laptop, one that has Seelen, an old Seelen, a refused
+  permission and unreadable settings, with stand-ins for Windows. The Setup window itself has not been opened yet.
 
 The branch `windows-test` runs all of it on a real Windows machine at GitHub, once Actions can run
 for this account.

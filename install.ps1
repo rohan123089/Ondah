@@ -3,7 +3,8 @@
 #   .\install.ps1 -Notes "D:\Kula"    the same, saying where your notes are
 #   .\install.ps1 -LookOnly           only the theme, without Home and Memo
 #   .\install.ps1 -Remove             take it off. Your notes and settings stay
-param([string]$Notes = '', [switch]$LookOnly, [switch]$Remove)
+# Ondah Setup passes -Node, its own copy of Node, and -Quiet, so nothing waits for an answer nobody can give.
+param([string]$Notes = '', [switch]$LookOnly, [switch]$Remove, [string]$Node = '', [switch]$Quiet)
 $ErrorActionPreference = 'Stop'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $app = Join-Path $env:LOCALAPPDATA 'Ondah'
@@ -40,10 +41,10 @@ if ($Remove) {
     }
     Remove-ItemProperty $run -Name 'Ondah' -ErrorAction SilentlyContinue
     Stop-Helper
-    $node = (Get-Command node -ErrorAction SilentlyContinue).Source
-    if ($node -and (Test-Path -LiteralPath $helper)) { & $node $helper --unblock }
+    if (-not $Node) { $Node = (Get-Command node -ErrorAction SilentlyContinue).Source }
+    if ($Node -and (Test-Path -LiteralPath $helper)) { & $node $helper --unblock }
     Set-Piece $null $app
-    Write-Host 'Ondah is off. Restart Seelen UI. Your notes and settings are still there.'
+    if (-not $Quiet) { Write-Host 'Ondah is off. Restart Seelen UI. Your notes and settings are still there.' }
     exit 0
 }
 
@@ -60,7 +61,7 @@ if ($LookOnly) {
 
 # ---- Home and Memo need the helper ----
 
-$node = (Get-Command node -ErrorAction SilentlyContinue).Source
+if (-not $Node) { $Node = (Get-Command node -ErrorAction SilentlyContinue).Source }
 $version = if ($node) { [int]((& $node --version).TrimStart('v').Split('.')[0]) } else { 0 }
 if ($version -lt 20) {
     Write-Host 'The look is on, but Home and Memo need Node 20 or later. Get it from https://nodejs.org, then run this again.'
@@ -71,6 +72,7 @@ Stop-Helper
 Set-Piece (Join-Path $PSScriptRoot 'dist\helper') $app
 $answer = & $node $helper --setup $Notes
 if ($LASTEXITCODE -eq 3) {
+    if ($Quiet) { exit 3 }
     $Notes = Read-Host 'Where is your Kula folder? Paste its full path'
     $answer = & $node $helper --setup $Notes
 }
@@ -104,5 +106,6 @@ foreach ($try in 1..20) {
 if (-not $up) { Write-Host "The helper did not start. To see why, run: node `"$helper`""; exit 1 }
 
 Write-Host "Ondah is on, with the notes in $($setup.notes)."
+if ($Quiet) { exit 0 }
 Write-Host 'Restart Seelen UI. In its settings, turn on the Ondah theme, then the widgets Ondah Home, Memo, Study, Sticky notes, Find and All windows.'
 Write-Host "To see Home in a browser instead, run: node `"$helper`" --open"

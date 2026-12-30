@@ -2,3 +2,4 @@ node_modules/
 tools/compile/target/
 __pycache__/
 tools/load/target/
+setup/stage/

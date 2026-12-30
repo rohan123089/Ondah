@@ -1,0 +1,32 @@
+// Turns Ondah on or off in Seelen's own settings file, while Seelen is closed. Everything else in the file stays as it is.
+//   node switches.mjs on|off <settings.json> <where to remember what was there before>
+import fs from "node:fs";
+import path from "node:path";
+
+const THEME = "@ondah/paper", BASE = "@default/theme";
+const WIDGETS = ["home", "memo", "study", "notes", "find", "windows"].map((w) => `@ondah/${w}`);
+const read = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")); } catch (e) { if (e.code === "ENOENT") return null; throw e; } };
+function write(f, value) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(`${f}.new`, JSON.stringify(value, null, 2)); fs.renameSync(`${f}.new`, f); }
+
+const [what, file, memory] = process.argv.slice(2);
+let s;
+try { s = read(file); } catch { console.error("Seelen's settings can't be read, so they were left alone."); process.exit(4); }
+
+if (what === "on") {
+  s ??= {};
+  // Only the first time: an update must not remember Ondah as what was there before.
+  if (!s.activeThemes?.includes(THEME)) write(memory, { activeThemes: s.activeThemes ?? [BASE], seasonEvents: s.seasonEvents ?? true });
+  s.activeThemes = [BASE, THEME];
+  s.seasonEvents = false;
+  s.byWidget ??= {};
+  for (const w of WIDGETS) s.byWidget[w] = { ...s.byWidget[w], enabled: true };
+  write(file, s);
+} else if (what === "off") {
+  if (!s) process.exit(0);
+  const before = (() => { try { return read(memory); } catch { return null; } })();
+  s.activeThemes = before?.activeThemes?.length ? before.activeThemes : (s.activeThemes ?? [BASE]).filter((t) => t !== THEME);
+  if (before) s.seasonEvents = before.seasonEvents;
+  for (const w of WIDGETS) delete s.byWidget?.[w];
+  write(file, s);
+  fs.rmSync(memory, { force: true });
+} else process.exit(2);
