@@ -122,11 +122,11 @@ server.closeAllConnections(); await new Promise((r) => server.close(r));
 await memo.fill("Buy batteries"); await memo.press("Enter");
 await p.getByText("Waiting to save").waitFor();
 await p.evaluate(() => window.dispatchEvent(new Event("focus")));
-await p.getByText("Your notes can't be reached. This is from").waitFor();
+await p.getByText("Your notes can't be reached right now. This is from").waitFor();
 await p.getByRole("heading", { name: "Call home" }).waitFor();
 await new Promise((r) => server.listen(port, "127.0.0.1", r));
 await p.getByText("Your waiting memo is saved").waitFor({ timeout: 20_000 });
-await p.getByText("Your notes can't be reached.").waitFor({ state: "detached" });
+await p.getByText("Your notes can't be reached right now.").waitFor({ state: "detached" });
 assert.equal(get("Todo/To-do.md").match(/Buy batteries/g).length, 1);
 
 const night = await open("/", "dark");

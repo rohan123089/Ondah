@@ -47,12 +47,20 @@ var helper = (() => {
   }
   return { at: location.origin, key: given || old };
 })();
+async function blocked() {
+  if (location.hostname === "127.0.0.1") return false;
+  try {
+    return (await navigator.permissions.query({ name: "loopback-network" })).state !== "granted";
+  } catch {
+    return false;
+  }
+}
 async function ask(method, path, body) {
   let r;
   try {
     r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(2e4) });
   } catch {
-    throw new Off("Your notes can't be reached right now.");
+    throw new Off(await blocked() ? "Home isn't allowed to reach your notes on this laptop. If it asks at the top, choose Allow." : "Your notes can't be reached right now.");
   }
   const answer = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(answer.problem || "Something went wrong."), { status: r.status });

@@ -8080,7 +8080,8 @@ var Vault = class {
   }
   #file(rel) {
     const full = path.resolve(this.#root, rel);
-    if (!full.startsWith(this.#root + path.sep)) throw new Problem("That is outside your notes.", 400);
+    const inside = path.relative(this.#root, full);
+    if (!inside || inside.startsWith("..") || path.isAbsolute(inside)) throw new Problem("That is outside your notes.", 400);
     return full;
   }
   async read(rel) {

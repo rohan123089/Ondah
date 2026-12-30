@@ -47,12 +47,20 @@ var helper = (() => {
   }
   return { at: location.origin, key: given || old };
 })();
+async function blocked() {
+  if (location.hostname === "127.0.0.1") return false;
+  try {
+    return (await navigator.permissions.query({ name: "loopback-network" })).state !== "granted";
+  } catch {
+    return false;
+  }
+}
 async function ask(method, path, body) {
   let r;
   try {
     r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(2e4) });
   } catch {
-    throw new Off("Your notes can't be reached right now.");
+    throw new Off(await blocked() ? "Home isn't allowed to reach your notes on this laptop. If it asks at the top, choose Allow." : "Your notes can't be reached right now.");
   }
   const answer = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(answer.problem || "Something went wrong."), { status: r.status });
@@ -327,7 +335,7 @@ function home(root) {
       planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true };
       parts.push(...planner());
     } else parts.push(...current());
-    if (off && data) parts.push(h("p", { class: "off", role: "status" }, `Your notes can't be reached. This is from ${clockOf(new Date(seen))}. Memos still work and go through later.`));
+    if (off && data) parts.push(h("p", { class: "off", role: "status" }, `${off === true ? "Your notes can't be reached right now." : off} This is from ${clockOf(new Date(seen))}. Memos still work and go through later.`));
     const change = () => now.replaceChildren(...parts);
     if (now.childElementCount) ease(change);
     else change();
@@ -6307,6 +6315,7 @@ var Settings = class {
 // screens/place-seelen.js
 var primary = (all) => all.find((m) => m.is_primary ?? m.isPrimary) ?? all[0];
 async function onDesktop(start) {
+  start();
   const widget = Widget.self;
   await widget.init({ saveAndRestoreLastRect: false });
   const fill = async (all) => {
@@ -6314,10 +6323,9 @@ async function onDesktop(start) {
     if (m) await widget.setPosition(m.rect);
   };
   await fill(await invoke2(SeelenCommand.SystemGetMonitors));
-  await subscribe(SeelenEvent.SystemMonitorsChanged, ({ payload }) => fill(payload));
   await widget.window.setFocusable(true).catch(console.error);
-  start();
   await widget.ready();
+  subscribe(SeelenEvent.SystemMonitorsChanged, ({ payload }) => fill(payload)).catch(console.error);
 }
 
 // screens/home-main.js

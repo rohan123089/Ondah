@@ -5,15 +5,16 @@ const primary = (all) => all.find((m) => m.is_primary ?? m.isPrimary) ?? all[0];
 
 /** Home fills the main screen, behind every window. */
 export async function onDesktop(start) {
+  // First of all, so nothing that goes wrong with the window can keep Home empty.
+  start();
   const widget = Widget.self;
   await widget.init({ saveAndRestoreLastRect: false });
   const fill = async (all) => { const m = primary(all); if (m) await widget.setPosition(m.rect); };
   await fill(await invoke(SeelenCommand.SystemGetMonitors));
-  await subscribe(SeelenEvent.SystemMonitorsChanged, ({ payload }) => fill(payload));
   // Seelen's desktop widgets can't be typed in unless asked for. It stays behind the windows either way.
   await widget.window.setFocusable(true).catch(console.error);
-  start();
   await widget.ready();
+  subscribe(SeelenEvent.SystemMonitorsChanged, ({ payload }) => fill(payload)).catch(console.error);
 }
 
 /** Memo opens over everything with its shortcut, and closes on Escape or when you click away. */

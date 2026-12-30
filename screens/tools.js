@@ -32,11 +32,17 @@ const helper = (() => {
   return { at: location.origin, key: given || old };
 })();
 
+/** Newer browsers ask before a page may reach something on the same computer. */
+async function blocked() {
+  if (location.hostname === "127.0.0.1") return false;
+  try { return (await navigator.permissions.query({ name: "loopback-network" })).state !== "granted"; } catch { return false; }
+}
+
 export async function ask(method, path, body) {
   let r;
   try {
     r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...(body ? { "content-type": "application/json" } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
-  } catch { throw new Off("Your notes can't be reached right now."); }
+  } catch { throw new Off(await blocked() ? "Home isn't allowed to reach your notes on this laptop. If it asks at the top, choose Allow." : "Your notes can't be reached right now."); }
   const answer = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(answer.problem || "Something went wrong."), { status: r.status });
   return answer;

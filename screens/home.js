@@ -67,7 +67,7 @@ export function home(root) {
     else if (planning) parts.push(...planner());
     else if (!data.plan.length) { planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true }; parts.push(...planner()); }
     else parts.push(...current());
-    if (off && data) parts.push(h("p", { class: "off", role: "status" }, `Your notes can't be reached. This is from ${clockOf(new Date(seen))}. Memos still work and go through later.`));
+    if (off && data) parts.push(h("p", { class: "off", role: "status" }, `${off === true ? "Your notes can't be reached right now." : off} This is from ${clockOf(new Date(seen))}. Memos still work and go through later.`));
     const change = () => now.replaceChildren(...parts);
     if (now.childElementCount) ease(change); else change();
   }
