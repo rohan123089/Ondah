@@ -1,0 +1,16 @@
+id: "@ondah/find"
+metadata:
+  displayName: Ondah Find
+  description: Finds open windows, apps, sites, notes and files, and saves the rest as a memo.
+  appTargetVersion: [2, 8, 13]
+icon: PiMagnifyingGlass
+preset: Popup
+instances: Single
+shortcuts:
+  - id: ondah-find
+    command: ["widget", "trigger", "${self.id}"]
+    label: Find or open
+    defaultKeys: ["Alt", "Space"]
+html: !include index.html
+js: !include index.js
+css: !include index.css

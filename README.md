@@ -17,7 +17,7 @@ Seelen's own styles. None were taken on a real laptop yet.
 | Folder | What it is | Used from |
 |---|---|---|
 | `theme/` | The look of the top bar, dock, app menu, Alt+Tab, all windows and small panels | Stage 2 |
-| `screens/`, `widgets/` | Home, Memo, the study bar and sticky notes | Stages 3 and 4 |
+| `screens/`, `widgets/` | Home, Memo, the study bar, sticky notes, Find and All windows | Stages 3 to 5 |
 | `helper/` | The only part that touches your notes. Reachable from this laptop only | Stage 3 |
 | `dist/` | Home, Memo and the helper, built and ready to install | Stage 3 |
 | `chrome-theme/` | A dark ink band for Chrome and a paper new tab page | Stage 2 |
@@ -39,7 +39,7 @@ Seelen's own styles. None were taken on a real laptop yet.
    [Node](https://nodejs.org) 20 or later. **Back up your notes folder before the first time.**
 
 4. Restart Seelen UI. In its settings, turn on the theme **Ondah**, then the widgets
-   **Ondah Home**, **Memo**, **Study** and **Sticky notes**. Turn off **Seasonal events**, which
+   **Ondah Home**, **Memo**, **Study**, **Sticky notes**, **Find** and **All windows**. Turn off **Seasonal events**, which
    swaps the look on some days.
 5. For Chrome: open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**
    and pick the `chrome-theme` folder. Keep that folder; Chrome reads it from there.
@@ -77,6 +77,31 @@ Press **+** at the top of the screen. The first line is the title, and more line
 the name of a note that is already in Keep offers to pin that one. Three is the most. Unpinning
 leaves the note in Keep. Sticky notes and the study bar don't show in shared screens.
 
+## Find or open
+
+Press Alt+Space and type. It looks through open windows, apps, your sites, and the names and words of
+your notes. Enter opens the first one. The last line always saves what you typed as a memo. Notes open
+in Kula. While you study, only your study sites show.
+
+It can also do a few things by name: **All windows**, **Show Home**, **Tidy windows**, **New sticky
+note**, **Back to Windows** and **Exam mode**. Exam mode closes Seelen, Focuser, Handy and Ondah, and
+says if Windhawk is still running. Do a practice run with the exam program before you rely on it.
+
+PowerToys Run also uses Alt+Space. Change one of them if you have both. Seelen asks once before Find
+may open files, and once before it may switch windows. Choose Allow.
+
+Files outside your notes folder aren't searched yet.
+
+## All windows
+
+Press Ctrl+Win+W, or press Win+Tab for Seelen's own. Each space is a shelf. Type to find a window,
+with a large preview beside the list. While you study, only the study shelf shows. The pictures are the
+last ones Seelen took, so a window you haven't looked at for a while can show an older picture.
+
+For the touchpad: Windows Settings, Bluetooth & devices, Touchpad, Advanced gestures. Set the
+three-finger swipe up to a custom shortcut and press Ctrl+Win+W. Set left and right to Seelen's space
+shortcuts, Ctrl+Win+Left and Ctrl+Win+Right.
+
 The helper writes only in `Inbox`, `Todo`, `Read`, `Keep` and `Plan`. It never deletes or renames a
 note. Your settings are in `%APPDATA%\Ondah\settings.json`.
 
@@ -90,7 +115,7 @@ note. Your settings are in `%APPDATA%\Ondah\settings.json`.
 
 Nothing here has run on a real Windows laptop. What has been checked:
 
-- Seelen's own code loads the theme and all four widgets.
+- Seelen's own code loads the theme and all six widgets.
 - The widgets run in Chromium with Seelen's widget library and a stand-in for Seelen itself.
 - Blocking works with Focuser's own command tool, on a scratch list.
 - `install.ps1` works with stand-in folders.

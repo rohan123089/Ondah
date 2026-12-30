@@ -101,5 +101,5 @@ export function memoBox({ hint = "What's on your mind?", onSaved = () => {}, onE
   const tell = (n) => { say(n === 1 ? "Your waiting memo is saved" : `${n} waiting memos are saved`); onSaved(); };
   setInterval(() => { if (kept.get("waiting", []).length) sendWaiting(tell); }, 15_000);
   if (kept.get("waiting", []).length) sendWaiting(tell);
-  return { el, start() { grow(); if (check.hidden) words.focus(); }, back, get checking() { return !check.hidden; } };
+  return { el, fill(text) { if (check.hidden) { words.value = text; kept.set("draft", text); } }, start() { grow(); if (check.hidden) words.focus(); }, back, get checking() { return !check.hidden; } };
 }

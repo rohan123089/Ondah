@@ -239,7 +239,12 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
     if (kept.get("waiting", []).length) sendWaiting(tell);
   }, 15e3);
   if (kept.get("waiting", []).length) sendWaiting(tell);
-  return { el, start() {
+  return { el, fill(text) {
+    if (check.hidden) {
+      words.value = text;
+      kept.set("draft", text);
+    }
+  }, start() {
     grow();
     if (check.hidden) words.focus();
   }, back, get checking() {
@@ -5922,20 +5927,49 @@ var Settings = class {
 
 // screens/place-seelen.js
 var primary = (all) => all.find((m) => m.is_primary ?? m.isPrimary) ?? all[0];
-async function asPopup(start) {
+var poke = (name) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: `@ondah/${name}` } }).catch(console.error);
+var settingsOf = () => invoke2(SeelenCommand.StateGetSettings);
+var WM = "@seelen/window-manager";
+var reach = {
+  async open() {
+    const [windows, items, settings] = await Promise.all([invoke2(SeelenCommand.GetUserAppWindows), invoke2(SeelenCommand.GetStartMenuItems), settingsOf()]);
+    const apps = /* @__PURE__ */ new Map();
+    for (const i of items) {
+      const name = i.display_name ?? i.displayName;
+      if (name && !apps.has(name) && !/^uninstall\b/i.test(name)) apps.set(name, { name, path: i.umid ? `shell:AppsFolder\\${i.umid}` : i.path });
+    }
+    return { windows: [...windows].sort((a, b) => b.lastForegroundAt - a.lastForegroundAt), apps: [...apps.values()], tidy: Boolean(settings.byWidget?.[WM]?.enabled) };
+  },
+  toWindow: (id) => invoke2(SeelenCommand.WegToggleWindowState, { id, wasFocused: false }),
+  toApp: (app) => invoke2(SeelenCommand.OpenFile, { path: app.path }),
+  toSite: (url) => void window.open(url, "_blank", "noopener"),
+  toSpace: (id) => invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: id }),
+  close: (id) => invoke2(SeelenCommand.WegCloseApp, { id }),
+  showHome: () => invoke2(SeelenCommand.ShowDesktop),
+  quit: () => invoke2(SeelenCommand.AppExit),
+  memo: (text) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/memo", customArgs: { text } } }),
+  /** Turns Seelen's own window manager on, and off again. */
+  async tidy() {
+    const settings = await settingsOf();
+    settings.byWidget[WM] = { ...settings.byWidget[WM], enabled: !settings.byWidget[WM]?.enabled };
+    await invoke2(SeelenCommand.StateWriteSettings, { settings });
+  }
+};
+async function asPopup(start, { down = 0.28 } = {}) {
   const widget = Widget.self;
   const root = document.getElementById("ondah");
   await widget.init({ autoSizeByContent: root, closeOnHide: false });
   const box = start({ hide: () => widget.hide(), fit() {
-  } });
+  }, poke, ...reach });
   widget.onVisibilityChange((visible) => {
     if (visible) setTimeout(() => box.start(), 30);
   });
-  widget.onTrigger(async () => {
+  widget.onTrigger(async ({ customArgs } = {}) => {
+    if (customArgs?.text) box.fill?.(customArgs.text);
     const [x, y] = await invoke2(SeelenCommand.GetMousePosition);
     const all = await invoke2(SeelenCommand.SystemGetMonitors);
     const { rect: r } = all.find((m) => x >= m.rect.left && x < m.rect.right && y >= m.rect.top && y < m.rect.bottom) ?? primary(all);
-    await widget.adjustAndSetPosition(Math.round((r.left + r.right) / 2), Math.round(r.top + (r.bottom - r.top) * 0.28), "Center", "Start");
+    await widget.adjustAndSetPosition(Math.round((r.left + r.right) / 2), Math.round(r.top + (r.bottom - r.top) * down), "Center", "Start");
   });
   await widget.ready({ show: false });
 }

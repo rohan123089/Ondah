@@ -1,0 +1,16 @@
+id: "@ondah/windows"
+metadata:
+  displayName: Ondah All windows
+  description: Every open window with a picture of it, one shelf for each space.
+  appTargetVersion: [2, 8, 13]
+icon: PiSquaresFour
+preset: Overlay
+instances: Single
+shortcuts:
+  - id: ondah-windows
+    command: ["widget", "trigger", "${self.id}"]
+    label: All windows
+    defaultKeys: ["Ctrl", "Win", "W"]
+html: !include index.html
+js: !include index.js
+css: !include index.css

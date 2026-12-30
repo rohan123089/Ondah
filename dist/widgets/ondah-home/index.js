@@ -279,7 +279,12 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
     if (kept.get("waiting", []).length) sendWaiting(tell);
   }, 15e3);
   if (kept.get("waiting", []).length) sendWaiting(tell);
-  return { el, start() {
+  return { el, fill(text) {
+    if (check.hidden) {
+      words.value = text;
+      kept.set("draft", text);
+    }
+  }, start() {
     grow();
     if (check.hidden) words.focus();
   }, back, get checking() {

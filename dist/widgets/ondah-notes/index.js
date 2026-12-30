@@ -174,7 +174,9 @@ function stickyNotes(root, place) {
   }, 3e4);
   draw(true);
   load().then(() => place.show());
-  return { load };
+  return { load, ask() {
+    if (!open && pins.length < 3) turn2("new");
+  } };
 }
 
 // node_modules/@tauri-apps/api/external/tslib/tslib.es6.js
@@ -5904,7 +5906,10 @@ async function onTop(start, { at }) {
       }, 80);
     }
   }).observe(root);
-  widget.onTrigger(() => screen.load());
+  widget.onTrigger(() => {
+    screen.load();
+    screen.ask?.();
+  });
   await widget.ready({ show: false });
   subscribe(SeelenEvent.GlobalFocusChanged, ({ payload }) => {
     full = Boolean(payload.isFullscreened ?? payload.is_fullscreened);

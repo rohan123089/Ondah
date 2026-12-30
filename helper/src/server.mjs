@@ -5,7 +5,10 @@ import { addDays, isDay, isoDay } from "./kula.mjs";
 import { AGENTS, clear, parse, PLACES, todo } from "./memo.mjs";
 import { Problem, Vault } from "./vault.mjs";
 import { Calendars } from "./calendar.mjs";
+import path from "node:path";
 import { Study } from "./study.mjs";
+import { Search } from "./search.mjs";
+import { Programs } from "./programs.mjs";
 import { Blocker } from "./blocker.mjs";
 
 /** Assistants a memo can be sent to. None until stage 6, so a memo for one waits in the Inbox. */
@@ -13,12 +16,14 @@ const READY = [];
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now) } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), stop = () => {} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
     return (vault ??= new Vault(settings.all.notes));
   };
+  let search = null;
+  const finder = () => { notes(); return (search ??= new Search(path.resolve(settings.all.notes))); };
   /** Memos already saved, so one sent again after a lost answer is not saved twice. */
   const saved = new Map();
 
@@ -96,6 +101,21 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       else if (what === "add" && String(words ?? "").trim()) await v.addLine(String(rel), words);
       else throw new Problem("Ondah doesn't know that.", 400);
       return { pins: await v.pins(isoDay(now())) };
+    },
+
+    async "GET /find"(_, q) { return { notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites }; },
+    async "POST /open"({ rel }) {
+      if (typeof rel !== "string" || !(await finder().has(rel))) throw new Problem("That file is no longer there.");
+      try { await programs.open(path.join(path.resolve(settings.all.notes), rel)); } catch { throw new Problem("That couldn't be opened."); }
+      return {};
+    },
+    /** Everything Ondah added goes away, so an exam program finds ordinary Windows. */
+    async "POST /exam"() {
+      if (study.shown.on) await study.do("leave");
+      await blocker.off();
+      const left = await programs.examMode();
+      setTimeout(stop, 1000);
+      return { left };
     },
 
     async "GET /inbox"() { return { cards: await notes().waiting() }; },
