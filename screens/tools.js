@@ -32,11 +32,17 @@ const helper = (() => {
   return { at: location.origin, key: given || old };
 })();
 
+/** Newer browsers ask before a page may reach something on the same computer. */
+async function blocked() {
+  if (location.hostname === "127.0.0.1") return false;
+  try { return (await navigator.permissions.query({ name: "loopback-network" })).state !== "granted"; } catch { return false; }
+}
+
 export async function ask(method, path, body) {
   let r;
   try {
     r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...(body ? { "content-type": "application/json" } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
-  } catch { throw new Off("Your notes can't be reached right now."); }
+  } catch { throw new Off(await blocked() ? "Home isn't allowed to reach your notes on this laptop. If it asks at the top, choose Allow." : "Your notes can't be reached right now."); }
   const answer = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(answer.problem || "Something went wrong."), { status: r.status });
   return answer;
@@ -45,7 +51,13 @@ export async function ask(method, path, body) {
 /** Eases from the old screen to the new one, where the browser can. */
 export function ease(change) {
   if (!document.startViewTransition || document.visibilityState !== "visible" || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
-  document.startViewTransition(change).finished.catch(() => {});
+  const t = document.startViewTransition(change);
+  // A newer change may cut this one short. That is fine.
+  t.ready.catch(() => {});
+  t.finished.catch(() => {});
 }
+
+/** Minutes and seconds left. */
+export const clockLeft = (ms) => { const s = Math.ceil(Math.max(0, ms) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 export const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;

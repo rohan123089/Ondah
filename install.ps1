@@ -9,6 +9,8 @@ $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $app = Join-Path $env:LOCALAPPDATA 'Ondah'
 $helper = Join-Path $app 'helper.mjs'
 
+$widgets = 'ondah-home', 'ondah-memo', 'ondah-study', 'ondah-notes'
+
 function Stop-Helper {
     # Only the helper this script started, found by its own file.
     Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
@@ -34,11 +36,12 @@ $places = @($places | Where-Object { Test-Path -LiteralPath $_ })
 if ($Remove) {
     foreach ($place in $places) {
         Set-Piece $null (Join-Path $place 'themes\ondah')
-        Set-Piece $null (Join-Path $place 'widgets\ondah-home')
-        Set-Piece $null (Join-Path $place 'widgets\ondah-memo')
+        foreach ($name in $widgets) { Set-Piece $null (Join-Path $place "widgets\$name") }
     }
     Remove-ItemProperty $run -Name 'Ondah' -ErrorAction SilentlyContinue
     Stop-Helper
+    $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+    if ($node -and (Test-Path -LiteralPath $helper)) { & $node $helper --unblock }
     Set-Piece $null $app
     Write-Host 'Ondah is off. Restart Seelen UI. Your notes and settings are still there.'
     exit 0
@@ -75,7 +78,7 @@ if ($LASTEXITCODE -ne 0) { Write-Host 'That folder was not found, so Home and Me
 $setup = $answer | ConvertFrom-Json
 
 foreach ($place in $places) {
-    foreach ($name in 'ondah-home', 'ondah-memo') {
+    foreach ($name in $widgets) {
         $to = Join-Path $place "widgets\$name"
         Set-Piece (Join-Path $PSScriptRoot "dist\widgets\$name") $to
         $js = Join-Path $to 'index.js'
@@ -101,5 +104,5 @@ foreach ($try in 1..20) {
 if (-not $up) { Write-Host "The helper did not start. To see why, run: node `"$helper`""; exit 1 }
 
 Write-Host "Ondah is on, with the notes in $($setup.notes)."
-Write-Host 'Restart Seelen UI. In its settings, turn on the Ondah theme, then the widgets Ondah Home and Ondah Memo.'
+Write-Host 'Restart Seelen UI. In its settings, turn on the Ondah theme, then the widgets Ondah Home, Memo, Study and Sticky notes.'
 Write-Host "To see Home in a browser instead, run: node `"$helper`" --open"

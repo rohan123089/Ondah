@@ -1,0 +1,11 @@
+id: "@ondah/notes"
+metadata:
+  displayName: Ondah Sticky notes
+  description: "Up to three notes at the top of the screen. They are cards in Keep."
+  appTargetVersion: [2, 8, 13]
+icon: PiNote
+preset: Overlay
+instances: Single
+html: !include index.html
+js: !include index.js
+css: !include index.css

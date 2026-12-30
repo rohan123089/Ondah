@@ -47,12 +47,20 @@ var helper = (() => {
   }
   return { at: location.origin, key: given || old };
 })();
+async function blocked() {
+  if (location.hostname === "127.0.0.1") return false;
+  try {
+    return (await navigator.permissions.query({ name: "loopback-network" })).state !== "granted";
+  } catch {
+    return false;
+  }
+}
 async function ask(method, path, body) {
   let r;
   try {
     r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(2e4) });
   } catch {
-    throw new Off("Your notes can't be reached right now.");
+    throw new Off(await blocked() ? "Home isn't allowed to reach your notes on this laptop. If it asks at the top, choose Allow." : "Your notes can't be reached right now.");
   }
   const answer = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(answer.problem || "Something went wrong."), { status: r.status });
@@ -60,10 +68,45 @@ async function ask(method, path, body) {
 }
 function ease(change) {
   if (!document.startViewTransition || document.visibilityState !== "visible" || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
-  document.startViewTransition(change).finished.catch(() => {
+  const t = document.startViewTransition(change);
+  t.ready.catch(() => {
+  });
+  t.finished.catch(() => {
   });
 }
+var clockLeft = (ms) => {
+  const s = Math.ceil(Math.max(0, ms) / 1e3);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
 var newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+// screens/leave.js
+function leaveButton(leave) {
+  const button = h("button", { class: "quiet", type: "button" }, "Leave");
+  let left = 0, timer = 0;
+  const reset = () => {
+    clearInterval(timer);
+    timer = 0;
+    button.textContent = "Leave";
+  };
+  button.addEventListener("click", () => {
+    if (timer) return reset();
+    left = 10;
+    const show = () => {
+      button.textContent = `Stay (leaving in ${left})`;
+    };
+    show();
+    timer = setInterval(() => {
+      if (!button.isConnected) return clearInterval(timer);
+      if (--left <= 0) {
+        reset();
+        button.disabled = true;
+        leave();
+      } else show();
+    }, 1e3);
+  });
+  return button;
+}
 
 // screens/memo-box.js
 var PLACES = ["To-do", "Calendar", "To read", "Keep"];
@@ -262,12 +305,14 @@ var nextDay = (iso) => {
   d.setDate(d.getDate() + 1);
   return localDay(d);
 };
-function home(root) {
+function home(root, { poke: poke2 = () => {
+} } = {}) {
   let data = kept.get("today", null);
   if (data && data.today !== localDay(/* @__PURE__ */ new Date())) data = { ...data, plan: [], events: [], exam: null, today: localDay(/* @__PURE__ */ new Date()), day: localDay(/* @__PURE__ */ new Date()) };
   let seen = kept.get("seen", 0);
   let off = Boolean(data);
   let planning = null;
+  let studyAt = Date.now();
   let shownNow = "", shownDay = "", shownSites = "";
   const now = h("main", { class: "now" });
   const day = h("aside", { class: "day", "aria-label": "Today" });
@@ -280,7 +325,7 @@ function home(root) {
   async function load() {
     try {
       data = await ask("GET", "/today");
-      seen = Date.now();
+      seen = studyAt = Date.now();
       off = false;
       kept.set("today", data);
       kept.set("seen", seen);
@@ -317,17 +362,18 @@ function home(root) {
   };
   const open = () => data.plan.filter((i) => !i.done);
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, off, hello(), planning?.day, kept.get("started", null), data?.today]);
+    const view = JSON.stringify([data?.plan, data?.ideas, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today]);
     if (!force && (view === shownNow || now.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) return;
     shownNow = view;
     const parts = [h("p", { class: "hello" }, hello())];
     if (!data) parts.push(h("h1", { class: "long" }, off || "One moment"));
+    else if (data.study?.on) parts.push(...studying());
     else if (planning) parts.push(...planner());
     else if (!data.plan.length) {
       planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true };
       parts.push(...planner());
     } else parts.push(...current());
-    if (off && data) parts.push(h("p", { class: "off", role: "status" }, `Your notes can't be reached. This is from ${clockOf(new Date(seen))}. Memos still work and go through later.`));
+    if (off && data) parts.push(h("p", { class: "off", role: "status" }, `${off === true ? "Your notes can't be reached right now." : off} This is from ${clockOf(new Date(seen))}. Memos still work and go through later.`));
     const change = () => now.replaceChildren(...parts);
     if (now.childElementCount) ease(change);
     else change();
@@ -337,33 +383,82 @@ function home(root) {
     const evening = (/* @__PURE__ */ new Date()).getHours() >= 20;
     const plan = h("button", { class: "quiet more", onclick: () => startPlanning(evening ? nextDay(data.today) : data.day) }, evening ? "Plan tomorrow" : "Change the plan");
     if (!first) return [h("h1", {}, "That's everything for today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: () => startPlanning(data.day) }, "Add one more"), evening && h("button", { class: "go", onclick: () => startPlanning(nextDay(data.today)) }, "Plan tomorrow"))];
-    const started = kept.get("started", null);
-    const going = started?.day === data.day && started.text === first.text;
-    const done = h("button", { class: going ? "go" : "", onclick: () => finish(first) }, "Done");
-    const start = h("button", { class: "go", onclick: () => {
-      kept.set("started", { day: data.day, text: first.text, at: Date.now() });
-      drawNow(true);
+    const done = h("button", { onclick: () => finish(first) }, "Done");
+    const start = h("button", { class: "go", onclick: (e) => {
+      e.target.disabled = true;
+      study("start", first.text);
     } }, "Start");
     return [
       h("h1", { class: first.text.length > 46 ? "long" : "" }, first.text),
       h(
         "div",
         { class: "acts" },
-        going ? [done, h("span", { class: "since" }, `Since ${clockOf(new Date(started.at))}`)] : [start, done],
+        start,
+        done,
         rest.length > 0 && h("button", { class: "quiet", onclick: () => later(first) }, "Not this one")
       ),
       rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, n ? "Later" : "Then"), h("p", {}, i.text)))),
       plan
     ].filter(Boolean);
   }
+  const left = () => data?.study?.paused ? data.study.left : (data?.study?.left ?? 0) - (Date.now() - studyAt);
+  const timeUp = () => Boolean(data?.study?.on) && left() <= 0;
+  const clock = h("p", { class: "timer", role: "timer" });
+  async function study(what, task) {
+    try {
+      const s = await ask("POST", "/study", { do: what, task });
+      data = { ...data, study: s };
+      studyAt = Date.now();
+      if (what === "done") await load();
+      drawNow(true);
+      if (!s.on && s.problem) note(s.problem);
+    } catch (e) {
+      note(e.message);
+      await load();
+      drawNow(true);
+    }
+    poke2("study");
+  }
+  function studying() {
+    const s = data.study;
+    tickClock();
+    const up = timeUp();
+    return [
+      h("h1", { class: s.task.length > 46 ? "long" : "" }, s.task),
+      clock,
+      h(
+        "div",
+        { class: "acts" },
+        h("button", { class: "go", onclick: () => study("done") }, "Done"),
+        up && h("button", { onclick: () => study("more") }, "10 more minutes"),
+        !up && (s.paused ? h("button", { onclick: () => study("resume") }, "Go on") : h("button", { onclick: () => study("pause") }, "Pause")),
+        leaveButton(() => study("leave"))
+      ),
+      h("p", { class: "off" }, s.problem || (s.paused ? "Paused. Every site is open until you go on." : s.blocking ? "Only your study sites open until you are done." : ""))
+    ].filter(Boolean);
+  }
+  function tickClock() {
+    clock.textContent = timeUp() ? "Time's up" : clockLeft(left());
+    clock.classList.toggle("still", Boolean(data?.study?.paused));
+  }
+  setInterval(() => {
+    if (data?.study?.on && document.visibilityState === "visible") {
+      const was = clock.textContent;
+      tickClock();
+      if (was !== clock.textContent && timeUp()) drawNow(true);
+    }
+  }, 500);
+  setInterval(() => {
+    if (data?.study?.on && document.visibilityState === "visible") load();
+  }, 1e4);
   async function finish(item) {
     const was = data.plan;
     if (await save(data.day, was.map((i) => i === item ? { ...i, done: true } : i), was)) draw();
   }
   async function later(item) {
     const was = data.plan;
-    const left = [...open().filter((i) => i !== item), item].map((i, n) => ({ ...i, slot: SLOTS[Math.min(n, 2)][0] }));
-    if (await save(data.day, [...was.filter((i) => i.done), ...left], was)) draw();
+    const left2 = [...open().filter((i) => i !== item), item].map((i, n) => ({ ...i, slot: SLOTS[Math.min(n, 2)][0] }));
+    if (await save(data.day, [...was.filter((i) => i.done), ...left2], was)) draw();
   }
   async function startPlanning(which) {
     let from = data;
@@ -389,15 +484,15 @@ function home(root) {
     const box = h("div", {});
     function ideas() {
       const used = p.lines.map((l) => l.trim().toLowerCase());
-      const left = p.ideas.filter((i) => !used.includes(i.toLowerCase()) && !p.extra?.some((x) => x.text === i)).slice(0, 7);
-      box.replaceChildren(...left.map((i) => h("button", { type: "button", title: i, onclick: () => {
+      const left2 = p.ideas.filter((i) => !used.includes(i.toLowerCase()) && !p.extra?.some((x) => x.text === i)).slice(0, 7);
+      box.replaceChildren(...left2.map((i) => h("button", { type: "button", title: i, onclick: () => {
         const at = document.activeElement?.parentElement?.closest(".planner") && p.at !== void 0 && !p.lines[p.at].trim() ? p.at : p.lines.findIndex((l) => !l.trim());
         if (at < 0) return;
         p.lines[at] = inputs[at].value = i;
         ideas();
         (inputs[p.lines.findIndex((l) => !l.trim())] ?? go).focus();
       } }, i)));
-      box.parentElement?.toggleAttribute("hidden", !left.length);
+      box.parentElement?.toggleAttribute("hidden", !left2.length);
     }
     inputs.forEach((i, n) => i.addEventListener("focus", () => {
       p.at = n;
@@ -562,6 +657,9 @@ function home(root) {
           h(
             "div",
             {},
+            h("button", { class: "allow", "aria-pressed": String(Boolean(s.study)), title: s.study ? "Open while you study" : "Closed while you study", onclick: async () => {
+              if (await saveSites(list.map((x, n) => n === i ? { ...x, study: !x.study } : x))) fillSites();
+            } }, "Study"),
             h("button", { "aria-label": `Move ${s.name} earlier`, title: "Earlier", disabled: i === 0, onclick: move(-1) }, "\u2191"),
             h("button", { "aria-label": `Move ${s.name} later`, title: "Later", disabled: i === list.length - 1, onclick: move(1) }, "\u2193"),
             h("button", { "aria-label": `Remove ${s.name}`, title: "Remove", onclick: async () => {
@@ -571,7 +669,7 @@ function home(root) {
         );
       }));
       if (focus) {
-        const b = rows.children[focus[0]]?.querySelectorAll("button");
+        const b = rows.children[focus[0]]?.querySelectorAll("button:not(.allow)");
         (b?.[focus[1] < 0 ? 0 : 1].disabled ? b[focus[1] < 0 ? 1 : 0] : b?.[focus[1] < 0 ? 0 : 1])?.focus();
       }
     }
@@ -607,7 +705,17 @@ function home(root) {
     const field = (label, name, at) => h("label", {}, h("p", {}, label), h("input", { class: "field", value: data.settings[name], onchange: (e) => put(at, { [name]: e.target.value }).then(load) }));
     show(
       head("Change Home"),
-      h("section", { id: "sites" }, h("h3", {}, "Your sites"), rows, addSite, wrong.sites),
+      h(
+        "section",
+        { id: "sites" },
+        h("h3", {}, "Your sites"),
+        h("p", {}, "Mark the ones you need while studying. The rest of the web closes until you are done."),
+        rows,
+        addSite,
+        wrong.sites,
+        !data.canBlock && h("p", {}, "Closing sites needs Focuser, which isn\u2019t on this laptop yet."),
+        field("Minutes in one session", "studyMinutes", "sites")
+      ),
       h("section", { id: "calendar" }, h("h3", {}, "Your calendars"), h("p", {}, "In Google Calendar: Settings, pick a calendar, then \u201CSecret address in iCal format\u201D. The link stays on this laptop, and Ondah only reads from it."), cals, addCal, wrong.calendar, field("Count the days to events with this word", "examWord", "calendar")),
       h("section", { id: "you" }, h("h3", {}, "You"), field("Name in the greeting", "name", "you"), wrong.you)
     );
@@ -629,6 +737,7 @@ function home(root) {
   }, 6e4);
   if (data) draw();
   load();
+  return { load };
 }
 
 // node_modules/@tauri-apps/api/external/tslib/tslib.es6.js
@@ -6306,19 +6415,22 @@ var Settings = class {
 
 // screens/place-seelen.js
 var primary = (all) => all.find((m) => m.is_primary ?? m.isPrimary) ?? all[0];
+var poke = (name) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: `@ondah/${name}` } }).catch(console.error);
 async function onDesktop(start) {
+  const screen = start({ poke });
   const widget = Widget.self;
+  widget.onTrigger(() => screen.load());
   await widget.init({ saveAndRestoreLastRect: false });
   const fill = async (all) => {
     const m = primary(all);
     if (m) await widget.setPosition(m.rect);
   };
   await fill(await invoke2(SeelenCommand.SystemGetMonitors));
-  await subscribe(SeelenEvent.SystemMonitorsChanged, ({ payload }) => fill(payload));
   await widget.window.setFocusable(true).catch(console.error);
-  start();
   await widget.ready();
+  subscribe(SeelenEvent.SystemMonitorsChanged, ({ payload }) => fill(payload)).catch(console.error);
 }
+var turn = Promise.resolve();
 
 // screens/home-main.js
-onDesktop(() => home(document.getElementById("ondah")));
+onDesktop((place) => home(document.getElementById("ondah"), place));

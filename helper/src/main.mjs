@@ -7,6 +7,8 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Settings } from "./settings.mjs";
 import { serve } from "./server.mjs";
+import { Study } from "./study.mjs";
+import { Blocker } from "./blocker.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const settings = await new Settings().load();
@@ -30,8 +32,13 @@ if (process.argv[2] === "--setup") {
   process.exit(notes ? 0 : 3);
 }
 
+// Used when Ondah is taken off, so no site stays blocked.
+if (process.argv[2] === "--unblock") { const problem = await new Blocker().off(); if (problem) console.error(problem); process.exit(problem ? 1 : 0); }
+
+const blocker = new Blocker();
+const study = await new Study(settings, blocker).load();
 const page = (name) => fs.readFileSync(path.join(here, "pages", `${name}.html`), "utf8");
-const server = serve(settings, { pages: { "/": page("home"), "/memo": page("memo") } });
+const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);

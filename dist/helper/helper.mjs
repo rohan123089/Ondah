@@ -1,6 +1,6 @@
 // helper/src/main.mjs
-import fs3 from "node:fs";
-import path3 from "node:path";
+import fs5 from "node:fs";
+import path5 from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -7709,6 +7709,46 @@ function rankAfter(ranks) {
     out += DIGITS[x];
   }
 }
+function screenNote(rel, text, today) {
+  const { fm, body } = split(text);
+  if (fm.screen_pin !== "true" || !keepNote(rel, text) || isDay(fm.screen_pin_until ?? "") && fm.screen_pin_until < today) return null;
+  const lines = body.split(/\r?\n/).filter((l) => l.trim() && !EMBED.test(l) && !EMPTY.test(l));
+  const titled = lines.length > 0 && !ITEM.test(lines[0]);
+  return {
+    rel,
+    color: fm.color ?? "plain",
+    rank: fm.rank ?? "",
+    title: titled ? lines[0].replace(/^#+\s*/, "").trim() : "List",
+    lines: lines.slice(titled ? 1 : 0).map((l) => {
+      const m = /^\s*[-*] \[([ xX])] (.*)$/.exec(l);
+      return m ? { text: m[2].trim(), done: m[1] !== " " } : { text: l.trim() };
+    })
+  };
+}
+var withPin = (text, on) => setFields(text, { screen_pin: String(on) });
+function withTick(text, item, done) {
+  const { body } = split(text);
+  const lines = body.split("\n");
+  const hits = lines.flatMap((l, i) => {
+    const m = /^(\s*[-*] \[)([ xX])(] )(.*?)\s*$/.exec(l);
+    return m && m[4].trim() === item && m[2] !== " " !== done ? [i] : [];
+  });
+  if (hits.length !== 1) return null;
+  lines[hits[0]] = lines[hits[0]].replace(/\[[ xX]]/, done ? "[x]" : "[ ]");
+  return withBody(text, lines);
+}
+function newScreenCard(words, rank, now) {
+  const lines = words.replace(/\r\n/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
+  const list = lines.length > 1;
+  const fields = ["type: keep-card", "keep: true", `kind: ${list ? "list" : "note"}`, "color: butter", "pinned: false", "archived: false", "labels: []", `rank: ${yamlValue(rank)}`, `created: ${isoTime(now)}`, "source: ondah", "screen_pin: true"];
+  return `---
+${fields.join("\n")}
+---
+${lines[0]}
+${list ? `
+${asItems(lines.slice(1).join("\n")).join("\n")}
+` : ""}`;
+}
 var SLOTS = ["first", "then", "later"];
 var planPath = (day2) => `Plan/${day2}.md`;
 var PLAN = /^- \[([ xX])\] (.*?)\s*\[slot::\s*(first|then|later)\s*\]\s*(?:✅\s*\d{4}-\d{2}-\d{2})?\s*$/u;
@@ -8073,14 +8113,15 @@ var Vault = class {
   }
   /** One change at a time, so two memos sent together can't undo each other. */
   #alone(work) {
-    const run = this.#turn.then(work);
-    this.#turn = run.catch(() => {
+    const run2 = this.#turn.then(work);
+    this.#turn = run2.catch(() => {
     });
-    return run;
+    return run2;
   }
   #file(rel) {
     const full = path.resolve(this.#root, rel);
-    if (!full.startsWith(this.#root + path.sep)) throw new Problem("That is outside your notes.", 400);
+    const inside = path.relative(this.#root, full);
+    if (!inside || inside.startsWith("..") || path.isAbsolute(inside)) throw new Problem("That is outside your notes.", 400);
     return full;
   }
   async read(rel) {
@@ -8250,6 +8291,43 @@ var Vault = class {
       await this.#change(rel, (t) => t && cardSent(t, sent.to, sent.line, sent.into, now));
     });
   }
+  // ---- sticky notes ----
+  async pins(today) {
+    const out = [];
+    for (const n of await this.notes()) {
+      const p = screenNote(n.rel, await this.read(n.rel) ?? "", today);
+      if (p) out.push(p);
+    }
+    return out.sort((a, b) => a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0);
+  }
+  pin({ rel, words }, now = /* @__PURE__ */ new Date()) {
+    return this.#alone(async () => {
+      if ((await this.pins(isoDay(now))).length >= 3) throw new Problem("Three is the most. Unpin one first.");
+      if (rel) return void await this.#keep(rel, (t) => setFields(t, { screen_pin: "true", ..."screen_pin_until" in split(t).fm ? { screen_pin_until: '""' } : {} }));
+      const text = String(words ?? "").trim().slice(0, 5e3);
+      if (!text) throw new Problem("Write something first.", 400);
+      await this.#create(cardPath(text.split("\n")[0], this.device, now).replace("Inbox/", "Keep/"), newScreenCard(text, rankAfter((await this.notes()).map((n) => n.rank)), now));
+    });
+  }
+  unpin(rel) {
+    return this.#alone(() => this.#keep(rel, (t) => withPin(t, false)));
+  }
+  tick(rel, item, done) {
+    return this.#alone(() => this.#keep(rel, (t) => withTick(t, item, done)));
+  }
+  addLine(rel, words) {
+    return this.#alone(() => this.#keep(rel, (t) => noteWith(t, String(words).trim())));
+  }
+  async #keep(rel, change) {
+    if (!/^Keep\/[^/\\]+\.md$/.test(rel)) throw new Problem("That isn't in Keep.", 400);
+    if (!await this.#change(rel, (t) => t && change(t))) throw new Problem("That note changed somewhere else.");
+  }
+  /** Ticks something in the plan by its words, if it is still open there. */
+  async finish(title, day2) {
+    const was = await this.plan(day2);
+    const at = was.findIndex((i) => i.text === title && !i.done);
+    if (at >= 0) await this.setPlan(day2, was.map((i, n) => n === at ? { ...i, done: true } : i), was);
+  }
   // ---- the day plan ----
   async plan(day2) {
     return readPlan(await this.read(planPath(day2)));
@@ -8288,7 +8366,7 @@ var Vault = class {
 
 // helper/src/settings.mjs
 var folder = () => process.env.ONDAH_HOME || path2.join(process.env.APPDATA || path2.join(os.homedir(), ".config"), "Ondah");
-var START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", sites: [], calendars: [] };
+var START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [] };
 var Settings = class {
   #file = path2.join(folder(), "settings.json");
   #all = { ...START };
@@ -8315,13 +8393,18 @@ var Settings = class {
   }
   /** What the screens may see. A calendar's private link stays here; they only get its number and where it is from. */
   get shown() {
-    const { name: name2, examWord, sites, calendars } = this.#all;
-    return { name: name2, examWord, sites, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
+    const { name: name2, examWord, studyMinutes, sites, calendars } = this.#all;
+    return { name: name2, examWord, studyMinutes, sites, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
   }
   async change(want) {
     const next = { ...this.#all };
     if ("name" in want) next.name = String(want.name).trim().slice(0, 60);
     if ("examWord" in want) next.examWord = String(want.examWord).trim().slice(0, 40);
+    if ("studyMinutes" in want) {
+      const n = Math.round(Number(want.studyMinutes));
+      if (!(n >= 5 && n <= 180)) throw new Problem("Pick between 5 and 180 minutes.", 400);
+      next.studyMinutes = n;
+    }
     if ("sites" in want) {
       if (!Array.isArray(want.sites) || want.sites.length > 40) throw new Problem("Those sites can't be saved.", 400);
       next.sites = want.sites.map(site);
@@ -8337,7 +8420,7 @@ var Settings = class {
     await this.#save();
   }
 };
-function site({ name: name2 = "", url = "" }) {
+function site({ name: name2 = "", url = "", study: study2 = false }) {
   let u;
   try {
     u = new URL(/^[a-z][a-z\d+.-]*:/i.test(String(url).trim()) && !/^[\w.-]+:\d+/.test(String(url).trim()) ? String(url).trim() : `https://${String(url).trim()}`);
@@ -8347,16 +8430,170 @@ function site({ name: name2 = "", url = "" }) {
   if (!u || !["http:", "https:"].includes(u.protocol) || !(u.hostname.includes(".") || u.hostname === "localhost")) throw new Problem("That address doesn't look right. Try something like canvas.edu.", 400);
   const plain = u.hostname.replace(/^www\./, "").split(".");
   const own = plain.length > 2 && plain[0].length < 4 ? plain[1] : plain[0];
-  return { name: String(name2).trim().slice(0, 40) || own.charAt(0).toUpperCase() + own.slice(1), url: u.href };
+  return { name: String(name2).trim().slice(0, 40) || own.charAt(0).toUpperCase() + own.slice(1), url: u.href, ...study2 === true ? { study: true } : {} };
 }
 
 // helper/src/server.mjs
 import http from "node:http";
 import crypto3 from "node:crypto";
+
+// helper/src/study.mjs
+import fs3 from "node:fs/promises";
+import path3 from "node:path";
+var MIN = 6e4;
+var TOO_LONG = 5 * 60 * MIN;
+var Study = class {
+  #file = path3.join(folder(), "study.json");
+  #now = null;
+  #turn = Promise.resolve();
+  constructor(settings2, blocker2, clock2 = () => /* @__PURE__ */ new Date()) {
+    this.settings = settings2;
+    this.blocker = blocker2;
+    this.clock = clock2;
+  }
+  /** After a restart nothing may stay blocked by mistake. */
+  async load() {
+    try {
+      this.#now = JSON.parse(await fs3.readFile(this.#file, "utf8"));
+    } catch {
+      this.#now = null;
+    }
+    if (!this.#now || +this.clock() - this.#now.touched > TOO_LONG) {
+      this.#now = null;
+      await this.#save();
+      await this.blocker.off();
+    }
+    return this;
+  }
+  async #save() {
+    await fs3.mkdir(path3.dirname(this.#file), { recursive: true });
+    await fs3.writeFile(this.#file, JSON.stringify(this.#now));
+  }
+  get shown() {
+    const s = this.#now;
+    if (!s) return { on: false };
+    const left = s.paused ? s.left : s.until - this.clock();
+    return { on: true, task: s.task, started: s.started, paused: s.paused, left: Math.max(0, left), problem: s.problem, blocking: s.blocking && !s.paused };
+  }
+  #hosts() {
+    return this.settings.all.sites.filter((s) => s.study).map((s) => new URL(s.url).hostname.replace(/^www\./, ""));
+  }
+  async #block() {
+    const hosts = this.#hosts();
+    this.#now.problem = await this.blocker.on(hosts);
+    this.#now.blocking = this.blocker.there && hosts.length > 0 && !this.#now.problem;
+  }
+  /** [finish] ticks the task in the plan. */
+  do(what, { task = "", finish = async () => {
+  } } = {}) {
+    const work = this.#turn.then(async () => {
+      const at = +this.clock();
+      const s = this.#now;
+      let problem = "";
+      if (what === "start") {
+        if (!String(task).trim()) throw new Problem("Pick something to work on first.", 400);
+        if (s) throw new Problem("A session is already running.");
+        this.#now = { task: String(task).trim().slice(0, 300), day: isoDay(this.clock()), started: at, until: at + this.settings.all.studyMinutes * MIN, paused: false, left: 0, problem: "", blocking: false, touched: at };
+        await this.#save();
+        await this.#block();
+      } else if (!s) throw new Problem("No session is running.");
+      else if (what === "pause" && !s.paused) {
+        Object.assign(s, { paused: true, left: Math.max(0, s.until - at) });
+        problem = await this.blocker.off();
+      } else if (what === "resume" && s.paused) {
+        Object.assign(s, { paused: false, until: at + s.left });
+        await this.#block();
+      } else if (what === "more") Object.assign(s, { until: Math.max(s.until, at) + 10 * MIN });
+      else if (what === "done" || what === "leave") {
+        problem = await this.blocker.off();
+        this.#now = null;
+        await this.#save();
+        if (what === "done") await finish(s.task, s.day);
+      } else if (what !== "pause" && what !== "resume") throw new Problem("Ondah doesn't know that.", 400);
+      if (this.#now) {
+        this.#now.touched = at;
+        if (problem) this.#now.problem = problem;
+        await this.#save();
+      }
+      return { ...this.shown, ...problem ? { problem } : {} };
+    });
+    this.#turn = work.catch(() => {
+    });
+    return work;
+  }
+};
+
+// helper/src/blocker.mjs
+import fs4 from "node:fs";
+import path4 from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+var LIST = "Ondah study";
+var SIGN_IN = ["accounts.google.com", "login.microsoftonline.com", "127.0.0.1", "localhost"];
+var run = promisify(execFile);
+function findFocuser() {
+  const { LOCALAPPDATA = "", ProgramFiles = "" } = process.env;
+  return [path4.join(LOCALAPPDATA, "Focuser"), path4.join(LOCALAPPDATA, "Programs", "Focuser"), path4.join(ProgramFiles, "Focuser")].map((d) => path4.join(d, "focuser-cli.exe")).find((f) => path4.isAbsolute(f) && fs4.existsSync(f)) ?? "";
+}
+var Blocker = class {
+  /** [extra] goes before every command. The tests use it to point at a scratch list. */
+  constructor(find = findFocuser, extra = []) {
+    this.find = find;
+    this.extra = extra;
+  }
+  get there() {
+    return Boolean(this.find());
+  }
+  async #ask(...args) {
+    const { stdout } = await run(this.find(), ["--json", ...this.extra, ...args], { timeout: 15e3, windowsHide: true });
+    return JSON.parse(stdout).data;
+  }
+  async #list() {
+    return (await this.#ask("list", "ls")).find((l) => l.name === LIST);
+  }
+  /** Blocks every site but these. Says what went wrong, or nothing. It never blocks when no site is allowed. */
+  async on(hosts) {
+    if (!this.there || !hosts.length) return "";
+    try {
+      let list = await this.#list();
+      if (!list) {
+        list = await this.#ask("list", "create", LIST);
+        await this.#ask("list", "disable", list.id);
+        await this.#ask("site", "add-entire-internet", list.id);
+      }
+      const want = /* @__PURE__ */ new Set([...hosts, ...SIGN_IN]);
+      for (const e of list.exceptions) {
+        const host = e.exception_type?.Domain ?? e.exception_type?.value ?? "";
+        if (!want.delete(host)) await this.#ask("exception", "rm", list.id, e.id);
+      }
+      for (const host of want) await this.#ask("exception", "add", list.id, host);
+      await this.#ask("list", "enable", list.id);
+      return "";
+    } catch (e) {
+      await this.off();
+      return "Other sites could not be blocked this time.";
+    }
+  }
+  /** Always safe to ask, and tried twice, because being left blocked is worse than not being blocked. */
+  async off() {
+    if (!this.there) return "";
+    for (let n = 0; n < 2; n++) {
+      try {
+        const list = await this.#list();
+        if (list?.enabled) await this.#ask("list", "disable", list.id);
+        return "";
+      } catch {
+      }
+    }
+    return "Sites may still be blocked. Open Focuser and turn off \u201COndah study\u201D.";
+  }
+};
+
+// helper/src/server.mjs
 var READY = [];
 var OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 var LIMIT = 2e5;
-function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date() } = {}) {
+function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now) } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings2.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -8371,7 +8608,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       const v = notes();
       const [plan, waiting, look] = await Promise.all([v.plan(day2), v.waiting(), calendars.look(settings2.all.calendars, settings2.all.examWord, now())]);
       const ideas = await v.ideas(day2);
-      return { day: day2, today, plan, ideas, waiting: waiting.length, ...look, settings: settings2.shown };
+      return { day: day2, today, plan, ideas, waiting: waiting.length, ...look, study: study2.shown, canBlock: blocker2.there, settings: settings2.shown };
     },
     async "PUT /today"({ day: day2, items, was }) {
       if (!isDay(day2 ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
@@ -8415,6 +8652,30 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       if (!Array.isArray(cards) || cards.length > 40) throw new Problem("There is nothing to take back.", 400);
       for (const c of cards) await notes().undo(String(c));
       return {};
+    },
+    async "GET /study"() {
+      return study2.shown;
+    },
+    async "POST /study"({ do: what, task }) {
+      return study2.do(what, { task, finish: (title, day2) => notes().finish(title, day2) });
+    },
+    async "GET /pins"() {
+      return { pins: await notes().pins(isoDay(now())) };
+    },
+    async "GET /pins/find"(_, q) {
+      const said = (q.get("q") ?? "").trim().toLowerCase();
+      const on = new Set((await notes().pins(isoDay(now()))).map((p) => p.rel));
+      return { notes: said.length < 2 ? [] : (await notes().notes()).filter((n) => n.name.toLowerCase().includes(said) && !on.has(n.rel)).slice(0, 4).map(({ rel, name: name2 }) => ({ rel, name: name2 })) };
+    },
+    async "POST /pins"({ do: what, rel, words, done }) {
+      const v = notes();
+      if (what === "new") await v.pin({ words }, now());
+      else if (what === "pin") await v.pin({ rel: String(rel) }, now());
+      else if (what === "unpin") await v.unpin(String(rel));
+      else if (what === "tick") await v.tick(String(rel), String(words), done === true);
+      else if (what === "add" && String(words ?? "").trim()) await v.addLine(String(rel), words);
+      else throw new Problem("Ondah doesn't know that.", 400);
+      return { pins: await v.pins(isoDay(now())) };
     },
     async "GET /inbox"() {
       return { cards: await notes().waiting() };
@@ -8493,12 +8754,12 @@ function eventLink(t, today) {
 }
 
 // helper/src/main.mjs
-var here = path3.dirname(fileURLToPath(import.meta.url));
+var here = path5.dirname(fileURLToPath(import.meta.url));
 var settings = await new Settings().load();
 function findNotes() {
-  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs3.existsSync(path3.join(dir, f))).length >= 2;
+  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs5.existsSync(path5.join(dir, f))).length >= 2;
   try {
-    const list = JSON.parse(fs3.readFileSync(path3.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
+    const list = JSON.parse(fs5.readFileSync(path5.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
     const found2 = Object.values(list.vaults ?? {}).map((v) => v.path).filter((p) => p && isOurs(p));
     return found2.length === 1 ? found2[0] : "";
   } catch {
@@ -8508,16 +8769,23 @@ function findNotes() {
 if (process.argv[2] === "--setup") {
   const given = process.argv[3] ?? "";
   const notes = given || settings.all.notes || findNotes();
-  if (notes && !(fs3.existsSync(notes) && fs3.statSync(notes).isDirectory())) {
+  if (notes && !(fs5.existsSync(notes) && fs5.statSync(notes).isDirectory())) {
     console.error(`There is no folder at ${notes}`);
     process.exit(2);
   }
-  if (notes) await settings.change({ notes: path3.resolve(notes) });
+  if (notes) await settings.change({ notes: path5.resolve(notes) });
   console.log(JSON.stringify({ key: settings.all.key, port: settings.all.port, notes: settings.all.notes }));
   process.exit(notes ? 0 : 3);
 }
-var page = (name2) => fs3.readFileSync(path3.join(here, "pages", `${name2}.html`), "utf8");
-var server = serve(settings, { pages: { "/": page("home"), "/memo": page("memo") } });
+if (process.argv[2] === "--unblock") {
+  const problem = await new Blocker().off();
+  if (problem) console.error(problem);
+  process.exit(problem ? 1 : 0);
+}
+var blocker = new Blocker();
+var study = await new Study(settings, blocker).load();
+var page = (name2) => fs5.readFileSync(path5.join(here, "pages", `${name2}.html`), "utf8");
+var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);

@@ -342,6 +342,39 @@ export function rankAfter(ranks) {
   }
 }
 
+// ---- sticky notes: Keep cards marked for the screen ----
+
+/** What a card shows at the top of the screen, or null when it isn't pinned there. */
+export function screenNote(rel, text, today) {
+  const { fm, body } = split(text);
+  if (fm.screen_pin !== "true" || !keepNote(rel, text) || (isDay(fm.screen_pin_until ?? "") && fm.screen_pin_until < today)) return null;
+  const lines = body.split(/\r?\n/).filter((l) => l.trim() && !EMBED.test(l) && !EMPTY.test(l));
+  const titled = lines.length > 0 && !ITEM.test(lines[0]);
+  return {
+    rel, color: fm.color ?? "plain", rank: fm.rank ?? "", title: titled ? lines[0].replace(/^#+\s*/, "").trim() : "List",
+    lines: lines.slice(titled ? 1 : 0).map((l) => { const m = /^\s*[-*] \[([ xX])] (.*)$/.exec(l); return m ? { text: m[2].trim(), done: m[1] !== " " } : { text: l.trim() }; }),
+  };
+}
+export const withPin = (text, on) => setFields(text, { screen_pin: String(on) });
+
+/** Ticks or unticks the one item that says exactly this. Null when there is none, or more than one. */
+export function withTick(text, item, done) {
+  const { body } = split(text);
+  const lines = body.split("\n");
+  const hits = lines.flatMap((l, i) => { const m = /^(\s*[-*] \[)([ xX])(] )(.*?)\s*$/.exec(l); return m && m[4].trim() === item && (m[2] !== " ") !== done ? [i] : []; });
+  if (hits.length !== 1) return null;
+  lines[hits[0]] = lines[hits[0]].replace(/\[[ xX]]/, done ? "[x]" : "[ ]");
+  return withBody(text, lines);
+}
+
+/** A new Keep card, pinned to the screen. More than one line makes a checklist under the first. */
+export function newScreenCard(words, rank, now) {
+  const lines = words.replace(/\r\n/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
+  const list = lines.length > 1;
+  const fields = ["type: keep-card", "keep: true", `kind: ${list ? "list" : "note"}`, "color: butter", "pinned: false", "archived: false", "labels: []", `rank: ${yamlValue(rank)}`, `created: ${isoTime(now)}`, "source: ondah", "screen_pin: true"];
+  return `---\n${fields.join("\n")}\n---\n${lines[0]}\n${list ? `\n${asItems(lines.slice(1).join("\n")).join("\n")}\n` : ""}`;
+}
+
 // ---- the day plan ----
 
 export const SLOTS = ["first", "then", "later"];

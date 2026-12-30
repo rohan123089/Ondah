@@ -7,7 +7,7 @@ import { cleanLink } from "./calendar.mjs";
 import { Problem } from "./vault.mjs";
 
 export const folder = () => process.env.ONDAH_HOME || path.join(process.env.APPDATA || path.join(os.homedir(), ".config"), "Ondah");
-const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", sites: [], calendars: [] };
+const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [] };
 
 export class Settings {
   #file = path.join(folder(), "settings.json");
@@ -28,14 +28,19 @@ export class Settings {
 
   /** What the screens may see. A calendar's private link stays here; they only get its number and where it is from. */
   get shown() {
-    const { name, examWord, sites, calendars } = this.#all;
-    return { name, examWord, sites, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
+    const { name, examWord, studyMinutes, sites, calendars } = this.#all;
+    return { name, examWord, studyMinutes, sites, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
   }
 
   async change(want) {
     const next = { ...this.#all };
     if ("name" in want) next.name = String(want.name).trim().slice(0, 60);
     if ("examWord" in want) next.examWord = String(want.examWord).trim().slice(0, 40);
+    if ("studyMinutes" in want) {
+      const n = Math.round(Number(want.studyMinutes));
+      if (!(n >= 5 && n <= 180)) throw new Problem("Pick between 5 and 180 minutes.", 400);
+      next.studyMinutes = n;
+    }
     if ("sites" in want) {
       if (!Array.isArray(want.sites) || want.sites.length > 40) throw new Problem("Those sites can't be saved.", 400);
       next.sites = want.sites.map(site);
@@ -53,11 +58,11 @@ export class Settings {
 }
 
 /** "canvas.edu" is enough: it gets https, and a name from its address when none is given. */
-export function site({ name = "", url = "" }) {
+export function site({ name = "", url = "", study = false }) {
   let u;
   try { u = new URL(/^[a-z][a-z\d+.-]*:/i.test(String(url).trim()) && !/^[\w.-]+:\d+/.test(String(url).trim()) ? String(url).trim() : `https://${String(url).trim()}`); } catch { u = null; }
   if (!u || !["http:", "https:"].includes(u.protocol) || !(u.hostname.includes(".") || u.hostname === "localhost")) throw new Problem("That address doesn't look right. Try something like canvas.edu.", 400);
   const plain = u.hostname.replace(/^www\./, "").split(".");
   const own = plain.length > 2 && plain[0].length < 4 ? plain[1] : plain[0];
-  return { name: String(name).trim().slice(0, 40) || own.charAt(0).toUpperCase() + own.slice(1), url: u.href };
+  return { name: String(name).trim().slice(0, 40) || own.charAt(0).toUpperCase() + own.slice(1), url: u.href, ...(study === true ? { study: true } : {}) };
 }

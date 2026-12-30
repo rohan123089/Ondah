@@ -6,6 +6,7 @@ What Ondah uses from others. Seelen UI and the Windhawk mods are installed on th
 |---|---|---|---|
 | [Seelen UI](https://github.com/eythaann/Seelen-UI) | Checked against commit `63c14f8`; needs 2.8.13 or later | AGPL-3.0 | Installed on its own, unchanged. The theme names its parts and overrides their look |
 | [Seelen's widget library](https://www.npmjs.com/package/@seelen-ui/lib) | 2.9.0 | AGPL-3.0 | Built into `dist/widgets`. Sharing those files means sharing their source under the same license |
+| [Focuser](https://github.com/aadeshrao123/Focuser) | Checked against 0.11.5 | MIT | Installed on its own, unchanged. The helper asks its command tool to turn one list on and off |
 | calm ports (rohan123089/calm-ports) | `acac482` | Rohan's own | Memo rules and Kula's file formats, rewritten in JavaScript in `helper/src/memo.mjs` and `helper/src/kula.mjs`. The phone's Memo tests came along |
 | [ical.js](https://github.com/kewisch/ical.js) | 2.2.1 | MPL-2.0 | Reads calendars. Built into `dist/helper`, unchanged |
 | [Newsreader](https://github.com/productiontype/Newsreader) | `@fontsource-variable/newsreader` 6.0.2, Latin | OFL-1.1 | Font, inside `theme/shared/_fonts.scss` |

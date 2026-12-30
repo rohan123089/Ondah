@@ -1,0 +1,11 @@
+id: "@ondah/study"
+metadata:
+  displayName: Ondah Study
+  description: "A small bar while you study: the time left, Memo, Pause and Done."
+  appTargetVersion: [2, 8, 13]
+icon: PiTimer
+preset: Overlay
+instances: Single
+html: !include index.html
+js: !include index.js
+css: !include index.css

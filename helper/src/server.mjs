@@ -5,13 +5,15 @@ import { addDays, isDay, isoDay } from "./kula.mjs";
 import { AGENTS, clear, parse, PLACES, todo } from "./memo.mjs";
 import { Problem, Vault } from "./vault.mjs";
 import { Calendars } from "./calendar.mjs";
+import { Study } from "./study.mjs";
+import { Blocker } from "./blocker.mjs";
 
 /** Assistants a memo can be sent to. None until stage 6, so a memo for one waits in the Inbox. */
 const READY = [];
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date() } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now) } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -28,7 +30,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       const v = notes();
       const [plan, waiting, look] = await Promise.all([v.plan(day), v.waiting(), calendars.look(settings.all.calendars, settings.all.examWord, now())]);
       const ideas = await v.ideas(day);
-      return { day, today, plan, ideas, waiting: waiting.length, ...look, settings: settings.shown };
+      return { day, today, plan, ideas, waiting: waiting.length, ...look, study: study.shown, canBlock: blocker.there, settings: settings.shown };
     },
     async "PUT /today"({ day, items, was }) {
       if (!isDay(day ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
@@ -74,6 +76,26 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       if (!Array.isArray(cards) || cards.length > 40) throw new Problem("There is nothing to take back.", 400);
       for (const c of cards) await notes().undo(String(c));
       return {};
+    },
+
+    async "GET /study"() { return study.shown; },
+    async "POST /study"({ do: what, task }) { return study.do(what, { task, finish: (title, day) => notes().finish(title, day) }); },
+
+    async "GET /pins"() { return { pins: await notes().pins(isoDay(now())) }; },
+    async "GET /pins/find"(_, q) {
+      const said = (q.get("q") ?? "").trim().toLowerCase();
+      const on = new Set((await notes().pins(isoDay(now()))).map((p) => p.rel));
+      return { notes: said.length < 2 ? [] : (await notes().notes()).filter((n) => n.name.toLowerCase().includes(said) && !on.has(n.rel)).slice(0, 4).map(({ rel, name }) => ({ rel, name })) };
+    },
+    async "POST /pins"({ do: what, rel, words, done }) {
+      const v = notes();
+      if (what === "new") await v.pin({ words }, now());
+      else if (what === "pin") await v.pin({ rel: String(rel) }, now());
+      else if (what === "unpin") await v.unpin(String(rel));
+      else if (what === "tick") await v.tick(String(rel), String(words), done === true);
+      else if (what === "add" && String(words ?? "").trim()) await v.addLine(String(rel), words);
+      else throw new Problem("Ondah doesn't know that.", 400);
+      return { pins: await v.pins(isoDay(now())) };
     },
 
     async "GET /inbox"() { return { cards: await notes().waiting() }; },

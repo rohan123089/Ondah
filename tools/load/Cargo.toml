@@ -1,0 +1,13 @@
+# Loads the theme and widgets with Seelen's own code. Put a copy of Seelen-UI beside this repo.
+#   cargo run --release -- <folder for the results> ../../dist/widgets/ondah-home ../../theme
+[package]
+name = "load"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+seelen-core = { path = "../../../Seelen-UI/libs/core" }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
+
+[workspace]
