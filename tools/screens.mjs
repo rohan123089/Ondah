@@ -23,10 +23,16 @@ const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${event(1, "Coffee with Sam", "20
 let now = new Date(2026, 11, 30, 10, 5);
 const blocked = [];
 const blocker = { there: true, async on(h) { blocked.push(h.join()); return ""; }, async off() { blocked.push("open"); return ""; } };
+const claude = { there: false, async run(job) {
+  await new Promise((r) => setTimeout(r, 300));
+  if (/schedule/i.test(job) && !job.includes("You answered")) return { done: false, words: "Should it cover weekends too?" };
+  if (/video/i.test(job)) throw new Error("You reached a limit in Claude. Try again later. It resets 5pm.");
+  return { done: true, words: "Both lower blood pressure, but they **start at different places**.\n\n| | Lisinopril | Losartan |\n|---|---|---|\n| Blocks | The enzyme | The receptor |\n| Dry cough | Common | Rare |\n\n- Neither is used in pregnancy\n- Check potassium with both\n\nFrom [[Classes/Hypertension]]. <img src=x onerror=alert(1)>" };
+} };
 const settings = await new Settings().load();
 await settings.change({ notes: dir, name: "Rohan" });
 const pages = Object.fromEntries([["/", "home"], ["/see/memo", "memo"], ["/see/study", "study"], ["/see/notes", "notes"]].map(([at, n]) => [at, fs.readFileSync(new URL(`../dist/helper/pages/${n}.html`, import.meta.url), "utf8")]));
-const server = serve(settings, { pages, calendars: new Calendars(async () => new Response(ics)), now: () => now, blocker });
+const server = serve(settings, { pages, calendars: new Calendars(async () => new Response(ics)), now: () => now, blocker, claude });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -185,6 +191,27 @@ await bar.getByRole("button", { name: "Leave" }).click();
 await bar.locator(".bar").waitFor({ state: "detached", timeout: 13_000 });
 assert.equal((await fetch(`${base}/study`, { headers: { "x-ondah-key": settings.all.key } }).then((r) => r.json())).on, false);
 assert.equal(blocked.at(-1), "open");
+
+// Three things for Claude, sent and forgotten. Nothing shows until the session is over.
+claude.there = true;
+const c = await open("/");
+const tell = async (words) => { await c.getByRole("textbox", { name: "Memo" }).fill(words); await c.keyboard.press("Enter"); await c.getByText("Given to Claude").waitFor(); };
+await tell("Ask Claude to compare lisinopril and losartan");
+await send({ do: "start", task: "20 cardiology questions" }); await c.reload(); await c.getByRole("button", { name: "Pause" }).waitFor();
+await tell("Ask Claude to make a schedule for next week");
+await tell("Ask Claude to summarize the video notes");
+await new Promise((r) => setTimeout(r, 1500));
+assert.equal(await c.locator(".jobs").isVisible(), false);
+await send({ do: "leave" }); await c.reload();
+await c.getByRole("button", { name: "Claude has a question" }).waitFor(); await shot(c, "13-claude-home");
+await c.getByRole("button", { name: "Claude has a question" }).click();
+await c.getByText("Should it cover weekends too?").waitFor(); await c.getByText("You reached a limit in Claude.").waitFor();
+assert.equal(await c.locator(".answer img").count(), 0);
+await c.waitForTimeout(400); await shot(c, "14-claude-jobs");
+await c.getByRole("textbox", { name: "Your answer" }).fill("No, weekdays only"); await c.getByRole("button", { name: "Send", exact: true }).last().click();
+await c.getByText("Has a question", { exact: true }).waitFor({ state: "detached" });
+await c.getByText("Finished", { exact: true }).nth(1).waitFor({ timeout: 10_000 });
+await c.getByRole("button", { name: "Put away" }).first().click();
 await browser.close(); server.close();
 assert.deepEqual(problems, []);
 console.log("ok: Home and Memo do what they should");

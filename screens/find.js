@@ -1,5 +1,5 @@
 // Find or open: windows that are open, apps, sites, notes and files, and a few things Ondah can do.
-import { ask, h } from "./tools.js";
+import { ask, h, newId } from "./tools.js";
 
 const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 /** How well a name fits: starts with it, has a word that starts with it, or has it somewhere. */
@@ -11,14 +11,16 @@ export function fits(name, q) {
 }
 
 export function finder(root, place) {
-  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], studying = false, sure = null, tidy = false;
+  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], claude = false, studying = false, sure = null, tidy = false;
   const input = h("input", { placeholder: "Find or open", "aria-label": "Find or open", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-controls": "found", "aria-expanded": "true" });
   const list = h("ul", { id: "found", role: "listbox" });
   const said = h("p", { class: "wrong", role: "status", hidden: true });
   root.replaceChildren(h("section", { class: "find" }, input, said, list));
   const say = (t) => { said.textContent = t; said.hidden = !t; };
 
+  const isAi = (name) => /^T3 Code\b/i.test(name);
   const actions = () => [
+    ...(studying ? [] : [{ name: "AI space", more: apps.some((a) => isAi(a.name)) ? "T3 Code, for longer work with Claude and others" : "Its own space. Install T3 Code to fill it", words: "ai space t3 code agents claude", go: () => place.ai(apps.find((a) => isAi(a.name)), windows.find((w) => isAi(w.appName) || isAi(w.title))) }]),
     { name: "All windows", more: "Every space at once", words: "all windows overview spaces", go: () => place.poke("windows") },
     { name: "Show Home", more: "Puts every window away, or brings them back", words: "show home desktop", go: () => place.showHome() },
     { name: tidy ? "Stop tidying windows" : "Tidy windows", more: tidy ? "They stay where they are" : "Side by side, until you turn it off", words: "tidy windows arrange stop", go: () => place.tidy() },
@@ -36,22 +38,25 @@ export function finder(root, place) {
     place.fit();
   }
 
+  // Assistants wait until you are done studying.
+  const calm = (all, name) => (studying ? all.filter((x) => !isAi(name(x))) : all);
   function build() {
     const q = plain(input.value.trim());
     const best = (all, name, most) => all.map((x) => [fits(name(x), q), x]).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, x]) => x);
     const win = (w) => ({ kind: "Open now", name: w.title || w.appName, more: w.appName === w.title ? "" : w.appName, go: () => place.toWindow(w.id) });
-    if (!q) return windows.slice(0, 7).map(win);
+    if (!q) return calm(windows, (w) => `${w.appName}`).slice(0, 7).map(win);
     const app = (a) => ({ kind: "Apps", name: a.name, go: () => place.toApp(a) });
     const site = (s) => ({ kind: "Sites", name: s.name, more: new URL(s.url).host.replace(/^www\./, ""), go: () => place.toSite(s.url) });
     const note = (n) => ({ kind: "Notes and files", name: n.name, more: n.line || n.folder, go: () => ask("POST", "/open", { rel: n.rel }) });
     const act = (a) => ({ kind: "Ondah", ...a });
     return [
-      ...best(windows, (w) => `${w.title} ${w.appName}`, 4).map(win),
-      ...best(apps, (a) => a.name, 4).map(app),
+      ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 4).map(win),
+      ...best(calm(apps, (a) => a.name), (a) => a.name, 4).map(app),
       ...best(sites.filter((s) => !studying || s.study), (s) => s.name, 3).map(site),
       ...notes.slice(0, 5).map(note),
       ...(q.length > 1 ? best(actions(), (a) => `${a.name} ${a.words}`, 3).map(act) : []),
       { kind: "Memo", name: input.value.trim(), more: "Save as a memo", go: () => place.memo(input.value.trim()) },
+      ...(claude && q.length > 1 ? [{ kind: "Claude", name: input.value.trim(), more: "Give to Claude", go: () => ask("POST", "/memo", { id: newId(), parts: [{ text: input.value.trim(), place: "Claude" }] }) }] : []),
     ];
   }
 
@@ -92,7 +97,7 @@ export function finder(root, place) {
     try {
       const got = await ask("GET", `/find?q=${encodeURIComponent(q)}`);
       if (mine !== asked) return;
-      ({ notes, sites } = got); studying = got.study;
+      ({ notes, sites, claude } = got); studying = got.study;
     } catch { if (mine !== asked) return; notes = []; }
     if (!sure) draw();
   }
@@ -113,7 +118,7 @@ export function finder(root, place) {
       // The window you are in is the one you don't need to find.
       if (!input.value) at = windows.length > 1 ? 1 : 0;
       draw();
-      ask("GET", "/find?q=").then((g) => { sites = g.sites; studying = g.study; }).catch(() => {});
+      ask("GET", "/find?q=").then((g) => { sites = g.sites; claude = g.claude; studying = g.study; if (studying && !sure) draw(); }).catch(() => {});
     },
   };
 }

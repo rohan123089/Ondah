@@ -110,7 +110,7 @@ function leaveButton(leave) {
 
 // screens/memo-box.js
 var PLACES = ["To-do", "Calendar", "To read", "Keep"];
-var SAID = { "To-do": "Added to To-do", Calendar: "Opened in your calendar to save there", "To read": "Added to To read", Keep: "Kept" };
+var SAID = { "To-do": "Added to To-do", Calendar: "Opened in your calendar to save there", "To read": "Added to To read", Keep: "Kept", Claude: "Given to Claude" };
 var sending = null;
 function sendWaiting(told = () => {
 }) {
@@ -136,17 +136,17 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
 }, onSize = () => {
 } } = {}) {
   let id = newId();
-  let parts = [];
+  let parts = [], ready = [];
   let timer = 0;
   const said = h("p", { class: "said", role: "status", hidden: true });
-  const words = h("textarea", { id: "ondah-memo", rows: 1, placeholder: hint, autocomplete: "off", spellcheck: "true" });
+  const words2 = h("textarea", { id: "ondah-memo", rows: 1, placeholder: hint, autocomplete: "off", spellcheck: "true" });
   const send = h("button", { type: "submit", class: "plain" }, "Send");
-  const line = h("form", { class: "memo-line" }, h("label", { for: "ondah-memo" }, "Memo"), words, send);
+  const line = h("form", { class: "memo-line" }, h("label", { for: "ondah-memo" }, "Memo"), words2, send);
   const check = h("form", { class: "memo-check", hidden: true });
   const el = h("div", { class: "memo" }, check, line, said);
   const grow = () => {
-    words.style.height = "44px";
-    words.style.height = `${Math.min(words.scrollHeight, 200)}px`;
+    words2.style.height = "44px";
+    words2.style.height = `${Math.min(words2.scrollHeight, 200)}px`;
     onSize();
   };
   function say(text, action, act) {
@@ -162,12 +162,12 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
   }
   function busy(on) {
     for (const b of el.querySelectorAll("button")) b.disabled = on;
-    words.readOnly = on;
+    words2.readOnly = on;
   }
   function fresh() {
     id = newId();
     parts = [];
-    words.value = "";
+    words2.value = "";
     kept.set("draft", "");
     check.hidden = true;
     line.hidden = false;
@@ -179,6 +179,7 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
       const answer = await ask("POST", "/memo", { id, ...body });
       if (answer.check) {
         parts = answer.check;
+        ready = answer.ready ?? [];
         return showCheck();
       }
       const { filed } = answer;
@@ -213,12 +214,13 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
     said.hidden = true;
     check.hidden = false;
     const rows = parts.map((p, i) => {
-      const own = !PLACES.includes(p.place);
+      const places = [...PLACES, ...ready];
+      const own = !places.includes(p.place);
       const pick = (place) => h("button", { type: "button", "aria-pressed": String(p.place === place && !p.into && !p.unsure), onclick: () => {
         parts[i] = { ...p, place, into: null, unsure: false, named: true };
         showCheck();
       } }, place);
-      const note = p.into ? `Goes in ${p.into.name}.` : own ? `${p.place} isn't set up on this laptop yet, so this waits in your Inbox.` : p.unsure ? "Not sure about this one. Pick a place, or it waits in your Inbox." : p.place === "Calendar" ? "Opens your calendar with this filled in." : "";
+      const note = p.into ? `Goes in ${p.into.name}.` : own ? `${p.place} isn't set up on this laptop yet, so this waits in your Inbox.` : p.unsure ? "Not sure about this one. Pick a place, or it waits in your Inbox." : p.place === "Claude" ? "Claude reads your notes and writes an answer. It shows on Home." : p.place === "Calendar" ? "Opens your calendar with this filled in." : "";
       return h(
         "li",
         { class: "part" },
@@ -226,7 +228,7 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
           p.text = e.target.value;
           onSize();
         } }),
-        h("div", { class: "places" }, PLACES.map(pick), parts.length > 1 && h("button", { type: "button", class: "out", onclick: () => {
+        h("div", { class: "places" }, places.map(pick), parts.length > 1 && h("button", { type: "button", class: "out", onclick: () => {
           parts.splice(i, 1);
           showCheck();
         } }, "Leave out")),
@@ -245,13 +247,13 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
     check.hidden = true;
     line.hidden = false;
     onSize();
-    words.focus();
+    words2.focus();
   }
-  words.addEventListener("input", () => {
-    kept.set("draft", words.value);
+  words2.addEventListener("input", () => {
+    kept.set("draft", words2.value);
     grow();
   });
-  words.addEventListener("keydown", (e) => {
+  words2.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       line.requestSubmit();
@@ -259,7 +261,7 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
   });
   line.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (words.value.trim() && !send.disabled) go({ text: words.value.trim() });
+    if (words2.value.trim() && !send.disabled) go({ text: words2.value.trim() });
   });
   check.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -270,7 +272,7 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
       onEmpty();
     }
   });
-  words.value = kept.get("draft", "");
+  words2.value = kept.get("draft", "");
   const tell = (n) => {
     say(n === 1 ? "Your waiting memo is saved" : `${n} waiting memos are saved`);
     onSaved();
@@ -281,15 +283,62 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
   if (kept.get("waiting", []).length) sendWaiting(tell);
   return { el, fill(text) {
     if (check.hidden) {
-      words.value = text;
+      words2.value = text;
       kept.set("draft", text);
     }
   }, start() {
     grow();
-    if (check.hidden) words.focus();
+    if (check.hidden) words2.focus();
   }, back, get checking() {
     return !check.hidden;
   } };
+}
+
+// screens/prose.js
+var marks = /\*\*(.+?)\*\*|`([^`]+)`|\[\[([^\]|]+)(?:\|([^\]]+))?]]|\[([^\]]+)]\((?:[^()\s]|\([^()\s]*\))+\)|(?<![*\w])\*([^*\s](?:[^*]*[^*\s])?)\*(?![*\w])/g;
+function words(text) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(marks)) {
+    out.push(text.slice(at, m.index));
+    out.push(m[1] ? h("b", {}, words(m[1])) : m[2] ? h("code", {}, m[2]) : m[3] ? h("cite", {}, m[4] ?? m[3].split("/").at(-1).replace(/\.md$/, "")) : m[5] ?? h("em", {}, m[6]));
+    at = m.index + m[0].length;
+  }
+  return [...out, text.slice(at)].filter((x) => x !== "");
+}
+var cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+function prose(text) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n"), out = [];
+  for (let i = 0; i < lines.length; ) {
+    const l = lines[i];
+    const kind = /^\s*(?:([-*+])|\d+[.)])\s+/;
+    if (!l.trim() || /^\s*(?:-{3,}|\*{3,})\s*$/.test(l)) i++;
+    else if (/^\s*```/.test(l)) {
+      const from = ++i;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) i++;
+      out.push(h("pre", {}, lines.slice(from, i++).join("\n")));
+    } else if (/^#{1,6}\s/.test(l)) {
+      out.push(h("h4", {}, words(l.replace(/^#+\s*/, ""))));
+      i++;
+    } else if (l.includes("|") && /^[\s|:-]+$/.test(lines[i + 1] ?? "") && lines[i + 1].includes("-")) {
+      const top = cells(l), rows = [];
+      i += 2;
+      while (i < lines.length && lines[i].includes("|")) rows.push(cells(lines[i++]));
+      out.push(h("div", { class: "wide" }, h("table", {}, h("tr", {}, top.map((c) => h("th", {}, words(c)))), rows.map((r) => h("tr", {}, r.map((c) => h("td", {}, words(c))))))));
+    } else if (kind.test(l)) {
+      const list = h(kind.exec(l)[1] ? "ul" : "ol", {});
+      while (i < lines.length && kind.test(lines[i])) {
+        list.append(h("li", { class: /^\s{2,}/.test(lines[i]) ? "in" : null }, words(lines[i].replace(kind, "").replace(/^\[[ xX]] /, ""))));
+        i++;
+      }
+      out.push(list);
+    } else {
+      const from = i++;
+      while (i < lines.length && lines[i].trim() && !kind.test(lines[i]) && !/^\s*(?:#{1,6}\s|```)/.test(lines[i])) i++;
+      out.push(h("p", {}, words(lines.slice(from, i).map((x) => x.replace(/^>\s?/, "")).join(" "))));
+    }
+  }
+  return out;
 }
 
 // screens/home.js
@@ -323,9 +372,10 @@ function home(root, { poke: poke2 = () => {
   const day = h("aside", { class: "day", "aria-label": "Today" });
   const sites = h("nav", { class: "sites", "aria-label": "Your sites" });
   const wait = h("button", { class: "wait", hidden: true, onclick: () => openInbox() });
+  const jobs = h("button", { class: "wait jobs", hidden: true, onclick: () => openJobs() });
   const memo = memoBox({ onSaved: () => load() });
   const panel = h("div", { class: "panel", role: "dialog", "aria-modal": "true" });
-  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, wait)), h("div", { class: "veil", onclick: close }), panel);
+  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, jobs, wait)), h("div", { class: "veil", onclick: close }), panel);
   root.replaceChildren(page);
   async function load() {
     try {
@@ -576,6 +626,11 @@ function home(root, { poke: poke2 = () => {
     drawSites();
     wait.hidden = !data?.waiting;
     wait.textContent = `${data?.waiting} waiting`;
+    const n = (s) => (data?.jobs ?? []).filter((x) => x === s).length;
+    const asks = n("needs-you"), over = n("finished") + n("failed"), busy = n("working") + n("waiting");
+    jobs.hidden = !(asks || over || busy);
+    jobs.textContent = asks ? "Claude has a question" : over ? `${over} from Claude` : "Claude is working";
+    jobs.classList.toggle("still", !asks && !over);
   }
   let before = null;
   function show(...inside) {
@@ -617,6 +672,79 @@ function home(root, { poke: poke2 = () => {
     fill();
     show(head("Waiting for a place"), wrong, list);
     panel.querySelector("button").focus();
+  }
+  let jobsOpen = 0;
+  async function openJobs() {
+    let got;
+    try {
+      got = await ask("GET", "/tasks");
+    } catch (e) {
+      return note(e.message);
+    }
+    const list = h("section", { class: "answers" });
+    const wrong = h("p", { class: "wrong", role: "status" });
+    const mine = ++jobsOpen;
+    let shown = "";
+    const drafts = /* @__PURE__ */ new Map();
+    async function act(e, what, rel, words2) {
+      e?.target.closest(".job").querySelectorAll("button").forEach((b) => {
+        b.disabled = true;
+      });
+      try {
+        got = await ask("POST", "/tasks", { do: what, rel, words: words2 });
+        wrong.textContent = "";
+        drafts.delete(rel);
+        load();
+      } catch (x) {
+        wrong.textContent = x.message;
+      }
+      shown = "";
+      ease(() => fill(true));
+    }
+    const SAYS = { waiting: "Waiting its turn", working: "Working on it", "needs-you": "Has a question", finished: "Finished", failed: "Didn't work" };
+    const order = ["needs-you", "finished", "failed", "working", "waiting"];
+    function job(t) {
+      const reply = h("textarea", { class: "field", rows: 2, "aria-label": "Your answer", placeholder: "Your answer", value: drafts.get(t.rel) ?? "", oninput: () => drafts.set(t.rel, reply.value) });
+      const away = h("button", { class: "quiet", onclick: (e) => act(e, "away", t.rel) }, t.status === "working" || t.status === "waiting" ? "Stop" : "Put away");
+      return h(
+        "article",
+        { class: "job" },
+        h("small", {}, SAYS[t.status]),
+        h("h3", {}, t.words),
+        t.problem && h("p", {}, t.problem),
+        t.question && h("p", {}, t.question),
+        t.question && reply,
+        t.answer && h("div", { class: "answer" }, prose(t.answer)),
+        h(
+          "div",
+          { class: "row" },
+          t.question && h("button", { class: "go", onclick: (e) => reply.value.trim() ? act(e, "reply", t.rel, reply.value) : reply.focus() }, "Send"),
+          t.status === "failed" && h("button", { class: "plain", onclick: (e) => act(e, "again", t.rel) }, "Try again"),
+          t.result && h("button", { class: "plain", onclick: () => ask("POST", "/open", { rel: t.result }).catch((x) => {
+            wrong.textContent = x.message;
+          }) }, "Open the note"),
+          away
+        )
+      );
+    }
+    function fill(force) {
+      const now2 = JSON.stringify(got.tasks);
+      if (!force && (now2 === shown || document.activeElement?.tagName === "TEXTAREA" && list.contains(document.activeElement))) return;
+      shown = now2;
+      list.replaceChildren(...got.tasks.length ? [...got.tasks].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(job) : [h("p", {}, "Nothing here. Write \u201CAsk Claude to\u2026\u201D in Memo.")]);
+    }
+    fill();
+    show(head("Claude"), wrong, list);
+    panel.querySelector("button").focus();
+    const timer = setInterval(async () => {
+      if (mine !== jobsOpen || !page.classList.contains("open") || !list.isConnected) return clearInterval(timer);
+      if (document.visibilityState !== "visible" || !got.tasks.some((t) => ["waiting", "working"].includes(t.status))) return;
+      try {
+        got = await ask("GET", "/tasks");
+        fill();
+      } catch {
+      }
+    }, 4e3);
   }
   function openSettings(where) {
     let list = data.settings.sites.map((s) => ({ ...s }));

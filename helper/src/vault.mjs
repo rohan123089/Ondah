@@ -6,7 +6,7 @@ import * as K from "./kula.mjs";
 import { message, tagged, todo, todoLine, toNote } from "./memo.mjs";
 
 /** Folders it may write in. Everything else is never touched. */
-const MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Plan/"];
+const MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Plan/", "Claude/Tasks/", "Claude/Results/"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Something the person can understand and act on. */
@@ -104,6 +104,7 @@ export class Vault {
   // ---- memos ----
 
   async #sendOn(card, place, words, today, note) {
+    if (place === "Claude") return { to: place, line: await this.#create(K.taskPath(message(words), new Date()), K.taskText(message(words), new Date())) };
     if (place === "To-do") {
       const line = todoLine(todo(words, today));
       await this.#change(K.TODO_PATH, (t) => K.appendLine(t, line));
@@ -171,6 +172,11 @@ export class Vault {
 
   async #takeBack(card) {
     const changed = new Problem("It was changed since, so it stays where it is.");
+    if (card.to === "Claude") {
+      const task = await this.read(card.line);
+      if (task && K.readTask(card.line, task)) await this.#change(card.line, (t) => t && K.setFields(t, { status: "archived" }));
+      return;
+    }
     if (card.to === "To-do" && !(await this.#change(K.TODO_PATH, (t) => t && K.withoutLine(t, card.line)))) throw changed;
     if (card.to === "To read" && card.line && !(await this.#change(K.READ_PATH, (t) => t && K.withoutLine(t, card.line)))) throw changed;
     if (card.to === "Keep" && card.into && !(await this.#change(card.into, (t) => t && K.noteWithout(t, K.spread(card.line))))) throw changed;
@@ -194,6 +200,56 @@ export class Vault {
       const sent = await this.#sendOn(rel, place, card.words, K.isoDay(now));
       await this.#change(rel, (t) => t && K.cardSent(t, sent.to, sent.line, sent.into, now));
     });
+  }
+
+  // ---- jobs for Claude ----
+
+  async tasks() {
+    const names = (await this.#list("Claude/Tasks")).sort().reverse().slice(0, 200);
+    const all = await Promise.all(names.map(async (n) => K.readTask(`Claude/Tasks/${n}`, (await this.read(`Claude/Tasks/${n}`)) ?? "")));
+    return all.filter(Boolean);
+  }
+  /** The jobs with their answers, newest first, for the screen. */
+  async shownTasks() {
+    return Promise.all((await this.tasks()).slice(0, 40).map(async ({ rel, status, words, question, problem, created }) => ({
+      rel, status, words, created, ...(question ? { question } : {}), ...(problem ? { problem } : {}),
+      ...(status === "finished" ? { answer: K.split((await this.read(K.resultPath(rel))) ?? "").body.trim().slice(0, 20_000), result: K.resultPath(rel) } : {}),
+    })));
+  }
+  #task(rel, from, change) {
+    return this.#alone(async () => {
+      if (!/^Claude\/Tasks\/[^/\\]+\.md$/.test(rel)) throw new Problem("That isn't a job for Claude.", 400);
+      return this.#change(rel, (t) => { const task = t && K.readTask(rel, t); return task && from.includes(task.status) ? change(t, task) : null; });
+    });
+  }
+  /** Marks it as being worked on and gives its words, or null when it was taken back meanwhile. */
+  async startTask(rel) {
+    let words = null;
+    await this.#task(rel, ["waiting"], (t, task) => { words = task.whole; return K.setFields(t, { status: "working", tries: String(task.tries + 1) }); });
+    return words;
+  }
+  /** The answer is saved before the job says it is finished. */
+  async endTask(rel, { done, words, problem, again }, now = new Date()) {
+    if (again) return this.#task(rel, ["working"], (t, task) => K.setFields(t, { status: "waiting", tries: String(Math.max(0, task.tries - 1)) }));
+    if (problem) return this.#task(rel, ["working"], (t) => K.setFields(t, { status: "failed", problem: K.yamlValue(problem.replace(/\s+/g, " ")) }));
+    if (!done) return this.#task(rel, ["working"], (t) => K.taskAsks(t, words));
+    if (!(await this.tasks()).some((t) => t.rel === rel && t.status === "working")) return false;
+    await this.#alone(() => this.#change(K.resultPath(rel), () => K.resultText(rel, words, now)));
+    return this.#task(rel, ["working"], (t) => K.setFields(t, { status: "finished" }));
+  }
+  /** Left in the middle when the laptop turned off: start again, or say so when that keeps happening. */
+  async resumeTasks(most) {
+    for (const { rel, status, tries } of await this.tasks()) {
+      if (status === "working") await this.#task(rel, ["working"], (t) => K.setFields(t, tries < most ? { status: "waiting" } : { status: "failed", problem: K.yamlValue("The laptop turned off each time Claude worked on this.") }));
+    }
+  }
+  async retryTask(rel, answer = "") {
+    const said = String(answer).trim().slice(0, 20_000);
+    if (!(await this.#task(rel, said ? ["needs-you"] : ["failed"], (t) => K.setFields(said ? K.taskAnswered(t, said) : t, { status: "waiting", tries: "0" })))) throw new Problem("That job changed meanwhile.");
+  }
+  /** Off the list. The note and its answer stay in the notes. */
+  async putTaskAway(rel) {
+    if (!(await this.#task(rel, ["waiting", "working", "needs-you", "finished", "failed"], (t) => K.setFields(t, { status: "archived" })))) throw new Problem("That job is no longer there.");
   }
 
   // ---- sticky notes ----

@@ -375,6 +375,25 @@ export function newScreenCard(words, rank, now) {
   return `---\n${fields.join("\n")}\n---\n${lines[0]}\n${list ? `\n${asItems(lines.slice(1).join("\n")).join("\n")}\n` : ""}`;
 }
 
+// ---- jobs for Claude ----
+
+export const taskPath = (words, now) => cardPath(words, "ask", now).replace("Inbox/", "Claude/Tasks/");
+export const resultPath = (task) => task.replace("Claude/Tasks/", "Claude/Results/");
+export const taskText = (words, now) => `---\ntype: claude-task\nstatus: waiting\ncreated: ${isoTime(now)}\ntries: 0\nsource: ondah\n---\n${words.replace(/\r\n/g, "\n").trim()}\n`;
+export const resultText = (task, words, now) => `---\ntype: claude-result\ntask: "[[${task.replace(/\.md$/, "")}]]"\ncreated: ${isoTime(now)}\n---\n${words}\n`;
+const ASKED = "\n\n**Claude asked:** ", SAID = "\n\n**You answered:** ";
+/** A job and where it stands, or null for a note that isn't one or was put away. */
+export function readTask(rel, text) {
+  const { fm, body } = split(text);
+  if (fm.type !== "claude-task" || fm.source !== "ondah" || !["waiting", "working", "needs-you", "finished", "failed"].includes(fm.status)) return null;
+  const asked = body.lastIndexOf(ASKED);
+  const first = body.indexOf(ASKED);
+  return { rel, status: fm.status, tries: Number(fm.tries) || 0, words: (first < 0 ? body : body.slice(0, first)).trim(), whole: body.trim(),
+    question: fm.status === "needs-you" && asked >= 0 ? body.slice(asked + ASKED.length).trim() : "", problem: fm.status === "failed" ? fm.problem ?? "" : "", created: fm.created ?? "" };
+}
+export const taskAsks = (text, words) => `${setFields(text, { status: "needs-you" }).trimEnd()}${ASKED}${words}\n`;
+export const taskAnswered = (text, words) => `${text.trimEnd()}${SAID}${words}\n`;
+
 // ---- the day plan ----
 
 export const SLOTS = ["first", "then", "later"];

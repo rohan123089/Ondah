@@ -70,7 +70,7 @@ var newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toStri
 
 // screens/memo-box.js
 var PLACES = ["To-do", "Calendar", "To read", "Keep"];
-var SAID = { "To-do": "Added to To-do", Calendar: "Opened in your calendar to save there", "To read": "Added to To read", Keep: "Kept" };
+var SAID = { "To-do": "Added to To-do", Calendar: "Opened in your calendar to save there", "To read": "Added to To read", Keep: "Kept", Claude: "Given to Claude" };
 var sending = null;
 function sendWaiting(told = () => {
 }) {
@@ -96,7 +96,7 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
 }, onSize = () => {
 } } = {}) {
   let id = newId();
-  let parts = [];
+  let parts = [], ready = [];
   let timer = 0;
   const said = h("p", { class: "said", role: "status", hidden: true });
   const words = h("textarea", { id: "ondah-memo", rows: 1, placeholder: hint, autocomplete: "off", spellcheck: "true" });
@@ -139,6 +139,7 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
       const answer = await ask("POST", "/memo", { id, ...body });
       if (answer.check) {
         parts = answer.check;
+        ready = answer.ready ?? [];
         return showCheck();
       }
       const { filed } = answer;
@@ -173,12 +174,13 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
     said.hidden = true;
     check.hidden = false;
     const rows = parts.map((p, i) => {
-      const own = !PLACES.includes(p.place);
+      const places = [...PLACES, ...ready];
+      const own = !places.includes(p.place);
       const pick = (place) => h("button", { type: "button", "aria-pressed": String(p.place === place && !p.into && !p.unsure), onclick: () => {
         parts[i] = { ...p, place, into: null, unsure: false, named: true };
         showCheck();
       } }, place);
-      const note = p.into ? `Goes in ${p.into.name}.` : own ? `${p.place} isn't set up on this laptop yet, so this waits in your Inbox.` : p.unsure ? "Not sure about this one. Pick a place, or it waits in your Inbox." : p.place === "Calendar" ? "Opens your calendar with this filled in." : "";
+      const note = p.into ? `Goes in ${p.into.name}.` : own ? `${p.place} isn't set up on this laptop yet, so this waits in your Inbox.` : p.unsure ? "Not sure about this one. Pick a place, or it waits in your Inbox." : p.place === "Claude" ? "Claude reads your notes and writes an answer. It shows on Home." : p.place === "Calendar" ? "Opens your calendar with this filled in." : "";
       return h(
         "li",
         { class: "part" },
@@ -186,7 +188,7 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
           p.text = e.target.value;
           onSize();
         } }),
-        h("div", { class: "places" }, PLACES.map(pick), parts.length > 1 && h("button", { type: "button", class: "out", onclick: () => {
+        h("div", { class: "places" }, places.map(pick), parts.length > 1 && h("button", { type: "button", class: "out", onclick: () => {
           parts.splice(i, 1);
           showCheck();
         } }, "Leave out")),
@@ -5948,6 +5950,18 @@ var reach = {
   showHome: () => invoke2(SeelenCommand.ShowDesktop),
   quit: () => invoke2(SeelenCommand.AppExit),
   memo: (text) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/memo", customArgs: { text } } }),
+  /** Goes to the space called AI, made the first time, and opens T3 Code there. */
+  async ai(app, open) {
+    const [desk, monitors2] = await Promise.all([spaces(), invoke2(SeelenCommand.SystemGetMonitors)]);
+    const there = desk.flatMap((m) => m.all).find((w) => w.name === "AI");
+    if (there) await invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: there.id });
+    else {
+      const made = await invoke2(SeelenCommand.CreateWorkspace, { monitorId: primary(monitors2).id });
+      await invoke2(SeelenCommand.RenameWorkspace, { workspaceId: made, name: "AI" });
+    }
+    if (open) await reach.toWindow(open.id);
+    else if (app) await reach.toApp(app);
+  },
   /** Turns Seelen's own window manager on, and off again. */
   async tidy() {
     const settings = await settingsOf();
@@ -5974,6 +5988,7 @@ async function asPopup(start, { down = 0.28 } = {}) {
   await widget.ready({ show: false });
 }
 var turn = Promise.resolve();
+var spaces = async () => Object.entries((await invoke2(SeelenCommand.StateGetVirtualDesktops)).monitors).map(([id, m]) => ({ id, active: m.active_workspace ?? m.activeWorkspace, all: m.workspaces.flat() }));
 
 // screens/memo-main.js
 asPopup((place) => {

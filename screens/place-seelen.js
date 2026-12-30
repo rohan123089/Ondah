@@ -26,6 +26,18 @@ const reach = {
   showHome: () => invoke(SeelenCommand.ShowDesktop),
   quit: () => invoke(SeelenCommand.AppExit),
   memo: (text) => invoke(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/memo", customArgs: { text } } }),
+  /** Goes to the space called AI, made the first time, and opens T3 Code there. */
+  async ai(app, open) {
+    const [desk, monitors] = await Promise.all([spaces(), invoke(SeelenCommand.SystemGetMonitors)]);
+    const there = desk.flatMap((m) => m.all).find((w) => w.name === "AI");
+    if (there) await invoke(SeelenCommand.SwitchWorkspace, { workspaceId: there.id });
+    else {
+      const made = await invoke(SeelenCommand.CreateWorkspace, { monitorId: primary(monitors).id });
+      await invoke(SeelenCommand.RenameWorkspace, { workspaceId: made, name: "AI" });
+    }
+    if (open) await reach.toWindow(open.id);
+    else if (app) await reach.toApp(app);
+  },
   /** Turns Seelen's own window manager on, and off again. */
   async tidy() {
     const settings = await settingsOf();

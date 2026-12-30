@@ -26,16 +26,17 @@ export class Search {
   #at = 0;
   #busy = null;
   #forget = 0;
-  constructor(root) { this.root = root; }
+  /** For an assistant: [skip] closes more folders, and notes that [hide] says yes to are left out completely. */
+  constructor(root, { skip = () => false, hide = null } = {}) { this.root = root; this.skip = skip; this.hide = hide; }
 
   async #walk() {
-    const skip = ignoring(await fs.readFile(path.join(this.root, ".kulaignore"), "utf8").catch(() => "**/_Backups/\n**/_backups*/"));
+    const ignored = ignoring(await fs.readFile(path.join(this.root, ".kulaignore"), "utf8").catch(() => "**/_Backups/\n**/_backups*/"));
     const seen = new Map(), dirs = [""];
     while (dirs.length && seen.size < MOST) {
       const dir = dirs.pop();
       for (const e of await fs.readdir(path.join(this.root, dir), { withFileTypes: true }).catch(() => [])) {
         const rel = dir ? `${dir}/${e.name}` : e.name;
-        if (e.name.startsWith(".") || SKIP.has(e.name.toLowerCase()) || skip(rel) || e.name.includes(".sync-conflict-")) continue;
+        if (e.name.startsWith(".") || SKIP.has(e.name.toLowerCase()) || ignored(rel) || this.skip(rel) || e.name.includes(".sync-conflict-")) continue;
         if (e.isDirectory()) dirs.push(rel);
         else if (e.isFile() && OPENS.test(e.name)) seen.set(rel, this.#files.get(rel) ?? { name: plain(e.name.replace(/\.[^.]+$/, "")), stamp: "", words: "" });
       }
@@ -49,10 +50,13 @@ export class Search {
         const stamp = s ? `${s.mtimeMs}|${s.size}` : "";
         if (!s || stamp === f.stamp) return;
         f.stamp = stamp; f.time = s.mtimeMs;
-        const text = s.size > BIG ? "" : await fs.readFile(full, "utf8").catch(() => "");
+        const text = s.size > BIG && !this.hide ? "" : await fs.readFile(full, "utf8").catch(() => null);
+        f.hidden = Boolean(this.hide) && (text === null || this.hide(text));
+        if (f.hidden || text === null || s.size > BIG) { f.words = ""; return; }
         f.words = /^privacy:\s*"?local/im.test(text.slice(0, 600)) ? "" : text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
       }));
     }
+    for (const [rel, f] of seen) if (this.hide && /\.md$/i.test(rel) && (f.hidden || !f.stamp)) seen.delete(rel);
     this.#files = seen;
     this.#at = Date.now();
   }
@@ -90,6 +94,7 @@ export class Search {
       return { rel, name: rel.slice(slash + 1).replace(/\.md$/i, ""), folder: rel.slice(0, Math.max(slash, 0)), line };
     });
   }
-  /** False for anything that search itself would not show. */
+  /** Every path it knows, and whether it knows one: false for anything that search itself would not show. */
+  async all() { await this.#ready(); await this.#busy; return [...this.#files.keys()]; }
   async has(rel) { await this.#ready(); await this.#busy; return this.#files.has(rel); }
 }

@@ -10,18 +10,20 @@ import { Study } from "./study.mjs";
 import { Search } from "./search.mjs";
 import { Programs } from "./programs.mjs";
 import { Blocker } from "./blocker.mjs";
+import { Tasks } from "./tasks.mjs";
 
-/** Assistants a memo can be sent to. None until stage 6, so a memo for one waits in the Inbox. */
-const READY = [];
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), claude = { there: false }, stop = () => {} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
     return (vault ??= new Vault(settings.all.notes));
   };
+  const tasks = new Tasks(claude, notes);
+  /** Assistants a memo can be sent to. A memo for any other waits in the Inbox. */
+  const ready = () => (claude.there ? ["Claude"] : []);
   let search = null;
   const finder = () => { notes(); return (search ??= new Search(path.resolve(settings.all.notes))); };
   /** Memos already saved, so one sent again after a lost answer is not saved twice. */
@@ -35,7 +37,10 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       const v = notes();
       const [plan, waiting, look] = await Promise.all([v.plan(day), v.waiting(), calendars.look(settings.all.calendars, settings.all.examWord, now())]);
       const ideas = await v.ideas(day);
-      return { day, today, plan, ideas, waiting: waiting.length, ...look, study: study.shown, canBlock: blocker.there, settings: settings.shown };
+      // Nothing about Claude is shown while you study.
+      const jobs = study.shown.on ? [] : (await v.tasks()).map((t) => t.status);
+      if (jobs.includes("waiting")) tasks.kick();
+      return { day, today, plan, ideas, waiting: waiting.length, ...look, jobs, study: study.shown, canBlock: blocker.there, settings: settings.shown };
     },
     async "PUT /today"({ day, items, was }) {
       if (!isDay(day ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
@@ -48,12 +53,13 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       if (saved.has(id)) return saved.get(id);
       const v = notes();
       const today = isoDay(now());
+      const READY = ready();
       if (!parts) {
         if (typeof text !== "string" || !text.trim()) throw new Problem("Write something first.", 400);
         parts = parse(text.slice(0, 20_000), { today, ready: READY, notes: await v.notes() });
         // One that waited while the helper was off can't be asked about, so what isn't clear goes to the Inbox.
         if (!clear(parts, READY)) {
-          if (!late) return { check: parts };
+          if (!late) return { check: parts, ready: READY };
           parts = [{ text, place: "Keep", unsure: true }];
         }
       }
@@ -70,6 +76,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
           if (p.place === "Calendar") f.event = eventLink(todo(p.text, today), today);
           filed.push(f);
         }
+        if (filed.some((f) => f.to === "Claude")) tasks.kick();
         return { filed };
       })();
       saved.set(id, work);
@@ -80,6 +87,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     async "POST /memo/undo"({ cards }) {
       if (!Array.isArray(cards) || cards.length > 40) throw new Problem("There is nothing to take back.", 400);
       for (const c of cards) await notes().undo(String(c));
+      await tasks.check();
       return {};
     },
 
@@ -103,7 +111,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       return { pins: await v.pins(isoDay(now())) };
     },
 
-    async "GET /find"(_, q) { return { notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites }; },
+    async "GET /find"(_, q) { return { notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, claude: claude.there }; },
     async "POST /open"({ rel }) {
       if (typeof rel !== "string" || !(await finder().has(rel))) throw new Problem("That file is no longer there.");
       try { await programs.open(path.join(path.resolve(settings.all.notes), rel)); } catch { throw new Problem("That couldn't be opened."); }
@@ -113,9 +121,18 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     async "POST /exam"() {
       if (study.shown.on) await study.do("leave");
       await blocker.off();
+      await tasks.close();
       const left = await programs.examMode();
       setTimeout(stop, 1000);
       return { left };
+    },
+
+    async "GET /tasks"() { return { tasks: study.shown.on ? [] : await notes().shownTasks(), there: claude.there }; },
+    async "POST /tasks"({ do: what, rel, words }) {
+      if (!["reply", "again", "away"].includes(what)) throw new Problem("Ondah doesn't know that.", 400);
+      if (what === "reply" && !String(words ?? "").trim()) throw new Problem("Write something first.", 400);
+      await tasks.do(what, String(rel), words);
+      return { tasks: await notes().shownTasks(), there: claude.there };
     },
 
     async "GET /inbox"() { return { cards: await notes().waiting() }; },
@@ -131,7 +148,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
   const key = Buffer.from(settings.all.key);
   const knows = (given) => { const g = Buffer.from(String(given ?? "")); return g.length === key.length && crypto.timingSafeEqual(g, key); };
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     const send = (status, body, type = "application/json; charset=utf-8") => {
       res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
       res.end(type.startsWith("application/json") ? JSON.stringify(body) : body);
@@ -171,6 +188,8 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       if (!res.headersSent) send(e.status ?? 500, { problem: e instanceof Problem ? e.message : "Something went wrong while saving. Nothing was lost; try again." });
     }
   });
+  server.tasks = tasks;
+  return server;
 }
 
 /** Opens a filled-in new event in Google Calendar. Nothing is added until you save it there. */
