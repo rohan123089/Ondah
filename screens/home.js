@@ -26,10 +26,11 @@ export function home(root, { poke = () => {} } = {}) {
   const day = h("aside", { class: "day", "aria-label": "Today" });
   const sites = h("nav", { class: "sites", "aria-label": "Your sites" });
   const wait = h("button", { class: "wait", hidden: true, onclick: () => openInbox() });
+  const apart = h("button", { class: "quiet apart", hidden: true, onclick: () => openSettings("phone") });
   const jobs = h("button", { class: "wait jobs", hidden: true, onclick: () => openJobs() });
   const memo = memoBox({ onSaved: () => load() });
   const panel = h("div", { class: "panel", role: "dialog", "aria-modal": "true" });
-  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, jobs, wait)), h("div", { class: "veil", onclick: close }), panel);
+  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, apart, jobs, wait)), h("div", { class: "veil", onclick: close }), panel);
   root.replaceChildren(page);
 
   // ---- getting and saving ----
@@ -223,7 +224,16 @@ export function home(root, { poke = () => {} } = {}) {
       h("button", { class: "quiet", onclick: () => openSettings("sites") }, all.length ? "Change" : "Add the sites you open every day"));
   }
 
+  const DAY = 86_400_000;
+  /** Says something only when the phone and the laptop have drifted apart. */
+  function drift(s) {
+    if (!s) return "";
+    if (s.on) return s.problem && (Date.now() - s.since > 3_600_000 || !s.last || /Connect again/.test(s.problem)) ? "Not in step with your phone" : "";
+    return s.last && Date.now() - s.last > DAY ? `Your phone last matched on ${new Date(s.last).toLocaleDateString("en-US", { month: "long", day: "numeric" })}` : "";
+  }
   function draw() {
+    apart.textContent = data?.study?.on ? "" : drift(data?.sync);
+    apart.hidden = !apart.textContent;
     drawNow();
     drawDay();
     drawSites();
@@ -316,7 +326,7 @@ export function home(root, { poke = () => {} } = {}) {
       try { data = { ...data, settings: (await ask("PUT", "/settings", want)).settings }; kept.set("today", data); say(at, ""); draw(); return true; }
       catch (e) { say(at, e.message); return false; }
     }
-    for (const at of ["you", "sites", "calendar"]) wrong[at] = h("p", { class: "wrong", role: "status" });
+    for (const at of ["you", "sites", "calendar", "phone"]) wrong[at] = h("p", { class: "wrong", role: "status" });
 
     const rows = h("div", {});
     async function saveSites(next) {
@@ -345,13 +355,33 @@ export function home(root, { poke = () => {} } = {}) {
     const addCal = h("form", { class: "add", onsubmit: async (e) => { e.preventDefault(); if (!link.value.trim()) return; if (await put("calendar", { addCalendar: link.value })) { link.value = ""; fillCals(); await load(); } } }, link, h("button", { class: "plain" }, "Add"));
     const field = (label, name, at) => h("label", {}, h("p", {}, label), h("input", { class: "field", value: data.settings[name], onchange: (e) => put(at, { [name]: e.target.value }).then(load) }));
 
+    const phone = h("div", {});
+    async function pair(e, body) {
+      e.preventDefault();
+      for (const b of phone.querySelectorAll("button")) b.disabled = true;
+      say("phone", body.do === "pair" ? "Connecting" : "");
+      try { const { sync } = await ask("POST", "/sync", body); data = { ...data, sync }; say("phone", ""); } catch (x) { say("phone", x.message); }
+      fillPhone(); draw();
+    }
+    function fillPhone() {
+      const s = data.sync ?? { on: false };
+      const when = (t) => (Date.now() - t < 120_000 ? "just now" : new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
+      if (s.on) return phone.replaceChildren(h("p", { class: "none" }, s.problem || s.last ? `In step. Last checked ${when(s.last)}.` : "Connected. Comparing your notes for the first time."),
+        h("div", { class: "row" }, h("button", { class: "plain", onclick: (e) => pair(e, { do: "now" }) }, "Check now"), h("button", { class: "quiet", onclick: (e) => pair(e, { do: "stop" }) }, "Stop")));
+      const code = h("textarea", { class: "field code", rows: 3, placeholder: "Paste the code from Kula", "aria-label": "Code from Kula", autocomplete: "off", spellcheck: "false" });
+      phone.replaceChildren(...[s.problem && h("p", { class: "none" }, s.problem), s.elsewhere && h("p", { class: "none" }, `Kula syncs another folder: ${s.elsewhere}`),
+        h("form", { class: "add", onsubmit: (e) => (code.value.trim() ? pair(e, { do: "pair", code: code.value }) : e.preventDefault()) }, code, h("button", { class: "plain" }, "Connect"))].filter(Boolean));
+    }
+    fillPhone();
     show(head("Change Home"),
       h("section", { id: "sites" }, h("h3", {}, "Your sites"), h("p", {}, "Mark the ones you need while studying. The rest of the web closes until you are done."), rows, addSite, wrong.sites,
         !data.canBlock && h("p", {}, "Closing sites needs Focuser, which isn’t on this laptop yet."), field("Minutes in one session", "studyMinutes", "sites")),
       h("section", { id: "calendar" }, h("h3", {}, "Your calendars"), h("p", {}, "In Google Calendar: Settings, pick a calendar, then “Secret address in iCal format”. The link stays on this laptop, and Ondah only reads from it."), cals, addCal, wrong.calendar, field("Count the days to events with this word", "examWord", "calendar")),
+      h("section", { id: "phone" }, h("h3", {}, "Your phone"), h("p", {}, "Keep, your to-dos, the Inbox, To read, your day plan and Claude’s answers stay the same on both, even when Kula is closed. In Kula: Settings, “Pair phone or another computer”, then “Copy pairing text”. Treat that code like a password."), phone, wrong.phone),
       h("section", { id: "you" }, h("h3", {}, "You"), field("Name in the greeting", "name", "you"), wrong.you));
     (where === "calendar" ? link : address).focus({ preventScroll: true });
-    if (where === "calendar") panel.querySelector("#calendar").scrollIntoView();
+    if (where !== "sites") panel.querySelector(`#${where}`).scrollIntoView();
+    if (where === "phone") phone.querySelector("textarea, button")?.focus({ preventScroll: true });
   }
 
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (page.classList.contains("open")) close(); else if (memo.checking) memo.back(); } });

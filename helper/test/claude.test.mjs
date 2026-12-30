@@ -67,7 +67,7 @@ test("jobs run one at a time and end finished, asked or explained", async () => 
   assert.equal(most, 1);
   assert.equal(seen[0], "Compare the drugs");
   assert.deepEqual([s[a].status, s[a].answer, s[b].status, s[b].problem, s[c].status, s[c].question], ["finished", "# Answer\nDone", "failed", "You reached a limit: \"5pm\".", "needs-you", "Which exam?"]);
-  assert.match(get(v.dir, a.replace("Tasks", "Results")), /^---\ntype: claude-result\ntask: "\[\[Claude\/Tasks\//);
+  assert.match(get(v.dir, a.replace("Tasks", "Results")), /^---\ntype: claude-result\ntask: "\[\[Read\/Claude\/Tasks\//);
   await t.do("reply", c, "The cardiology one"); await t.kick();
   s = await state();
   assert.equal(s[c].status, "finished");
@@ -98,7 +98,7 @@ test("closing puts a running job back, and taking one back stops it without an a
   await until(async () => (await v.tasks())[0].status === "working");
   await t2.do("away", rel); await run;
   assert.equal((await v.tasks()).length, 0);
-  assert.ok(!fs.existsSync(path.join(v.dir, "Claude/Results")));
+  assert.ok(!fs.existsSync(path.join(v.dir, "Read/Claude/Results")));
 });
 
 test("a memo for Claude goes straight there, and nothing shows during a session", async () => {

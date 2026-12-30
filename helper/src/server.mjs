@@ -15,7 +15,7 @@ import { Tasks } from "./tasks.mjs";
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), claude = { there: false }, stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -40,7 +40,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       // Nothing about Claude is shown while you study.
       const jobs = study.shown.on ? [] : (await v.tasks()).map((t) => t.status);
       if (jobs.includes("waiting")) tasks.kick();
-      return { day, today, plan, ideas, waiting: waiting.length, ...look, jobs, study: study.shown, canBlock: blocker.there, settings: settings.shown };
+      return { day, today, plan, ideas, waiting: waiting.length, ...look, jobs, sync: sync.shown, study: study.shown, canBlock: blocker.there, settings: settings.shown };
     },
     async "PUT /today"({ day, items, was }) {
       if (!isDay(day ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
@@ -122,6 +122,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       if (study.shown.on) await study.do("leave");
       await blocker.off();
       await tasks.close();
+      await sync.stop?.();
       const left = await programs.examMode();
       setTimeout(stop, 1000);
       return { left };
@@ -133,6 +134,14 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       if (what === "reply" && !String(words ?? "").trim()) throw new Problem("Write something first.", 400);
       await tasks.do(what, String(rel), words);
       return { tasks: await notes().shownTasks(), there: claude.there };
+    },
+
+    async "POST /sync"({ do: what, code }) {
+      if (what === "pair") await sync.pair(String(code ?? "").slice(0, 5000));
+      else if (what === "stop") await sync.unpair();
+      else if (what === "now") await sync.now();
+      else throw new Problem("Ondah doesn't know that.", 400);
+      return { sync: sync.shown };
     },
 
     async "GET /inbox"() { return { cards: await notes().waiting() }; },

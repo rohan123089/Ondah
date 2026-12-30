@@ -11,6 +11,7 @@ What Ondah uses from others. Seelen UI and the Windhawk mods are installed on th
 | [T3 Code](https://github.com/pingdotgg/t3code) | Source read at `6cb74ac9` | MIT | Installed on its own, unchanged. Find opens it in the AI space |
 | calm ports (rohan123089/calm-ports) | `acac482` | Rohan's own | Memo rules and Kula's file formats, rewritten in JavaScript in `helper/src/memo.mjs` and `helper/src/kula.mjs`. The phone's Memo tests came along |
 | [ical.js](https://github.com/kewisch/ical.js) | 2.2.1 | MPL-2.0 | Reads calendars. Built into `dist/helper`, unchanged |
+| Kula's sync | `f6242a6` | Rohan's own | Copied unchanged into `helper/src/kula-sync/` |
 | Kula | read in December 2026 | Rohan's own | The privacy rules in `helper/src/privacy.mjs` follow its `privacyZones.cjs` |
 | [Newsreader](https://github.com/productiontype/Newsreader) | `@fontsource-variable/newsreader` 6.0.2, Latin | OFL-1.1 | Font, inside `theme/shared/_fonts.scss` |
 | [IBM Plex Sans](https://github.com/IBM/plex) | `@fontsource-variable/ibm-plex-sans` 6.0.1, Latin | OFL-1.1 | Font, inside `theme/shared/_fonts.scss` |

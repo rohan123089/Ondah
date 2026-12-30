@@ -127,6 +127,10 @@ body { background: var(--paper); overflow: hidden; }
 .foot .said { position: absolute; margin-top: -2px; }
 .foot .wait { background: var(--butter); font-weight: 500; min-height: 40px; margin-top: 2px; }
 .foot .jobs { background: var(--sage); }
+.foot .apart { font-size: 14px; min-height: 40px; margin-top: 2px; }
+.code { height: auto; padding: 10px 0; -webkit-text-security: disc; resize: none; }
+.panel .none { margin: 10px 0; font-size: 16px; color: var(--ink); }
+.panel section .row { display: flex; gap: 8px; }
 .foot .jobs.still { background: none; color: var(--quiet); font-weight: 400; }
 .off { font-size: 14px; color: var(--quiet); margin-top: 6px; }
 

@@ -1,12 +1,13 @@
 // The only code that touches the notes folder. It never deletes or renames a note.
 import fs from "node:fs/promises";
+import { readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import * as K from "./kula.mjs";
 import { message, tagged, todo, todoLine, toNote } from "./memo.mjs";
 
 /** Folders it may write in. Everything else is never touched. */
-const MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Plan/", "Claude/Tasks/", "Claude/Results/"];
+const MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Something the person can understand and act on. */
@@ -56,10 +57,11 @@ export class Vault {
     try {
       const f = await fs.open(temp, "wx");
       try { await f.writeFile(text, "utf8"); await f.sync(); } finally { await f.close(); }
-      if ((await this.read(rel)) !== before) return false;
+      const now = () => { try { return readFileSync(full, "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw e; } };
       // Another program may hold the file for a moment.
       for (let n = 0; ; n++) {
-        try { await fs.rename(temp, full); return true; }
+        // Looked at and swapped in one go, so something that just arrived from the phone is never written over.
+        try { if (now() !== before) return false; renameSync(temp, full); return true; }
         catch (e) { if (n >= 5 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e; await wait(60 * 2 ** n); }
       }
     } finally { await fs.rm(temp, { force: true }).catch(() => {}); }
@@ -205,8 +207,8 @@ export class Vault {
   // ---- jobs for Claude ----
 
   async tasks() {
-    const names = (await this.#list("Claude/Tasks")).sort().reverse().slice(0, 200);
-    const all = await Promise.all(names.map(async (n) => K.readTask(`Claude/Tasks/${n}`, (await this.read(`Claude/Tasks/${n}`)) ?? "")));
+    const names = (await this.#list(K.TASKS)).sort().reverse().slice(0, 200);
+    const all = await Promise.all(names.map(async (n) => K.readTask(`${K.TASKS}/${n}`, (await this.read(`${K.TASKS}/${n}`)) ?? "")));
     return all.filter(Boolean);
   }
   /** The jobs with their answers, newest first, for the screen. */
@@ -218,7 +220,7 @@ export class Vault {
   }
   #task(rel, from, change) {
     return this.#alone(async () => {
-      if (!/^Claude\/Tasks\/[^/\\]+\.md$/.test(rel)) throw new Problem("That isn't a job for Claude.", 400);
+      if (!/^Read\/Claude\/Tasks\/[^/\\]+\.md$/.test(rel)) throw new Problem("That isn't a job for Claude.", 400);
       return this.#change(rel, (t) => { const task = t && K.readTask(rel, t); return task && from.includes(task.status) ? change(t, task) : null; });
     });
   }

@@ -111,10 +111,10 @@ test("the plan keeps other words in its note and ticks the to-do it came from", 
   const dir = temp(), v = new Vault(dir), day = "2026-12-30";
   put(dir, "Todo/To-do.md", "- [ ] Read renal 📅 2026-12-30 [list:: st]\n- [ ] Other\n");
   const made = await v.setPlan(day, [{ text: "Read renal", slot: "first" }, { text: "Cards", slot: "then" }], []);
-  assert.equal(get(dir, "Plan/2026-12-30.md"), "---\ntype: day-plan\ndate: 2026-12-30\n---\n- [ ] Read renal [slot:: first]\n- [ ] Cards [slot:: then]\n");
-  put(dir, "Plan/2026-12-30.md", `${get(dir, "Plan/2026-12-30.md")}\nMy own words\n`);
+  assert.equal(get(dir, "Todo/Plan/2026-12-30.md"), "---\ntype: day-plan\ndate: 2026-12-30\n---\n- **First** Read renal\n- **Then** Cards\n");
+  put(dir, "Todo/Plan/2026-12-30.md", `${get(dir, "Todo/Plan/2026-12-30.md")}\nMy own words\n`);
   const done = await v.setPlan(day, made.map((i, n) => ({ ...i, done: n === 0 })), made);
-  assert.ok(get(dir, "Plan/2026-12-30.md").endsWith("- [ ] Cards [slot:: then]\n\nMy own words\n"));
+  assert.ok(get(dir, "Todo/Plan/2026-12-30.md").endsWith("- **Then** Cards\n\nMy own words\n"));
   assert.match(get(dir, "Todo/To-do.md"), /^- \[x] Read renal 📅 2026-12-30 \[list:: st] ✅ \d{4}-\d\d-\d\d\n- \[ ] Other\n$/);
   await assert.rejects(v.setPlan(day, [], made), /changed somewhere else/);
   assert.equal(done.length, 2);
