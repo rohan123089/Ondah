@@ -1,5 +1,6 @@
 // Home: what comes first, today's events, your sites and the Memo line.
-import { ask, ease, h, kept, Off } from "./tools.js";
+import { ask, clockLeft, ease, h, kept, Off } from "./tools.js";
+import { leaveButton } from "./leave.js";
 import { memoBox } from "./memo-box.js";
 
 const SLOTS = [["first", "First"], ["then", "Then"], ["later", "Later"]];
@@ -10,12 +11,14 @@ const dayOf = (iso) => { const [y, m, d] = iso.split("-"); return new Date(y, m 
 const localDay = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const nextDay = (iso) => { const d = dayOf(iso); d.setDate(d.getDate() + 1); return localDay(d); };
 
-export function home(root) {
+/** [poke] tells another part of Ondah, by name, that something changed. */
+export function home(root, { poke = () => {} } = {}) {
   let data = kept.get("today", null);
   if (data && data.today !== localDay(new Date())) data = { ...data, plan: [], events: [], exam: null, today: localDay(new Date()), day: localDay(new Date()) };
   let seen = kept.get("seen", 0);
   let off = Boolean(data);
   let planning = null; // { day, plan, ideas, lines }
+  let studyAt = Date.now(); // when data.study was read, to count down from there
   let shownNow = "", shownDay = "", shownSites = "";
 
   const now = h("main", { class: "now" });
@@ -32,7 +35,7 @@ export function home(root) {
   async function load() {
     try {
       data = await ask("GET", "/today");
-      seen = Date.now();
+      seen = studyAt = Date.now();
       off = false;
       kept.set("today", data);
       kept.set("seen", seen);
@@ -58,12 +61,13 @@ export function home(root) {
   const open = () => data.plan.filter((i) => !i.done);
 
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, off, hello(), planning?.day, kept.get("started", null), data?.today]);
+    const view = JSON.stringify([data?.plan, data?.ideas, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today]);
     // Never redraw under someone's hands.
     if (!force && (view === shownNow || (now.contains(document.activeElement) && document.activeElement.tagName === "INPUT"))) return;
     shownNow = view;
     const parts = [h("p", { class: "hello" }, hello())];
     if (!data) parts.push(h("h1", { class: "long" }, off || "One moment"));
+    else if (data.study?.on) parts.push(...studying());
     else if (planning) parts.push(...planner());
     else if (!data.plan.length) { planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true }; parts.push(...planner()); }
     else parts.push(...current());
@@ -77,18 +81,49 @@ export function home(root) {
     const evening = new Date().getHours() >= 20;
     const plan = h("button", { class: "quiet more", onclick: () => startPlanning(evening ? nextDay(data.today) : data.day) }, evening ? "Plan tomorrow" : "Change the plan");
     if (!first) return [h("h1", {}, "That's everything for today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: () => startPlanning(data.day) }, "Add one more"), evening && h("button", { class: "go", onclick: () => startPlanning(nextDay(data.today)) }, "Plan tomorrow"))];
-    const started = kept.get("started", null);
-    const going = started?.day === data.day && started.text === first.text;
-    const done = h("button", { class: going ? "go" : "", onclick: () => finish(first) }, "Done");
-    const start = h("button", { class: "go", onclick: () => { kept.set("started", { day: data.day, text: first.text, at: Date.now() }); drawNow(true); } }, "Start");
+    const done = h("button", { onclick: () => finish(first) }, "Done");
+    const start = h("button", { class: "go", onclick: (e) => { e.target.disabled = true; study("start", first.text); } }, "Start");
     return [
       h("h1", { class: first.text.length > 46 ? "long" : "" }, first.text),
-      h("div", { class: "acts" }, going ? [done, h("span", { class: "since" }, `Since ${clockOf(new Date(started.at))}`)] : [start, done],
+      h("div", { class: "acts" }, start, done,
         rest.length > 0 && h("button", { class: "quiet", onclick: () => later(first) }, "Not this one")),
       rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, n ? "Later" : "Then"), h("p", {}, i.text)))),
       plan,
     ].filter(Boolean);
   }
+  // ---- studying ----
+
+  const left = () => (data?.study?.paused ? data.study.left : (data?.study?.left ?? 0) - (Date.now() - studyAt));
+  const timeUp = () => Boolean(data?.study?.on) && left() <= 0;
+  const clock = h("p", { class: "timer", role: "timer" });
+  async function study(what, task) {
+    try {
+      const s = await ask("POST", "/study", { do: what, task });
+      data = { ...data, study: s };
+      studyAt = Date.now();
+      if (what === "done") await load();
+      drawNow(true);
+      if (!s.on && s.problem) note(s.problem);
+    } catch (e) { note(e.message); await load(); drawNow(true); }
+    poke("study");
+  }
+  function studying() {
+    const s = data.study;
+    tickClock();
+    const up = timeUp();
+    return [
+      h("h1", { class: s.task.length > 46 ? "long" : "" }, s.task), clock,
+      h("div", { class: "acts" }, h("button", { class: "go", onclick: () => study("done") }, "Done"),
+        up && h("button", { onclick: () => study("more") }, "10 more minutes"),
+        !up && (s.paused ? h("button", { onclick: () => study("resume") }, "Go on") : h("button", { onclick: () => study("pause") }, "Pause")),
+        leaveButton(() => study("leave"))),
+      h("p", { class: "off" }, s.problem || (s.paused ? "Paused. Every site is open until you go on." : s.blocking ? "Only your study sites open until you are done." : "")),
+    ].filter(Boolean);
+  }
+  function tickClock() { clock.textContent = timeUp() ? "Time's up" : clockLeft(left()); clock.classList.toggle("still", Boolean(data?.study?.paused)); }
+  setInterval(() => { if (data?.study?.on && document.visibilityState === "visible") { const was = clock.textContent; tickClock(); if (was !== clock.textContent && timeUp()) drawNow(true); } }, 500);
+  setInterval(() => { if (data?.study?.on && document.visibilityState === "visible") load(); }, 10_000);
+
   async function finish(item) {
     const was = data.plan;
     if (await save(data.day, was.map((i) => (i === item ? { ...i, done: true } : i)), was)) draw();
@@ -244,10 +279,10 @@ export function home(root) {
         const change = (what) => async (e) => { if (e.target.value.trim() === s[what]) return; if (await saveSites(list.map((x, n) => (n === i ? { ...x, [what]: e.target.value } : x)))) fillSites(); };
         const move = (by) => async () => { const next = [...list]; [next[i], next[i + by]] = [next[i + by], next[i]]; if (await saveSites(next)) ease(() => fillSites([i + by, by])); };
         return h("div", { class: "site" }, h("input", { value: s.name, "aria-label": "Name", onchange: change("name") }), h("input", { value: s.url, "aria-label": `Address of ${s.name}`, onchange: change("url") }),
-          h("div", {}, h("button", { "aria-label": `Move ${s.name} earlier`, title: "Earlier", disabled: i === 0, onclick: move(-1) }, "↑"), h("button", { "aria-label": `Move ${s.name} later`, title: "Later", disabled: i === list.length - 1, onclick: move(1) }, "↓"),
+          h("div", {}, h("button", { class: "allow", "aria-pressed": String(Boolean(s.study)), title: s.study ? "Open while you study" : "Closed while you study", onclick: async () => { if (await saveSites(list.map((x, n) => (n === i ? { ...x, study: !x.study } : x)))) fillSites(); } }, "Study"), h("button", { "aria-label": `Move ${s.name} earlier`, title: "Earlier", disabled: i === 0, onclick: move(-1) }, "↑"), h("button", { "aria-label": `Move ${s.name} later`, title: "Later", disabled: i === list.length - 1, onclick: move(1) }, "↓"),
             h("button", { "aria-label": `Remove ${s.name}`, title: "Remove", onclick: async () => { if (await saveSites(list.filter((_, n) => n !== i))) ease(() => fillSites()); } }, "×")));
       }));
-      if (focus) { const b = rows.children[focus[0]]?.querySelectorAll("button"); (b?.[focus[1] < 0 ? 0 : 1].disabled ? b[focus[1] < 0 ? 1 : 0] : b?.[focus[1] < 0 ? 0 : 1])?.focus(); }
+      if (focus) { const b = rows.children[focus[0]]?.querySelectorAll("button:not(.allow)"); (b?.[focus[1] < 0 ? 0 : 1].disabled ? b[focus[1] < 0 ? 1 : 0] : b?.[focus[1] < 0 ? 0 : 1])?.focus(); }
     }
     fillSites();
     const address = h("input", { class: "field", placeholder: "canvas.edu", "aria-label": "Address of a new site", autocomplete: "off" });
@@ -261,7 +296,8 @@ export function home(root) {
     const field = (label, name, at) => h("label", {}, h("p", {}, label), h("input", { class: "field", value: data.settings[name], onchange: (e) => put(at, { [name]: e.target.value }).then(load) }));
 
     show(head("Change Home"),
-      h("section", { id: "sites" }, h("h3", {}, "Your sites"), rows, addSite, wrong.sites),
+      h("section", { id: "sites" }, h("h3", {}, "Your sites"), h("p", {}, "Mark the ones you need while studying. The rest of the web closes until you are done."), rows, addSite, wrong.sites,
+        !data.canBlock && h("p", {}, "Closing sites needs Focuser, which isn’t on this laptop yet."), field("Minutes in one session", "studyMinutes", "sites")),
       h("section", { id: "calendar" }, h("h3", {}, "Your calendars"), h("p", {}, "In Google Calendar: Settings, pick a calendar, then “Secret address in iCal format”. The link stays on this laptop, and Ondah only reads from it."), cals, addCal, wrong.calendar, field("Count the days to events with this word", "examWord", "calendar")),
       h("section", { id: "you" }, h("h3", {}, "You"), field("Name in the greeting", "name", "you"), wrong.you));
     (where === "calendar" ? link : address).focus({ preventScroll: true });
@@ -274,4 +310,5 @@ export function home(root) {
   setInterval(() => { if (document.visibilityState === "visible") load(); }, 60_000);
   if (data) draw();
   load();
+  return { load };
 }

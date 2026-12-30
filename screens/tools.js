@@ -51,7 +51,13 @@ export async function ask(method, path, body) {
 /** Eases from the old screen to the new one, where the browser can. */
 export function ease(change) {
   if (!document.startViewTransition || document.visibilityState !== "visible" || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
-  document.startViewTransition(change).finished.catch(() => {});
+  const t = document.startViewTransition(change);
+  // A newer change may cut this one short. That is fine.
+  t.ready.catch(() => {});
+  t.finished.catch(() => {});
 }
+
+/** Minutes and seconds left. */
+export const clockLeft = (ms) => { const s = Math.ceil(Math.max(0, ms) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 export const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;

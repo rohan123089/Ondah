@@ -1,0 +1,28 @@
+body { background: transparent; overflow: hidden; }
+#ondah { width: max-content; min-width: 40px; padding: 0 16px 22px 16px; }
+.butter { --tint: light-dark(#f3e7b8, #3a3321); } .sky { --tint: light-dark(#d3e1ea, #26323a); } .sage, .teal { --tint: light-dark(#d7e3cb, #2b3326); }
+.blush, .rose { --tint: light-dark(#f1d9d0, #3d2a24); } .lilac { --tint: light-dark(#e0daea, #302b3a); } .plain, .new { --tint: var(--card); }
+.tabs { display: flex; gap: 6px; }
+.tab { display: flex; align-items: center; gap: 8px; max-width: 200px; min-height: 32px; padding: 0 12px; border-radius: 0 0 8px 8px; background: var(--tint); font-size: 14px; font-weight: 500; box-shadow: 0 2px 5px light-dark(rgb(31 27 22 / 0.16), rgb(0 0 0 / 0.5)); transition: padding 120ms ease-out; }
+.tab:hover { background: var(--tint); padding-top: 5px; }
+.tab span { overflow: hidden; text-overflow: ellipsis; }
+.tab small { font-size: 13px; font-weight: 400; color: var(--quiet); }
+.new { color: var(--quiet); }
+.note { width: 340px; margin-top: 8px; padding: 18px 22px 8px; border-radius: 8px; background: var(--tint); box-shadow: 0 10px 14px light-dark(rgb(31 27 22 / 0.18), rgb(0 0 0 / 0.5)); animation: down 200ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes down { from { opacity: 0; transform: translateY(-14px); } }
+.note h2 { font-size: 25px; line-height: 1.15; overflow-wrap: anywhere; }
+.note ul { margin: 10px -8px 0; padding: 0 8px; max-height: 40vh; overflow-y: auto; }
+.note li button { display: flex; align-items: flex-start; gap: 11px; width: calc(100% + 16px); margin: 0 -8px; min-height: 36px; padding: 6px 8px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.note li p { padding: 6px 0; overflow-wrap: anywhere; }
+.note i { flex: none; width: 17px; height: 17px; margin-top: 4px; border: 1.5px solid var(--ink); border-radius: 4px; }
+.note [aria-checked="true"] i { background: var(--ink); }
+.note [aria-checked="true"] span { text-decoration: line-through; color: var(--quiet); }
+.note input, .note textarea { display: block; margin-top: 8px; padding: 6px 0; border-bottom: 1px solid light-dark(rgb(31 27 22 / 0.3), rgb(241 234 219 / 0.3)); outline: none; resize: none; field-sizing: content; }
+.note textarea { min-height: 62px; max-height: 40vh; }
+.note input:focus, .note textarea:focus { border-color: var(--ink); }
+.known { display: grid; justify-items: start; margin: 6px -10px 0; }
+.known button { min-height: 34px; padding: 0 10px; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ends { display: flex; justify-content: space-between; margin: 8px -12px 0; }
+.ends button { padding: 0 12px; font-size: 14px; }
+.ends button:last-child { font-weight: 600; }
+.wrong { margin-top: 8px; font-size: 14px; }

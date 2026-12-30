@@ -19,7 +19,10 @@ fs.mkdirSync(path.join(dir, "Todo"));
 fs.writeFileSync(path.join(dir, "Todo/To-do.md"), "- [ ] Hypertension lecture and notes\n");
 const settings = await new Settings().load();
 await settings.change({ notes: dir, name: "Rohan" });
-const server = serve(settings);
+const blocker = { there: true, async on() { return ""; }, async off() { return ""; } };
+// The same pages the real helper has, so an address used twice is noticed here.
+const pages = Object.fromEntries([...fs.readFileSync(new URL("../helper/src/main.mjs", import.meta.url), "utf8").matchAll(/"(\/[\w/]*)": page\(/g)].map((m) => [m[1], "page"]));
+const server = serve(settings, { blocker, pages });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
 const loader = (await build({ entryPoints: [path.join(seelen, "src/ui/vanilla/third_party/index.ts")], bundle: true, write: false, outdir: "x", format: "esm" })).outputFiles;
@@ -52,6 +55,8 @@ async function open(id, scheme = "light", allowed = true) {
       get_self_window_handle: () => "1", get_connected_monitors: () => monitors, state_get_performance_mode: () => "Disabled",
       state_get_themes: () => themes, get_system_colors: () => Object.fromEntries(["accent_lightest", "accent_lighter", "accent_light", "accent", "accent_dark", "accent_darker", "accent_darkest", "complement"].map((n) => [n, { r: 0, g: 103, b: 192, a: 255 }])),
       state_get_settings: () => ({ activeThemes: ["@default/theme", "@ondah/paper"], byTheme: {}, byWidget: { [widget.id]: { enabled: true } }, byApp: [], monitorsV3: {} }),
+      state_get_virtual_desktops: () => ({ monitors: { a: { active_workspace: "one", workspaces: [[{ id: "one", name: null, windows: [] }]] } }, pinned: [], switching: false }),
+      get_virtual_desktops: () => known.state_get_virtual_desktops(), create_workspace: () => "made", rename_workspace: () => null, switch_workspace: () => null, get_notifications_mode: () => "All", set_notifications_mode: () => null, trigger_widget: () => null, "plugin:window|set_content_protected": () => null,
       get_mouse_position: () => [700, 400], get_self_token: () => ({ token: "t", endpoint: "ws://127.0.0.1:1/events" }),
       set_self_position: () => null, set_current_widget_status: () => null, request_focus: () => null,
       "plugin:window|outer_size": () => ({ width: 1440, height: 900 }), "plugin:window|inner_size": () => ({ width: 1440, height: 900 }), "plugin:window|outer_position": () => ({ x: 0, y: 0 }), "plugin:window|scale_factor": () => 1,
@@ -110,9 +115,40 @@ assert.ok(memo.asked("plugin:window|hide").length > before, "Escape closes it");
 const shut = await open("@ondah/home", "light", false);
 await shut.p.getByText("Home isn't allowed to reach your notes").waitFor();
 assert.ok(shut.asked("plugin:window|show").length, "Home still shows when it is blocked");
+// Study: quiet, its own space, and everything back afterwards.
+const send = (body) => fetch(`http://127.0.0.1:${server.address().port}/study`, { method: "POST", headers: { "x-ondah-key": settings.all.key }, body: JSON.stringify(body) }).then((r) => r.json());
+await home.p.getByRole("button", { name: "Start" }).click();
+await home.p.getByRole("button", { name: "Pause" }).waitFor();
+assert.deepEqual(home.asked("trigger_widget")[0][1].payload, { id: "@ondah/study" }, "Home tells the bar");
+const bar = await open("@ondah/study");
+await bar.p.getByRole("button", { name: "Done" }).waitFor();
+await bar.p.waitForTimeout(700);
+assert.ok(bar.asked("plugin:window|show").length && bar.asked("plugin:window|set_content_protected")[0][1].value);
+assert.equal(bar.asked("set_notifications_mode")[0][1].mode, "PriorityOnly");
+assert.equal(bar.asked("create_workspace").length, 1);
+assert.deepEqual(bar.asked("rename_workspace")[0][1], { workspaceId: "made", name: "Study" });
+{ const { left, right } = bar.asked("set_self_position").at(-1)[1].rect; assert.ok(Math.abs((left + right) / 2 - 720) < 2, "the bar is in the middle"); }
+console.log("bar places itself at", JSON.stringify(bar.asked("set_self_position").at(-1)[1].rect));
+await bar.p.screenshot({ path: path.join(out, "seelen-bar.png") });
+await bar.p.getByRole("button", { name: "Done" }).click();
+await bar.p.waitForTimeout(900);
+assert.equal(bar.asked("set_notifications_mode").at(-1)[1].mode, "All");
+assert.equal(bar.asked("switch_workspace").at(-1)[1].workspaceId, "one", "back to the space from before");
+assert.ok(bar.asked("plugin:window|hide").length);
+assert.equal(await bar.p.evaluate(() => localStorage.getItem("ondah-before")), "null");
+assert.match(fs.readFileSync(path.join(dir, "Todo/To-do.md"), "utf8"), /- \[x] Hypertension/);
+// Sticky notes only take the keyboard while one is open.
+const notes = await open("@ondah/notes");
+await notes.p.getByRole("button", { name: "New sticky note" }).click();
+await notes.p.waitForTimeout(400);
+assert.equal(notes.asked("plugin:window|set_focusable").at(-1)[1].value, true);
+await notes.p.keyboard.press("Escape");
+await notes.p.waitForTimeout(400);
+assert.equal(notes.asked("plugin:window|set_focusable").at(-1)[1].value, false);
+console.log("notes place themselves at", JSON.stringify(notes.asked("set_self_position").at(-1)[1].rect));
 const night = await open("@ondah/home", "dark");
 await night.p.waitForTimeout(1200); await night.p.screenshot({ path: path.join(out, "seelen-home-night.png") });
 await browser.close(); server.close();
 assert.deepEqual(problems, []);
-console.log("ok: both widgets run inside Seelen's loader");
+console.log("ok: all four widgets run inside Seelen's loader");
 process.exit(0);

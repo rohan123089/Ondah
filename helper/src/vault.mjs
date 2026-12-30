@@ -196,6 +196,38 @@ export class Vault {
     });
   }
 
+  // ---- sticky notes ----
+
+  async pins(today) {
+    const out = [];
+    for (const n of await this.notes()) { const p = K.screenNote(n.rel, (await this.read(n.rel)) ?? "", today); if (p) out.push(p); }
+    return out.sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
+  }
+  pin({ rel, words }, now = new Date()) {
+    return this.#alone(async () => {
+      if ((await this.pins(K.isoDay(now))).length >= 3) throw new Problem("Three is the most. Unpin one first.");
+      if (rel) return void (await this.#keep(rel, (t) => K.setFields(t, { screen_pin: "true", ...("screen_pin_until" in K.split(t).fm ? { screen_pin_until: '""' } : {}) })));
+      const text = String(words ?? "").trim().slice(0, 5000);
+      if (!text) throw new Problem("Write something first.", 400);
+      await this.#create(K.cardPath(text.split("\n")[0], this.device, now).replace("Inbox/", "Keep/"), K.newScreenCard(text, K.rankAfter((await this.notes()).map((n) => n.rank)), now));
+    });
+  }
+  unpin(rel) { return this.#alone(() => this.#keep(rel, (t) => K.withPin(t, false))); }
+  tick(rel, item, done) { return this.#alone(() => this.#keep(rel, (t) => K.withTick(t, item, done))); }
+  addLine(rel, words) { return this.#alone(() => this.#keep(rel, (t) => K.noteWith(t, String(words).trim()))); }
+
+  async #keep(rel, change) {
+    if (!/^Keep\/[^/\\]+\.md$/.test(rel)) throw new Problem("That isn't in Keep.", 400);
+    if (!(await this.#change(rel, (t) => t && change(t)))) throw new Problem("That note changed somewhere else.");
+  }
+
+  /** Ticks something in the plan by its words, if it is still open there. */
+  async finish(title, day) {
+    const was = await this.plan(day);
+    const at = was.findIndex((i) => i.text === title && !i.done);
+    if (at >= 0) await this.setPlan(day, was.map((i, n) => (n === at ? { ...i, done: true } : i)), was);
+  }
+
   // ---- the day plan ----
 
   async plan(day) { return K.readPlan(await this.read(K.planPath(day))); }

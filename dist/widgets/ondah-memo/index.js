@@ -5939,6 +5939,7 @@ async function asPopup(start) {
   });
   await widget.ready({ show: false });
 }
+var turn = Promise.resolve();
 
 // screens/memo-main.js
 asPopup((place) => {

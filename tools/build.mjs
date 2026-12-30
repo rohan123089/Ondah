@@ -12,7 +12,7 @@ fs.mkdirSync(at("dist/helper/pages"), { recursive: true });
 await build({ entryPoints: [at("helper/src/main.mjs")], outfile: at("dist/helper/helper.mjs"), bundle: true, platform: "node", format: "esm", target: "node20", legalComments: "eof" });
 
 const fonts = read("theme/shared/_fonts.scss").replace(/^\/\/.*\n/, "");
-for (const name of ["home", "memo"]) {
+for (const name of ["home", "memo", "study", "notes"]) {
   const css = `${fonts}\n${read("screens/base.css")}\n${read("screens", `${name}.css`)}`;
   for (const where of ["seelen", "browser"]) {
     const { outputFiles } = await build({
@@ -21,7 +21,7 @@ for (const name of ["home", "memo"]) {
     });
     const js = outputFiles[0].text;
     if (where === "browser") {
-      const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${name === "home" ? "Home" : "Memo"} - Ondah</title><style>${css}</style><body><div id="ondah"></div><script type="module">${js.replaceAll("</script", "<\\/script")}</script></body></html>`;
+      const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${name[0].toUpperCase() + name.slice(1)} - Ondah</title><style>${css}</style><body><div id="ondah"></div><script type="module">${js.replaceAll("</script", "<\\/script")}</script></body></html>`;
       fs.writeFileSync(at("dist/helper/pages", `${name}.html`), page);
       continue;
     }
