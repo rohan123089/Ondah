@@ -1,0 +1,143 @@
+// Answers Ondah's screens. Reachable from this laptop only, and only with the key.
+import http from "node:http";
+import crypto from "node:crypto";
+import { addDays, isDay, isoDay } from "./kula.mjs";
+import { AGENTS, clear, parse, PLACES, todo } from "./memo.mjs";
+import { Problem, Vault } from "./vault.mjs";
+import { Calendars } from "./calendar.mjs";
+
+/** Assistants a memo can be sent to. None until stage 6, so a memo for one waits in the Inbox. */
+const READY = [];
+const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
+const LIMIT = 200_000;
+
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date() } = {}) {
+  let vault = null;
+  const notes = () => {
+    if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
+    return (vault ??= new Vault(settings.all.notes));
+  };
+  /** Memos already saved, so one sent again after a lost answer is not saved twice. */
+  const saved = new Map();
+
+  const answers = {
+    async "GET /today"(_, q) {
+      const today = isoDay(now());
+      const day = q.get("day") ?? today;
+      if (!isDay(day) || day < addDays(today, -7) || day > addDays(today, 60)) throw new Problem("That day can't be planned.", 400);
+      const v = notes();
+      const [plan, waiting, look] = await Promise.all([v.plan(day), v.waiting(), calendars.look(settings.all.calendars, settings.all.examWord, now())]);
+      const ideas = await v.ideas(day);
+      return { day, today, plan, ideas, waiting: waiting.length, ...look, settings: settings.shown };
+    },
+    async "PUT /today"({ day, items, was }) {
+      if (!isDay(day ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
+      return { plan: await notes().setPlan(day, items, was) };
+    },
+
+    /** Text comes back sorted into parts to check, unless it is one clear thing. Parts are saved as they are. */
+    async "POST /memo"({ id, text, parts, late }) {
+      if (typeof id !== "string" || !id || id.length > 80) throw new Problem("That memo has no name.", 400);
+      if (saved.has(id)) return saved.get(id);
+      const v = notes();
+      const today = isoDay(now());
+      if (!parts) {
+        if (typeof text !== "string" || !text.trim()) throw new Problem("Write something first.", 400);
+        parts = parse(text.slice(0, 20_000), { today, ready: READY, notes: await v.notes() });
+        // One that waited while the helper was off can't be asked about, so what isn't clear goes to the Inbox.
+        if (!clear(parts, READY)) {
+          if (!late) return { check: parts };
+          parts = [{ text, place: "Keep", unsure: true }];
+        }
+      }
+      if (!Array.isArray(parts) || parts.length > 40) throw new Problem("That memo is too long.", 400);
+      const known = [...PLACES, ...AGENTS];
+      const clean = parts.filter((p) => String(p?.text ?? "").trim());
+      if (!clean.length || clean.some((p) => !known.includes(p.place))) throw new Problem("That memo can't be saved.", 400);
+      const names = clean.some((p) => p.into) ? await v.notes() : [];
+      const work = (async () => {
+        const filed = [];
+        for (const p of clean) {
+          const into = p.into ? names.find((n) => n.rel === p.into.rel) ?? null : null;
+          const f = await v.file({ text: String(p.text).trim(), place: p.place, unsure: p.unsure === true || Boolean(p.into && !into), into }, { now: now(), ready: READY });
+          if (p.place === "Calendar") f.event = eventLink(todo(p.text, today), today);
+          filed.push(f);
+        }
+        return { filed };
+      })();
+      saved.set(id, work);
+      work.catch(() => saved.delete(id));
+      if (saved.size > 200) saved.delete(saved.keys().next().value);
+      return work;
+    },
+    async "POST /memo/undo"({ cards }) {
+      if (!Array.isArray(cards) || cards.length > 40) throw new Problem("There is nothing to take back.", 400);
+      for (const c of cards) await notes().undo(String(c));
+      return {};
+    },
+
+    async "GET /inbox"() { return { cards: await notes().waiting() }; },
+    async "POST /inbox"({ card, place }) { await notes().sort(String(card), place, now()); return { cards: await notes().waiting() }; },
+
+    async "PUT /settings"(want) {
+      delete want.notes; // Only the installer says where the notes are.
+      await settings.change(want);
+      return { settings: settings.shown };
+    },
+  };
+
+  const key = Buffer.from(settings.all.key);
+  const knows = (given) => { const g = Buffer.from(String(given ?? "")); return g.length === key.length && crypto.timingSafeEqual(g, key); };
+
+  return http.createServer(async (req, res) => {
+    const send = (status, body, type = "application/json; charset=utf-8") => {
+      res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
+      res.end(type.startsWith("application/json") ? JSON.stringify(body) : body);
+    };
+    try {
+      // A website can point its own name at this laptop. Only the real address is answered.
+      if (!/^(?:127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? "")) return send(403, { problem: "Not from here." });
+      const origin = req.headers.origin;
+      if (origin && OURS.test(origin)) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+        res.setHeader("Vary", "Origin");
+        res.setHeader("Access-Control-Allow-Headers", "x-ondah-key, content-type");
+        res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST");
+        res.setHeader("Access-Control-Allow-Private-Network", "true");
+      } else if (origin && origin !== `http://${req.headers.host}`) return send(403, { problem: "Not from here." });
+      if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+
+      const url = new URL(req.url, "http://127.0.0.1");
+      if (req.method === "GET" && pages[url.pathname]) {
+        res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        return send(200, pages[url.pathname], "text/html; charset=utf-8");
+      }
+      if (!knows(req.headers["x-ondah-key"])) return send(401, { problem: "Ondah's key is wrong. Run install.ps1 again." });
+      const answer = answers[`${req.method} ${url.pathname}`];
+      if (!answer) return send(404, { problem: "Ondah doesn't know that." });
+
+      let body = "";
+      if (req.method !== "GET") {
+        req.setEncoding("utf8");
+        for await (const piece of req) { body += piece; if (body.length > LIMIT) throw new Problem("That is too long.", 413); }
+        try { body = JSON.parse(body); } catch { body = null; }
+        if (!body || typeof body !== "object") throw new Problem("That couldn't be read.", 400);
+      }
+      send(200, await answer(body, url.searchParams));
+    } catch (e) {
+      if (!(e instanceof Problem)) console.error(e);
+      if (!res.headersSent) send(e.status ?? 500, { problem: e instanceof Problem ? e.message : "Something went wrong while saving. Nothing was lost; try again." });
+    }
+  });
+}
+
+/** Opens a filled-in new event in Google Calendar. Nothing is added until you save it there. */
+export function eventLink(t, today) {
+  const at = (day, clock) => `${day.replaceAll("-", "")}T${clock.replace(":", "")}00`;
+  const [h, m] = (t.at || "12:00").split(":").map(Number);
+  const start = new Date(2000, 0, 1, h, m + 60);
+  const late = start.getDate() !== 1;
+  const day = t.due || today;
+  const end = `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`;
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: t.title, dates: `${at(day, t.at || "12:00")}/${at(late ? addDays(day, 1) : day, end)}` })}`;
+}

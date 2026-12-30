@@ -1,0 +1,42 @@
+// Ondah's helper. It starts at sign-in without a window and waits for the screens to ask something.
+//   node helper.mjs                      run it
+//   node helper.mjs --setup [folder]     say where the notes are, and print the key and port
+import fs from "node:fs";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { Settings } from "./settings.mjs";
+import { serve } from "./server.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const settings = await new Settings().load();
+
+/** Kula's folder is an Obsidian vault, and Obsidian keeps a list of those. */
+function findNotes() {
+  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs.existsSync(path.join(dir, f))).length >= 2;
+  try {
+    const list = JSON.parse(fs.readFileSync(path.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
+    const found = Object.values(list.vaults ?? {}).map((v) => v.path).filter((p) => p && isOurs(p));
+    return found.length === 1 ? found[0] : "";
+  } catch { return ""; }
+}
+
+if (process.argv[2] === "--setup") {
+  const given = process.argv[3] ?? "";
+  const notes = given || settings.all.notes || findNotes();
+  if (notes && !(fs.existsSync(notes) && fs.statSync(notes).isDirectory())) { console.error(`There is no folder at ${notes}`); process.exit(2); }
+  if (notes) await settings.change({ notes: path.resolve(notes) });
+  console.log(JSON.stringify({ key: settings.all.key, port: settings.all.port, notes: settings.all.notes }));
+  process.exit(notes ? 0 : 3);
+}
+
+const page = (name) => fs.readFileSync(path.join(here, "pages", `${name}.html`), "utf8");
+const server = serve(settings, { pages: { "/": page("home"), "/memo": page("memo") } });
+server.on("error", (e) => {
+  console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
+  process.exit(e.code === "EADDRINUSE" ? 0 : 1);
+});
+server.listen(settings.all.port, "127.0.0.1", () => {
+  // The key goes after "#", which browsers never send anywhere.
+  if (process.argv[2] === "--open") spawn("explorer.exe", [`http://127.0.0.1:${settings.all.port}/#${settings.all.key}`], { detached: true, stdio: "ignore" }).unref();
+});

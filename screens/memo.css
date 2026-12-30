@@ -1,0 +1,5 @@
+/* The Memo pop-up: one card in the middle of the screen, over whatever you were doing. */
+body { background: transparent; }
+#ondah { width: 720px; max-width: 100vw; padding: 16px; }
+.memo { background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 14px light-dark(rgb(31 27 22 / 0.16), rgb(0 0 0 / 0.5)); padding: 14px 20px; }
+.memo-check { padding: 8px 0 4px; }

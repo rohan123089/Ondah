@@ -1,0 +1,11 @@
+id: "@ondah/home"
+metadata:
+  displayName: Ondah Home
+  description: What comes first, today's events, your sites and a line for memos.
+  appTargetVersion: [2, 8, 13]
+icon: PiHouseLine
+preset: Desktop
+instances: Single
+html: !include index.html
+js: !include index.js
+css: !include index.css

@@ -1,0 +1,16 @@
+id: "@ondah/memo"
+metadata:
+  displayName: Ondah Memo
+  description: Type a thought from anywhere. It goes to the right place in your notes.
+  appTargetVersion: [2, 8, 13]
+icon: PiNotePencil
+preset: Popup
+instances: Single
+shortcuts:
+  - id: ondah-memo
+    command: ["widget", "trigger", "${self.id}"]
+    label: Write a memo
+    defaultKeys: ["Ctrl", "Alt", "Space"]
+html: !include index.html
+js: !include index.js
+css: !include index.css

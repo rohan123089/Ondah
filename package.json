@@ -1,0 +1,14 @@
+{
+  "name": "ondah",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"helper/test/*.test.mjs\"",
+    "build": "node tools/build.mjs"
+  },
+  "devDependencies": {
+    "@seelen-ui/lib": "2.9.0",
+    "esbuild": "^0.25.0",
+    "ical.js": "^2.1.0"
+  }
+}
