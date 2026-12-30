@@ -1,0 +1,28 @@
+.power-menu-monitor .power-popup {
+  background-color: var(--ondah-card);
+  border: 1px solid var(--ondah-line);
+
+  .power-menu-header .power-menu-user .power-menu-user-info .power-menu-bye-bye {
+    font-family: var(--ondah-serif);
+    font-size: 1.5rem;
+    font-weight: 400;
+  }
+
+  .power-menu-separator {
+    background-color: var(--ondah-line);
+  }
+
+  .power-menu-list .power-menu-item {
+    background-color: transparent;
+    border: 1px solid var(--ondah-line);
+
+    &:hover {
+      transform: none;
+      box-shadow: none;
+    }
+
+    &:active {
+      transform: none;
+    }
+  }
+}

@@ -1,0 +1,67 @@
+.taskbar {
+  background-color: var(--ondah-card);
+  border: 1px solid var(--ondah-line);
+
+  &[data-has-margin="true"],
+  &[data-size="min-content"] {
+    border-radius: var(--radius-m);
+
+    > .weg-items-container {
+      border-radius: var(--radius-m);
+    }
+  }
+}
+
+.weg-separator {
+  .horizontal & {
+    border-left-color: var(--ondah-line);
+  }
+
+  .vertical & {
+    border-top-color: var(--ondah-line);
+  }
+}
+
+.weg-empty-state-label {
+  font-style: normal;
+}
+
+// Icons sit straight on the paper, with no tile behind them.
+.weg-item {
+  background-color: transparent;
+  border-radius: var(--radius-s);
+  transition:
+    width 200ms ease-out,
+    height 200ms ease-out,
+    padding 200ms ease-out,
+    background-color var(--ondah-quick);
+
+  &:hover {
+    background-color: var(--slu-std-ui-hover-overlay);
+
+    .weg-item-icon,
+    .weg-item-canvas {
+      filter: none;
+    }
+  }
+
+  &:active {
+    transform: none;
+    background-color: var(--slu-std-ui-pressed-overlay);
+  }
+
+  .weg-item-title {
+    font-weight: 500;
+  }
+}
+
+// An ink drop marks an open app. The app in front gets a longer accent stroke.
+.weg-item-overlay .weg-item-open-sign {
+  background-color: var(--slu-std-fg-color);
+  transition-timing-function: ease-out;
+
+  &.weg-item-open-sign-focused,
+  &.weg-item-open-sign-attention {
+    background-color: var(--ondah-accent);
+  }
+}

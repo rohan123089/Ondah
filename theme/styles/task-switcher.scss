@@ -1,0 +1,31 @@
+@import "../shared/window-card";
+
+.task-switcher {
+  background-color: var(--ondah-paper);
+  border: 1px solid var(--ondah-line);
+
+  .task {
+    @include window-card;
+
+    &:focus {
+      outline: 3px solid var(--ondah-accent) !important;
+      outline-offset: 2px;
+    }
+
+    &:active {
+      transform: none;
+    }
+
+    .task-header {
+      @include ink-band;
+
+      .task-title {
+        font-weight: 500;
+      }
+    }
+
+    .task-preview-container {
+      border-radius: 0;
+    }
+  }
+}

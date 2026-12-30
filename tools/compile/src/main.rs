@@ -1,0 +1,1 @@
+fn main(){let mut bad=0;for p in std::env::args().skip(1){match grass::from_path(&p,&grass::Options::default()){Ok(c)=>{let o=format!("{}.css",p);std::fs::write(&o,c).unwrap();println!("ok {}",p)}Err(e)=>{bad+=1;println!("FAIL {}\n{}",p,e)}}}std::process::exit(bad)}

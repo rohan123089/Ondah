@@ -1,0 +1,28 @@
+// A window drawn as a card: an ink band on top, its preview below.
+@mixin window-card {
+  background-color: var(--ondah-card);
+  border: 1px solid var(--ondah-line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-m);
+}
+
+@mixin ink-band {
+  background-color: var(--ondah-band);
+  color: var(--ondah-band-text);
+  border-bottom: 0;
+  padding: 0 0.25rem 0 0.5rem;
+  min-height: 1.75rem;
+
+  button {
+    color: inherit;
+    border-radius: 50%;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    padding: 0.25em;
+
+    &:hover:enabled {
+      background-color: transparent;
+      color: #e8643a;
+    }
+  }
+}

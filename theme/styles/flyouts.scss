@@ -1,0 +1,21 @@
+// The small panels for volume, brightness and the space you just switched to.
+.flyout {
+  border: 1px solid var(--ondah-line);
+
+  .workspace-name {
+    font-family: var(--ondah-serif);
+    font-size: 1.25rem;
+    font-weight: 400;
+  }
+}
+
+.notification {
+  background-color: var(--ondah-card);
+  border: 1px solid var(--ondah-line);
+  box-shadow: var(--shadow-m);
+
+  .notification-header {
+    border-bottom: 0;
+    margin-bottom: 0;
+  }
+}

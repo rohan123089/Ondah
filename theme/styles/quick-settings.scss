@@ -1,0 +1,8 @@
+.quick-settings .radio-buttons-container .radio-button {
+  border: 1px solid var(--ondah-line);
+  transition: background-color var(--ondah-quick);
+
+  .svg-icon {
+    height: 1.5rem;
+  }
+}

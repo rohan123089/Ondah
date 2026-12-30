@@ -1,0 +1,56 @@
+.apps-menu {
+  background-color: var(--ondah-paper);
+
+  &[data-fullscreen="false"] {
+    border: 1px solid var(--ondah-line);
+  }
+
+  .apps-menu-header {
+    padding: var(--spacing-s) var(--spacing-m) var(--spacing-xs);
+
+    // Search is a line to write on.
+    input[type="search"] {
+      height: 2.75rem;
+      padding: 0;
+      background-color: transparent;
+      border: 0;
+      border-bottom: 1px solid var(--slu-std-fg-color);
+      border-radius: 0;
+      font-family: var(--ondah-serif);
+      font-size: 1.5rem;
+    }
+  }
+}
+
+.pinned-view-empty,
+.all-apps-view-empty {
+  font-style: normal;
+  font-weight: 400;
+}
+
+.app,
+.folder {
+  &:active {
+    transform: none;
+    background-color: var(--slu-std-ui-pressed-overlay);
+  }
+
+  .app-name,
+  .folder-name {
+    font-weight: 400;
+  }
+}
+
+.app .app-icon:not([data-shape="square"]),
+.folder .folder-grid {
+  background-color: transparent;
+}
+
+.folder .folder-grid {
+  border: 1px solid var(--ondah-line);
+}
+
+.folder-modal .folder-modal-name {
+  font-family: var(--ondah-serif);
+  font-weight: 400;
+}

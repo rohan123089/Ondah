@@ -1,0 +1,7 @@
+// Tooltips are small pieces of the ink band.
+.tooltip {
+  background-color: var(--ondah-band);
+  color: var(--ondah-band-text);
+  border: 0;
+  border-radius: var(--radius-xs);
+}

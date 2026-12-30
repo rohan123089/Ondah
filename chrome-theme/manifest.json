@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Ondah",
+  "version": "0.1.0",
+  "description": "A dark ink band for Chrome, with a paper new tab page.",
+  "theme": {
+    "colors": {
+      "frame": [31, 27, 22],
+      "frame_inactive": [90, 81, 70],
+      "frame_incognito": [42, 37, 30],
+      "frame_incognito_inactive": [69, 63, 53],
+      "background_tab": [31, 27, 22],
+      "background_tab_inactive": [90, 81, 70],
+      "tab_background_text": [198, 188, 169],
+      "tab_background_text_inactive": [221, 213, 198],
+      "tab_text": [241, 234, 219],
+      "toolbar": [61, 53, 43],
+      "toolbar_text": [241, 234, 219],
+      "toolbar_button_icon": [241, 234, 219],
+      "bookmark_text": [241, 234, 219],
+      "omnibox_background": [31, 27, 22],
+      "omnibox_text": [241, 234, 219],
+      "button_background": [0, 0, 0, 0],
+      "ntp_background": [246, 241, 231],
+      "ntp_text": [31, 27, 22],
+      "ntp_link": [200, 68, 27]
+    }
+  }
+}

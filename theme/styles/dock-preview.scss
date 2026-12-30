@@ -1,0 +1,19 @@
+.weg-item-preview-container {
+  background-color: var(--ondah-card);
+
+  .weg-item-preview {
+    background-color: transparent;
+
+    &:hover {
+      background-color: var(--slu-std-ui-hover-overlay);
+    }
+
+    .weg-item-preview-topbar .weg-item-preview-title {
+      font-weight: 500;
+    }
+
+    .weg-item-preview-image-container {
+      border-radius: var(--radius-xs);
+    }
+  }
+}

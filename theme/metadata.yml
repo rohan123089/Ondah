@@ -1,0 +1,31 @@
+id: "@ondah/paper"
+
+metadata:
+  displayName: Ondah
+  description: Calm paper by day, warm ink by night. One dark ink band on every window card.
+  tags:
+    - ondah
+    - paper
+    - calm
+    - light
+    - dark
+  appTargetVersion: [2, 8, 13]
+
+sharedStyles: !include shared/index.scss
+
+styles:
+  "@seelen/fancy-toolbar": !include styles/toolbar.scss
+  "@seelen/weg": !include styles/dock.scss
+  "@seelen/weg-preview": !include styles/dock-preview.scss
+  "@seelen/task-switcher": !include styles/task-switcher.scss
+  "@seelen/workspaces-viewer": !include styles/all-windows.scss
+  "@seelen/apps-menu": !include styles/apps-menu.scss
+  "@seelen/notifications": !include styles/notifications.scss
+  "@seelen/quick-settings": !include styles/quick-settings.scss
+  "@seelen/network-popup": !include styles/network-popup.scss
+  "@seelen/media-popup": !include styles/media-popup.scss
+  "@seelen/calendar-popup": !include styles/calendar-popup.scss
+  "@seelen/power-menu": !include styles/power-menu.scss
+  "@seelen/context-menu": !include styles/context-menu.scss
+  "@seelen/flyouts": !include styles/flyouts.scss
+  "@seelen/tooltip": !include styles/tooltip.scss

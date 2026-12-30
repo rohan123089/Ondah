@@ -1,0 +1,69 @@
+// Every color in Ondah lives here. Paper by day, warm ink by night.
+//
+// Why !important: Seelen loads its own colors, corners and shadows outside any cascade layer,
+// and themes inside one. Without !important a theme's version of these would always lose.
+:root {
+  // Neutral scale, from paper (25) to ink (900). It flips by itself at night.
+  --color-gray-25: light-dark(#fffdf8, #17140f) !important;
+  --color-gray-50: light-dark(#fbf8f1, #211d17) !important;
+  --color-gray-75: light-dark(#f6f1e7, #2a251d) !important;
+  --color-gray-100: light-dark(#efe8d9, #332e25) !important;
+  --color-gray-200: light-dark(#ddd5c6, #453f35) !important;
+  --color-gray-300: light-dark(#c6bca9, #5a5146) !important;
+  --color-gray-400: light-dark(#8a8071, #857b6c) !important;
+  --color-gray-500: light-dark(#6b6358, #a89f8f) !important;
+  --color-gray-600: light-dark(#574f45, #bfb6a5) !important;
+  --color-gray-700: light-dark(#443d34, #d1c8b7) !important;
+  --color-gray-800: light-dark(#322c25, #e2dac9) !important;
+  --color-gray-900: light-dark(#1f1b16, #f1eadb) !important;
+
+  // Names used across Ondah.
+  --ondah-paper: light-dark(#f6f1e7, #17140f);
+  --ondah-card: light-dark(#fbf8f1, #211d17);
+  --ondah-line: light-dark(#ddd5c6, #38332b);
+  --ondah-accent: light-dark(#c8441b, #e8643a);
+
+  // The ink band. It stays dark day and night, so its text never changes.
+  --ondah-band: light-dark(#1f1b16, #3d352b);
+  --ondah-band-text: #f1eadb;
+
+  // One accent, in place of the Windows accent color.
+  --system-accent-color: light-dark(#c8441b, #e8643a) !important;
+  --system-accent-dark-color: #c8441b !important;
+  --system-accent-darker-color: #a93814 !important;
+  --system-accent-darkest-color: #7d290e !important;
+  --system-accent-light-color: #e8643a !important;
+  --system-accent-lighter-color: #f07e58 !important;
+  --system-accent-lightest-color: #f6a78c !important;
+
+  --slu-std-fg-color: var(--color-gray-900);
+  --slu-std-fg-secondary-color: var(--color-gray-600);
+  --slu-std-fg-muted-color: var(--color-gray-500);
+  --slu-std-fg-disabled-color: var(--color-gray-400);
+  --slu-std-bg-color: var(--ondah-card);
+  --slu-std-bg-light-color: light-dark(#fffdf8, #2a251d);
+  --slu-std-bg-dark-color: light-dark(#efe8d9, #17140f);
+  --slu-std-ui-color: var(--ondah-accent);
+  --slu-std-ui-fg-color: light-dark(#ffffff, #17140f);
+  --slu-std-ui-hover-color: light-dark(#a93814, #f07e58);
+
+  // Hovering tints with ink instead of the accent, so the accent only marks what matters.
+  --slu-std-ui-hover-overlay: light-dark(rgb(31 27 22 / 0.07), rgb(241 234 219 / 0.09));
+  --slu-std-ui-pressed-overlay: light-dark(rgb(31 27 22 / 0.13), rgb(241 234 219 / 0.16));
+  --slu-std-ui-selected-overlay: light-dark(#d3e1ea, #26323a);
+
+  // Corners and shadows: small and soft.
+  --radius-xs: 3px !important;
+  --radius-s: 6px !important;
+  --radius-m: 8px !important;
+  --radius-l: 8px !important;
+  --shadow-s: none !important;
+  --shadow-m: 0 4px 10px light-dark(rgb(31 27 22 / 0.12), rgb(0 0 0 / 0.4)) !important;
+  --shadow-l: 0 12px 32px light-dark(rgb(31 27 22 / 0.2), rgb(0 0 0 / 0.55)) !important;
+
+  // Type and motion.
+  --ondah-sans: "Ondah Plex", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --ondah-serif: "Ondah Newsreader", Georgia, serif;
+  --ondah-quick: 120ms ease-out;
+  --ondah-move: 200ms ease-out;
+}

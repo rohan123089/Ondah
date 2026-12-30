@@ -1,0 +1,64 @@
+// Win+Tab and, once the touchpad is set, a swipe up.
+// Seelen's own overview in Ondah's look, until the shelves arrive in stage 5.
+@import "../shared/window-card";
+
+.workspaces-viewer {
+  background-color: var(--ondah-paper);
+
+  .monitor {
+    .active-wallpaper {
+      display: none;
+    }
+
+    // Spaces are short tabs. Seelen only draws the wallpaper in them, so the room goes to the windows.
+    .workspaces {
+      --card-height: 4rem;
+      --card-width: 13rem;
+      background-color: transparent;
+      box-shadow: none;
+      padding: 0 0 var(--spacing-m);
+
+      .workspace {
+        border: 1px solid var(--ondah-line);
+        background-color: var(--ondah-card);
+
+        .workspace-preview {
+          display: none;
+        }
+
+        .workspace-header .workspace-name-input {
+          font-family: var(--ondah-serif);
+          font-size: 1.25rem;
+          font-weight: 400;
+        }
+
+        &.workspace-viewing {
+          transform: none;
+          background-color: var(--slu-std-ui-selected-overlay);
+        }
+      }
+
+      // Spaces sit in one row, so a sideways swipe always reaches the next one.
+      .add-workspace-row {
+        display: none;
+      }
+
+      .add-workspace-column {
+        background-color: transparent;
+        border: 1px dashed var(--slu-std-fg-disabled-color);
+      }
+    }
+  }
+}
+
+.window {
+  @include window-card;
+
+  .window-header {
+    @include ink-band;
+
+    .window-title {
+      font-weight: 500;
+    }
+  }
+}

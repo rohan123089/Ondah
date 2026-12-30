@@ -1,0 +1,13 @@
+.ft-bar {
+  background-color: var(--ondah-paper);
+  box-shadow: inset 0 -1px var(--ondah-line);
+}
+
+.ft-bar-item.ft-bar-item-clickable {
+  border-radius: var(--radius-s);
+  transition: background-color var(--ondah-quick);
+}
+
+.ft-bar-item-badge {
+  font-weight: 600;
+}

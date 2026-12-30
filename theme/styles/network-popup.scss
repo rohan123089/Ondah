@@ -1,0 +1,29 @@
+.network-popup {
+  .network-radio-control {
+    background-color: transparent;
+  }
+
+  .network-section {
+    &:not(:last-child) {
+      border-bottom-color: var(--ondah-line);
+    }
+
+    .network-section-title {
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .network-section-entries .network-empty {
+      font-style: normal;
+    }
+  }
+
+  .network-no-adapter {
+    font-style: normal;
+  }
+}
+
+.hotspot-view .hotspot-info .hotspot-info-row .hotspot-info-label {
+  text-transform: none;
+  letter-spacing: 0;
+}

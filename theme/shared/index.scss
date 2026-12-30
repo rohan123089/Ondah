@@ -1,0 +1,54 @@
+// Shared by every part of Seelen.
+@import "fonts";
+@import "colors";
+
+body {
+  font-family: var(--ondah-sans);
+}
+
+.slu-std-popover {
+  border: 1px solid var(--ondah-line);
+  scrollbar-gutter: auto;
+}
+
+// Raised controls get a hairline in place of a shadow.
+button[data-skin="default"] {
+  border: 1px solid var(--ondah-line);
+  transition: background-color var(--ondah-quick);
+
+  &:hover:enabled {
+    color: inherit;
+    background-color: var(--slu-std-bg-dark-color);
+  }
+}
+
+button[data-skin="solid"] {
+  font-weight: 600;
+  transition: background-color var(--ondah-quick);
+}
+
+button[data-skin="transparent"] {
+  transition: background-color var(--ondah-quick);
+}
+
+// Sliders fill with ink.
+input[type="range"][data-skin="flat"] {
+  background: var(--slu-std-ui-pressed-overlay);
+
+  &::-webkit-slider-thumb {
+    box-shadow: -100vw 0 0 100vw var(--slu-std-fg-color);
+  }
+
+  &[data-orientation="vertical"]::-webkit-slider-thumb {
+    box-shadow: 0 100vh 0 100vh var(--slu-std-fg-color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
