@@ -5877,7 +5877,10 @@ async function onTop(start, { at }) {
       }, 80);
     }
   }).observe(root);
-  widget.onTrigger(() => screen.load());
+  widget.onTrigger(() => {
+    screen.load();
+    screen.ask?.();
+  });
   await widget.ready({ show: false });
   subscribe(SeelenEvent.GlobalFocusChanged, ({ payload }) => {
     full = Boolean(payload.isFullscreened ?? payload.is_fullscreened);

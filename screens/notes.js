@@ -69,5 +69,6 @@ export function stickyNotes(root, place) {
   setInterval(() => { if (document.visibilityState === "visible") load(); }, 30_000);
   draw(true);
   load().then(() => place.show());
-  return { load };
+  /** Asked for from Find. */
+  return { load, ask() { if (!open && pins.length < 3) turn("new"); } };
 }

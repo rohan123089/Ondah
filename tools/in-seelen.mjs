@@ -22,7 +22,12 @@ await settings.change({ notes: dir, name: "Rohan" });
 const blocker = { there: true, async on() { return ""; }, async off() { return ""; } };
 // The same pages the real helper has, so an address used twice is noticed here.
 const pages = Object.fromEntries([...fs.readFileSync(new URL("../helper/src/main.mjs", import.meta.url), "utf8").matchAll(/"(\/[\w/]*)": page\(/g)].map((m) => [m[1], "page"]));
-const server = serve(settings, { blocker, pages });
+const opened = [];
+fs.mkdirSync(path.join(dir, "Medical School"));
+fs.writeFileSync(path.join(dir, "Medical School/Hypertension.md"), "Two or more readings on two or more visits.\n");
+let stopped = false;
+const programs = { async open(f) { opened.push(path.basename(f)); }, async examMode() { return ["Windhawk"]; } };
+const server = serve(settings, { blocker, pages, programs, stop: () => { stopped = true; } });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
 const loader = (await build({ entryPoints: [path.join(seelen, "src/ui/vanilla/third_party/index.ts")], bundle: true, write: false, outdir: "x", format: "esm" })).outputFiles;
@@ -33,7 +38,29 @@ const themes = JSON.parse(fs.readFileSync(path.join(made, "themes.json"), "utf8"
 const monitors = [{ id: "a", name: "Laptop", rect: { left: 0, top: 0, right: 1440, bottom: 900 }, scaleFactor: 1, isPrimary: true, hdr: null, brightness: 80 }];
 
 process.on("uncaughtException", (e) => { console.error(problems.join("\n"), "\n", String(e).slice(0, 400)); process.exit(1); });
+// Made-up windows with drawn pictures.
+const line = (x, y, w, c) => `<rect x="${x}" y="${y}" width="${w}" height="9" rx="4" fill="${c}"/>`;
+const drawn = {
+  kula: ["Renal physiology - Kula", "Kula", `<rect width="640" height="400" fill="#fbf8f1"/><rect width="150" height="400" fill="#efe8d9"/><text x="190" y="80" font-family="Georgia" font-size="38">Renal physiology</text>${[0, 1, 2, 3, 4, 5, 6].map((i) => line(190, 120 + i * 32, 400 - (i * 47) % 130, "#c6bca9")).join("")}`],
+  lecture: ["Lecture 14, acid-base", "Google Chrome", `<rect width="640" height="400" fill="#22302c"/><circle cx="320" cy="180" r="104" fill="#d7e3cb"/><circle cx="320" cy="180" r="50" fill="#c8441b"/>`],
+  canvas: ["Canvas: CSI II modules", "Google Chrome", `<rect width="640" height="400" fill="#fff"/><rect width="640" height="54" fill="#d3e1ea"/>${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="40" y="${84 + i * 50}" width="560" height="38" fill="#eef1f3"/>`).join("")}`],
+  spotify: ["Spotify", "Spotify", `<rect width="640" height="400" fill="#1c1c1c"/><rect x="50" y="60" width="180" height="180" fill="#e3a857"/>${[0, 1, 2, 3, 4].map((i) => line(270, 80 + i * 36, 320 - i * 30, "#4a4a4a")).join("")}`],
+  claude: ["Claude", "Claude", `<rect width="640" height="400" fill="#faf9f5"/><rect x="120" y="60" width="400" height="60" rx="12" fill="#ece9df"/>${[0, 1, 2, 3, 4].map((i) => line(120, 160 + i * 30, 400 - i * 35, "#cfcabd")).join("")}`],
+  notepad: ["Untitled - Notepad", "Notepad", ""],
+};
+const appWindows = Object.entries(drawn).map(([id, [title, appName]], i) => ({ id, hwnd: id, monitor: "a", title, appName, lastForegroundAt: 1000 - i, rect: { left: 0, top: 0, right: 1200, bottom: 750 } }));
+async function pictures(b) {
+  const p = await b.newPage({ viewport: { width: 640, height: 400 } }), out = {};
+  for (const [id, [, , art]] of Object.entries(drawn)) {
+    if (!art) continue;
+    await p.setContent(`<body style="margin:0"><svg width="640" height="400" viewBox="0 0 640 400">${art}</svg>`);
+    out[id] = { hash: id, width: 640, height: 400, data: (await p.screenshot({ type: "png" })).toString("base64") };
+  }
+  await p.close();
+  return out;
+}
 const browser = await chromium.launch();
+const previews = await pictures(browser);
 const problems = [];
 async function open(id, scheme = "light", allowed = true) {
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, timezoneId: "America/Chicago" });
@@ -47,7 +74,7 @@ async function open(id, scheme = "light", allowed = true) {
   await p.routeWebSocket(/events/, (ws) => ws.onMessage((m) => { const s = JSON.parse(m); if (s.type === "subscribe") ws.send(JSON.stringify({ type: "ack", event: s.event })); }));
   // The same address Seelen gives its widgets on Windows.
   await c.route("http://tauri.localhost/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><head><style>${css}</style></head><body></body></html>` }));
-  await p.addInitScript(({ widget, themes, monitors }) => {
+  await p.addInitScript(({ widget, themes, monitors, appWindows, previews }) => {
     const label = btoa(widget.id).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
     const cbs = new Map(); let n = 1, visible = false;
     window.fire = (event, payload) => { for (const [e, cb] of window.listening ?? []) if (e === event) cbs.get(cb)?.({ event, id: cb, payload }); };
@@ -55,8 +82,10 @@ async function open(id, scheme = "light", allowed = true) {
       get_self_window_handle: () => "1", get_connected_monitors: () => monitors, state_get_performance_mode: () => "Disabled",
       state_get_themes: () => themes, get_system_colors: () => Object.fromEntries(["accent_lightest", "accent_lighter", "accent_light", "accent", "accent_dark", "accent_darker", "accent_darkest", "complement"].map((n) => [n, { r: 0, g: 103, b: 192, a: 255 }])),
       state_get_settings: () => ({ activeThemes: ["@default/theme", "@ondah/paper"], byTheme: {}, byWidget: { [widget.id]: { enabled: true } }, byApp: [], monitorsV3: {} }),
-      state_get_virtual_desktops: () => ({ monitors: { a: { active_workspace: "one", workspaces: [[{ id: "one", name: null, windows: [] }]] } }, pinned: [], switching: false }),
+      state_get_virtual_desktops: () => ({ monitors: { a: { active_workspace: "one", workspaces: [window.spaces ?? [{ id: "one", name: null, windows: [] }]] } }, pinned: [], switching: false }),
       get_virtual_desktops: () => known.state_get_virtual_desktops(), create_workspace: () => "made", rename_workspace: () => null, switch_workspace: () => null, get_notifications_mode: () => "All", set_notifications_mode: () => null, trigger_widget: () => null, "plugin:window|set_content_protected": () => null,
+      get_user_app_windows: () => appWindows, get_user_app_windows_previews: () => previews, weg_toggle_window_state: () => null, weg_close_app: () => null, open_file: () => null, show_desktop: () => null, app_exit: () => null, state_write_settings: () => null,
+      get_start_menu_items: () => [{ path: "C:/x/Spotify.lnk", umid: null, display_name: "Spotify" }, { path: "", umid: "Calc!App", display_name: "Calculator" }, { path: "C:/x/u.lnk", umid: null, display_name: "Uninstall Thing" }],
       get_mouse_position: () => [700, 400], get_self_token: () => ({ token: "t", endpoint: "ws://127.0.0.1:1/events" }),
       set_self_position: () => null, set_current_widget_status: () => null, request_focus: () => null,
       "plugin:window|outer_size": () => ({ width: 1440, height: 900 }), "plugin:window|inner_size": () => ({ width: 1440, height: 900 }), "plugin:window|outer_position": () => ({ x: 0, y: 0 }), "plugin:window|scale_factor": () => 1,
@@ -70,7 +99,7 @@ async function open(id, scheme = "light", allowed = true) {
       async invoke(cmd, args) { window.told(cmd, JSON.parse(JSON.stringify(args ?? {}))); if (!(cmd in known)) { console.error(`Seelen was asked for ${cmd}`); throw new Error(cmd); } return known[cmd](args); },
     };
     window.__SLU_WIDGET = widget;
-  }, { widget: widgets.find((w) => w.id === id), themes, monitors });
+  }, { widget: widgets.find((w) => w.id === id), themes, monitors, appWindows, previews });
   await p.goto("http://tauri.localhost/vanilla/third_party/index.html");
   await p.addScriptTag({ type: "module", content: js });
   return { p, calls, asked: (cmd) => calls.filter(([c]) => c === cmd) };
@@ -146,9 +175,70 @@ await notes.p.keyboard.press("Escape");
 await notes.p.waitForTimeout(400);
 assert.equal(notes.asked("plugin:window|set_focusable").at(-1)[1].value, false);
 console.log("notes place themselves at", JSON.stringify(notes.asked("set_self_position").at(-1)[1].rect));
+// All windows: shelves, then typing, then only the study shelf.
+const spaces = [{ id: "s", name: "Study", windows: ["kula", "lecture"] }, { id: "one", name: "Everyday", windows: ["canvas", "spotify", "notepad"] }, { id: "ai", name: "AI", windows: ["claude"] }];
+const fire = (w, args) => w.p.evaluate((a) => window.fire("widget::triggered", { id: "x", customArgs: a }), args);
+for (const scheme of ["light", "dark"]) {
+  const all = await open("@ondah/windows", scheme);
+  await all.p.evaluate((s) => { window.spaces = s; }, spaces);
+  await all.p.waitForTimeout(500);
+  await fire(all);
+  await all.p.getByRole("button", { name: "Open Spotify" }).waitFor();
+  await all.p.waitForTimeout(500);
+  await all.p.screenshot({ path: path.join(out, `windows-${scheme}.png`) });
+  assert.equal(await all.p.locator(".card").count(), 6);
+  await all.p.keyboard.type("chr");
+  await all.p.locator(".large").waitFor(); await all.p.waitForTimeout(500);
+  assert.equal(await all.p.locator(".typed li").count(), 2);
+  await all.p.keyboard.press("ArrowDown"); await all.p.waitForTimeout(200);
+  await all.p.screenshot({ path: path.join(out, `windows-typed-${scheme}.png`) });
+  await all.p.keyboard.press("Enter"); await all.p.waitForTimeout(300);
+  assert.deepEqual(all.asked("weg_toggle_window_state")[0][1], { id: "canvas", wasFocused: false });
+  assert.ok(all.asked("plugin:window|hide").length);
+  if (scheme === "light") {
+    await send({ do: "start", task: "Renal" });
+    await fire(all); await all.p.getByText("4 set aside until you are done").waitFor();
+    assert.equal(await all.p.locator(".card").count(), 2);
+    await all.p.waitForTimeout(300); await all.p.screenshot({ path: path.join(out, "windows-study.png") });
+    await send({ do: "leave" });
+    await all.p.keyboard.press("Escape");
+  }
+}
+
+// Find: everything by name, notes by their words, and the memo at the end.
+const find = await open("@ondah/find");
+await find.p.waitForTimeout(500); await fire(find);
+const ask = find.p.getByRole("combobox");
+await find.p.getByText("Lecture 14, acid-base").waitFor(); await find.p.waitForTimeout(400);
+await find.p.screenshot({ path: path.join(out, "find-open.png") });
+await ask.fill("spot"); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(300);
+assert.equal(find.asked("weg_toggle_window_state")[0][1].id, "spotify", "an open window comes before its app");
+await fire(find); await find.p.waitForTimeout(400);
+await ask.fill("calc"); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(300);
+assert.equal(find.asked("open_file")[0][1].path, "shell:AppsFolder\\Calc!App");
+await fire(find); await find.p.waitForTimeout(400);
+await ask.fill("two or more"); await find.p.getByText("Two or more readings").waitFor(); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(400);
+assert.deepEqual(opened, ["Hypertension.md"]);
+await fire(find); await find.p.waitForTimeout(400);
+await ask.fill("s"); await ask.fill("hyper"); await find.p.getByRole("option", { name: /Hypertension/ }).first().waitFor(); await find.p.waitForTimeout(300);
+await find.p.screenshot({ path: path.join(out, "find-typed.png") });
+await ask.fill("call the lab"); await find.p.waitForTimeout(400); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(300);
+assert.deepEqual(find.asked("trigger_widget").at(-1)[1].payload, { id: "@ondah/memo", customArgs: { text: "call the lab" } });
+await fire(memo, { text: "call the lab" }); await memo.p.waitForTimeout(400);
+assert.equal(await box.inputValue(), "call the lab");
+await fire(find); await find.p.waitForTimeout(400);
+await ask.fill("tidy"); await find.p.waitForTimeout(300); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(300);
+assert.equal(find.asked("state_write_settings")[0][1].settings.byWidget["@seelen/window-manager"].enabled, true);
+await fire(find); await find.p.waitForTimeout(400);
+await ask.fill("exam"); await find.p.waitForTimeout(300); await find.p.keyboard.press("Enter");
+assert.equal(find.asked("app_exit").length, 0, "it asks first");
+await find.p.getByRole("button", { name: "Yes" }).click();
+await find.p.getByText("Still running: Windhawk").waitFor();
+await find.p.getByRole("button", { name: "Close Seelen" }).click(); await find.p.waitForTimeout(1500);
+assert.equal(find.asked("app_exit").length, 1); assert.ok(stopped);
 const night = await open("@ondah/home", "dark");
 await night.p.waitForTimeout(1200); await night.p.screenshot({ path: path.join(out, "seelen-home-night.png") });
 await browser.close(); server.close();
 assert.deepEqual(problems, []);
-console.log("ok: all four widgets run inside Seelen's loader");
+console.log("ok: all six widgets run inside Seelen's loader");
 process.exit(0);

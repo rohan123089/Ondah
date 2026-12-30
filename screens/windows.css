@@ -1,0 +1,31 @@
+body { background: var(--paper); overflow: hidden; }
+.all { height: 100vh; display: flex; flex-direction: column; padding: 44px 64px 28px; }
+.all header { flex: none; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--ink); }
+.all header input { height: 52px; font: 400 26px var(--serif); outline: none; }
+.all header span { color: var(--quiet); font-size: 14px; white-space: nowrap; }
+.body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -12px; padding: 0 12px; }
+.shelf { padding-top: 18px; }
+.shelf h2 button { min-height: 32px; margin: 0 -10px 6px; padding: 0 10px; font: 400 22px/28px var(--serif); color: var(--quiet); }
+.here h2 button { color: var(--ink); }
+/* Every shelf gets an equal share of the height, and its windows keep their own shape. */
+.shelf ul { --h: clamp(110px, calc((100vh - 170px) / var(--n) - 92px), 300px); display: flex; flex-wrap: wrap; gap: 14px 16px; }
+.shelf li { width: min(calc(var(--h) * var(--shape)), 46vw); }
+.card, .large { display: block; width: 100%; min-height: 0; padding: 0; border-radius: 8px; overflow: hidden; background: var(--card); box-shadow: 0 6px 18px light-dark(rgb(31 27 22 / 0.14), rgb(0 0 0 / 0.45)); }
+.card:hover, .large:hover { background: var(--card); outline: 2px solid var(--accent); outline-offset: 2px; }
+.face { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; }
+.face img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.face p { font: 400 22px var(--serif); color: var(--quiet); }
+.face i { position: absolute; inset: 0 0 auto; height: 5px; background: light-dark(#1f1b16, #3d352b); }
+.cap { display: flex; align-items: center; font-size: 14px; }
+.cap span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap button { min-height: 28px; width: 28px; padding: 0; font-size: 18px; color: var(--quiet); opacity: 0; }
+li:hover .cap button, .cap button:focus-visible { opacity: 1; }
+.none { color: var(--quiet); }
+.none.big { margin-top: 18vh; text-align: center; font: 400 34px var(--serif); }
+.typed { display: grid; grid-template-columns: minmax(260px, 30%) minmax(0, 1fr); gap: 56px; align-items: start; padding-top: 26px; }
+.typed li { display: flex; align-items: baseline; gap: 12px; margin-left: -12px; padding: 4px 12px; border-radius: 6px; cursor: pointer; color: var(--quiet); }
+.typed li span { flex: 1; min-width: 0; font: 400 27px/38px var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.typed li small { font-size: 14px; }
+.typed li[aria-selected="true"] { color: var(--ink); background: var(--touch); }
+.large { max-height: calc(100vh - 170px); }
+::view-transition-group(*) { animation-duration: 280ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }

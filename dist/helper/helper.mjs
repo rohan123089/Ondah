@@ -1,7 +1,7 @@
 // helper/src/main.mjs
-import fs5 from "node:fs";
-import path5 from "node:path";
-import { spawn } from "node:child_process";
+import fs7 from "node:fs";
+import path8 from "node:path";
+import { spawn as spawn2 } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 // helper/src/settings.mjs
@@ -7525,8 +7525,8 @@ function unwrap(url) {
   const inside = /^https?:\/\/(?:(?:www\.)?google\.[a-z.]+\/url|lm?\.(?:instagram|facebook)\.com\/(?:l\.php)?)\?(?:[^#]*&)?(?:q|url|u)=(https?[^&#]+)/i.exec(url)?.[1];
   if (!inside) return url;
   try {
-    const plain = decodeURIComponent(inside);
-    return /^https?:\/\/[^\s<>"]+$/i.test(plain) ? plain : url;
+    const plain2 = decodeURIComponent(inside);
+    return /^https?:\/\/[^\s<>"]+$/i.test(plain2) ? plain2 : url;
   } catch {
     return url;
   }
@@ -7960,8 +7960,8 @@ function route(spoken, today) {
   return { kind: "inbox", text, sort: true };
 }
 function todo(text, today) {
-  const plain = trimEndOf(text.replace(joinLead, "").trim(), ".,!");
-  const bare = onTodo.exec(plain)?.[1].trim() ?? plain;
+  const plain2 = trimEndOf(text.replace(joinLead, "").trim(), ".,!");
+  const bare = onTodo.exec(plain2)?.[1].trim() ?? plain2;
   const body = bare.replace(/^(?:please )?remind me (?:to )?|^(?:to-?do|task)[: ]+/i, "") || bare;
   let t = route(body, today);
   if (t?.kind !== "todo") {
@@ -8113,10 +8113,10 @@ var Vault = class {
   }
   /** One change at a time, so two memos sent together can't undo each other. */
   #alone(work) {
-    const run2 = this.#turn.then(work);
-    this.#turn = run2.catch(() => {
+    const run3 = this.#turn.then(work);
+    this.#turn = run3.catch(() => {
     });
-    return run2;
+    return run3;
   }
   #file(rel) {
     const full = path.resolve(this.#root, rel);
@@ -8428,14 +8428,15 @@ function site({ name: name2 = "", url = "", study: study2 = false }) {
     u = null;
   }
   if (!u || !["http:", "https:"].includes(u.protocol) || !(u.hostname.includes(".") || u.hostname === "localhost")) throw new Problem("That address doesn't look right. Try something like canvas.edu.", 400);
-  const plain = u.hostname.replace(/^www\./, "").split(".");
-  const own = plain.length > 2 && plain[0].length < 4 ? plain[1] : plain[0];
+  const plain2 = u.hostname.replace(/^www\./, "").split(".");
+  const own = plain2.length > 2 && plain2[0].length < 4 ? plain2[1] : plain2[0];
   return { name: String(name2).trim().slice(0, 40) || own.charAt(0).toUpperCase() + own.slice(1), url: u.href, ...study2 === true ? { study: true } : {} };
 }
 
 // helper/src/server.mjs
 import http from "node:http";
 import crypto3 from "node:crypto";
+import path7 from "node:path";
 
 // helper/src/study.mjs
 import fs3 from "node:fs/promises";
@@ -8523,17 +8524,162 @@ var Study = class {
   }
 };
 
-// helper/src/blocker.mjs
-import fs4 from "node:fs";
+// helper/src/search.mjs
+import fs4 from "node:fs/promises";
 import path4 from "node:path";
-import { execFile } from "node:child_process";
+var OPENS = /\.(?:md|pdf|html?|docx|pptx|xlsx|txt|csv|png|jpe?g)$/i;
+var SKIP = /* @__PURE__ */ new Set([".git", ".obsidian", ".trash", ".journal", ".versions", ".claude", ".kula", "node_modules", "dist", "win-unpacked", "_quarantine", "_backups", "photos", "receipts"]);
+var FRESH = 6e4;
+var IDLE = 5 * 6e4;
+var MOST = 4e4;
+var BIG = 2e5;
+var plain = (s) => s.toLowerCase().normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "");
+function ignoring(text) {
+  const rules = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => {
+    const no = l.startsWith("!");
+    const p = (no ? l.slice(1) : l).replace(/\/$/, "");
+    const fixed = p.startsWith("/") || p.includes("/");
+    const src = p.replace(/^\//, "").replace(/[\\.[\]{}()+^$|]/g, "\\$&").replace(/\*\*\/|\*\*|\*|\?/g, (m) => ({ "**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]" })[m]);
+    return { no, re: new RegExp(`${fixed ? "^" : "(?:^|/)"}${src}(?:/|$)`, "i") };
+  });
+  return (rel) => rules.reduce((out, r) => r.re.test(rel) ? !r.no : out, false);
+}
+var Search = class {
+  #files = /* @__PURE__ */ new Map();
+  #at = 0;
+  #busy = null;
+  #forget = 0;
+  constructor(root) {
+    this.root = root;
+  }
+  async #walk() {
+    const skip = ignoring(await fs4.readFile(path4.join(this.root, ".kulaignore"), "utf8").catch(() => "**/_Backups/\n**/_backups*/"));
+    const seen = /* @__PURE__ */ new Map(), dirs = [""];
+    while (dirs.length && seen.size < MOST) {
+      const dir = dirs.pop();
+      for (const e of await fs4.readdir(path4.join(this.root, dir), { withFileTypes: true }).catch(() => [])) {
+        const rel = dir ? `${dir}/${e.name}` : e.name;
+        if (e.name.startsWith(".") || SKIP.has(e.name.toLowerCase()) || skip(rel) || e.name.includes(".sync-conflict-")) continue;
+        if (e.isDirectory()) dirs.push(rel);
+        else if (e.isFile() && OPENS.test(e.name)) seen.set(rel, this.#files.get(rel) ?? { name: plain(e.name.replace(/\.[^.]+$/, "")), stamp: "", words: "" });
+      }
+    }
+    const notes = [...seen].filter(([rel]) => /\.md$/i.test(rel));
+    for (let i = 0; i < notes.length; i += 32) {
+      await Promise.all(notes.slice(i, i + 32).map(async ([rel, f]) => {
+        const full = path4.join(this.root, rel);
+        const s = await fs4.stat(full).catch(() => null);
+        const stamp = s ? `${s.mtimeMs}|${s.size}` : "";
+        if (!s || stamp === f.stamp) return;
+        f.stamp = stamp;
+        f.time = s.mtimeMs;
+        const text = s.size > BIG ? "" : await fs4.readFile(full, "utf8").catch(() => "");
+        f.words = /^privacy:\s*"?local/im.test(text.slice(0, 600)) ? "" : text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
+      }));
+    }
+    this.#files = seen;
+    this.#at = Date.now();
+  }
+  async #ready() {
+    if (Date.now() - this.#at > FRESH) {
+      this.#busy ??= this.#walk().finally(() => {
+        this.#busy = null;
+      });
+      if (!this.#files.size) await this.#busy;
+    }
+    clearTimeout(this.#forget);
+    this.#forget = setTimeout(() => {
+      this.#files = /* @__PURE__ */ new Map();
+      this.#at = 0;
+    }, IDLE);
+    this.#forget.unref?.();
+  }
+  async find(said, most = 8) {
+    const q = plain(said.trim());
+    if (q.length < 2) return [];
+    await this.#ready();
+    const words = q.split(/\s+/);
+    const hits = [];
+    for (const [rel, f] of this.#files) {
+      let score = 0;
+      if (f.name === q) score = 100;
+      else if (f.name.startsWith(q)) score = 80;
+      else if (words.every((w) => f.name.includes(w))) score = words.every((w) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "u").test(f.name)) ? 60 : 45;
+      else if (f.words) {
+        f.low ??= plain(f.words);
+        if (f.low.length !== f.words.length) f.words = f.low;
+        if (f.low.includes(q)) score = 30;
+        else if (words.length > 1 && words.every((w) => f.low.includes(w))) score = 20;
+      }
+      if (score) hits.push({ rel, f, score: score - Math.min(rel.split("/").length, 9) * 0.1 + (f.time ?? 0) / 1e14 });
+    }
+    return hits.sort((a, b) => b.score - a.score).slice(0, most).map(({ rel, f, score }) => {
+      let line = "";
+      if (score < 40) {
+        const at = Math.max(f.low.indexOf(q), 0) || Math.max(f.low.indexOf(words[0]), 0);
+        const from = f.words.lastIndexOf("\n", at) + 1, end = f.words.indexOf("\n", at);
+        const whole2 = f.words.slice(from, end < 0 ? void 0 : end).trim().replace(/^[#>\-*\s]+/, "").replace(/^\[[ xX]] /, "").replace(/\s*\[\w+::[^\]]*]/g, "").replace(/\s*[✅📅➕]\s*\d{4}-\d{2}-\d{2}/gu, "").trim();
+        line = whole2.length > 110 ? `${at - from > 60 ? "\u2026" : ""}${f.words.slice(at - from > 60 ? at - 40 : from, (at - from > 60 ? at - 40 : from) + 108).trim()}\u2026` : whole2;
+      }
+      const slash = rel.lastIndexOf("/");
+      return { rel, name: rel.slice(slash + 1).replace(/\.md$/i, ""), folder: rel.slice(0, Math.max(slash, 0)), line };
+    });
+  }
+  /** False for anything that search itself would not show. */
+  async has(rel) {
+    await this.#ready();
+    await this.#busy;
+    return this.#files.has(rel);
+  }
+};
+
+// helper/src/programs.mjs
+import fs5 from "node:fs";
+import path5 from "node:path";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
+var run = promisify(execFile);
+var windows = process.platform === "win32";
+async function kula() {
+  const { stdout } = await run("reg.exe", ["query", "HKCU\\Software\\Classes\\kula\\shell\\open\\command", "/ve"], { windowsHide: true });
+  return kulaFrom(stdout);
+}
+function kulaFrom(answer) {
+  const line = /REG_SZ\s+(.+)/.exec(answer)?.[1].trim() ?? "";
+  const parts = [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]).filter((p) => p !== "%1" && p !== "--");
+  return parts.length && /\.exe$/i.test(parts[0]) ? parts : null;
+}
+var Programs = class {
+  /** Opens a file in Kula, or in its usual app when Kula isn't there. */
+  async open(file) {
+    if (!windows) throw new Error("only on Windows");
+    const at = await kula().catch(() => null);
+    const [program, ...args] = at && fs5.existsSync(at[0]) ? at : ["explorer.exe"];
+    spawn(program, [...args, path5.normalize(file)], { detached: true, stdio: "ignore" }).unref();
+  }
+  /** Closes what Ondah added, before an exam. Says what is still running. */
+  async examMode() {
+    if (!windows) return [];
+    for (const name2 of ["focuser.exe", "focuser-ui.exe", "handy.exe"]) await run("taskkill.exe", ["/IM", name2], { windowsHide: true }).catch(() => {
+    });
+    await new Promise((r) => setTimeout(r, 1500));
+    const { stdout } = await run("tasklist.exe", ["/FO", "CSV", "/NH"], { windowsHide: true, maxBuffer: 8e6 });
+    const now = stdout.toLowerCase();
+    return [["Focuser", "focuser"], ["Handy", "handy.exe"], ["Windhawk", "windhawk"]].filter(([, exe]) => now.includes(`"${exe}`)).map(([name2]) => name2);
+  }
+};
+
+// helper/src/blocker.mjs
+import fs6 from "node:fs";
+import path6 from "node:path";
+import { execFile as execFile2 } from "node:child_process";
+import { promisify as promisify2 } from "node:util";
 var LIST = "Ondah study";
 var SIGN_IN = ["accounts.google.com", "login.microsoftonline.com", "127.0.0.1", "localhost"];
-var run = promisify(execFile);
+var run2 = promisify2(execFile2);
 function findFocuser() {
   const { LOCALAPPDATA = "", ProgramFiles = "" } = process.env;
-  return [path4.join(LOCALAPPDATA, "Focuser"), path4.join(LOCALAPPDATA, "Programs", "Focuser"), path4.join(ProgramFiles, "Focuser")].map((d) => path4.join(d, "focuser-cli.exe")).find((f) => path4.isAbsolute(f) && fs4.existsSync(f)) ?? "";
+  return [path6.join(LOCALAPPDATA, "Focuser"), path6.join(LOCALAPPDATA, "Programs", "Focuser"), path6.join(ProgramFiles, "Focuser")].map((d) => path6.join(d, "focuser-cli.exe")).find((f) => path6.isAbsolute(f) && fs6.existsSync(f)) ?? "";
 }
 var Blocker = class {
   /** [extra] goes before every command. The tests use it to point at a scratch list. */
@@ -8545,7 +8691,7 @@ var Blocker = class {
     return Boolean(this.find());
   }
   async #ask(...args) {
-    const { stdout } = await run(this.find(), ["--json", ...this.extra, ...args], { timeout: 15e3, windowsHide: true });
+    const { stdout } = await run2(this.find(), ["--json", ...this.extra, ...args], { timeout: 15e3, windowsHide: true });
     return JSON.parse(stdout).data;
   }
   async #list() {
@@ -8593,11 +8739,17 @@ var Blocker = class {
 var READY = [];
 var OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 var LIMIT = 2e5;
-function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now) } = {}) {
+function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), stop = () => {
+} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings2.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
     return vault ??= new Vault(settings2.all.notes);
+  };
+  let search = null;
+  const finder = () => {
+    notes();
+    return search ??= new Search(path7.resolve(settings2.all.notes));
   };
   const saved = /* @__PURE__ */ new Map();
   const answers = {
@@ -8677,6 +8829,26 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       else throw new Problem("Ondah doesn't know that.", 400);
       return { pins: await v.pins(isoDay(now())) };
     },
+    async "GET /find"(_, q) {
+      return { notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study2.shown.on, sites: settings2.shown.sites };
+    },
+    async "POST /open"({ rel }) {
+      if (typeof rel !== "string" || !await finder().has(rel)) throw new Problem("That file is no longer there.");
+      try {
+        await programs.open(path7.join(path7.resolve(settings2.all.notes), rel));
+      } catch {
+        throw new Problem("That couldn't be opened.");
+      }
+      return {};
+    },
+    /** Everything Ondah added goes away, so an exam program finds ordinary Windows. */
+    async "POST /exam"() {
+      if (study2.shown.on) await study2.do("leave");
+      await blocker2.off();
+      const left = await programs.examMode();
+      setTimeout(stop, 1e3);
+      return { left };
+    },
     async "GET /inbox"() {
       return { cards: await notes().waiting() };
     },
@@ -8754,12 +8926,12 @@ function eventLink(t, today) {
 }
 
 // helper/src/main.mjs
-var here = path5.dirname(fileURLToPath(import.meta.url));
+var here = path8.dirname(fileURLToPath(import.meta.url));
 var settings = await new Settings().load();
 function findNotes() {
-  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs5.existsSync(path5.join(dir, f))).length >= 2;
+  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs7.existsSync(path8.join(dir, f))).length >= 2;
   try {
-    const list = JSON.parse(fs5.readFileSync(path5.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
+    const list = JSON.parse(fs7.readFileSync(path8.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
     const found2 = Object.values(list.vaults ?? {}).map((v) => v.path).filter((p) => p && isOurs(p));
     return found2.length === 1 ? found2[0] : "";
   } catch {
@@ -8769,11 +8941,11 @@ function findNotes() {
 if (process.argv[2] === "--setup") {
   const given = process.argv[3] ?? "";
   const notes = given || settings.all.notes || findNotes();
-  if (notes && !(fs5.existsSync(notes) && fs5.statSync(notes).isDirectory())) {
+  if (notes && !(fs7.existsSync(notes) && fs7.statSync(notes).isDirectory())) {
     console.error(`There is no folder at ${notes}`);
     process.exit(2);
   }
-  if (notes) await settings.change({ notes: path5.resolve(notes) });
+  if (notes) await settings.change({ notes: path8.resolve(notes) });
   console.log(JSON.stringify({ key: settings.all.key, port: settings.all.port, notes: settings.all.notes }));
   process.exit(notes ? 0 : 3);
 }
@@ -8784,12 +8956,12 @@ if (process.argv[2] === "--unblock") {
 }
 var blocker = new Blocker();
 var study = await new Study(settings, blocker).load();
-var page = (name2) => fs5.readFileSync(path5.join(here, "pages", `${name2}.html`), "utf8");
-var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study });
+var page = (name2) => fs7.readFileSync(path8.join(here, "pages", `${name2}.html`), "utf8");
+var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);
 });
 server.listen(settings.all.port, "127.0.0.1", () => {
-  if (process.argv[2] === "--open") spawn("explorer.exe", [`http://127.0.0.1:${settings.all.port}/#${settings.all.key}`], { detached: true, stdio: "ignore" }).unref();
+  if (process.argv[2] === "--open") spawn2("explorer.exe", [`http://127.0.0.1:${settings.all.port}/#${settings.all.key}`], { detached: true, stdio: "ignore" }).unref();
 });
