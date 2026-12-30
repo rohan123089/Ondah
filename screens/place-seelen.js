@@ -218,6 +218,9 @@ export async function alongTheBottom(start) {
   const place = {
     toWindow: (id, wasFocused) => say(SeelenCommand.WegToggleWindowState, { id, wasFocused }),
     close: (id) => say(SeelenCommand.WegCloseApp, { id }),
+    pictures: () => say(SeelenCommand.GetUserAppWindowsPreviews),
+    live: (session, targets) => invoke(SeelenCommand.UpdateWindowPreviews, { session, targets, opacity: 255 }).then((r) => r.live, () => null),
+    dark: (session) => invoke(SeelenCommand.ClearWindowPreviews, { session }).catch(() => {}),
     run: ({ item }) => say(SeelenCommand.Run, item.relaunch ? { program: item.relaunch.command, args: item.relaunch.args, workingDir: item.relaunch.workingDir, elevated: false }
       : { program: item.umid ? `shell:AppsFolder\\${item.umid}` : item.path, args: null, workingDir: null, elevated: false }),
     home: () => say(SeelenCommand.ShowDesktop), find: () => poke("find"), note: () => poke("notes"), sleep: () => say(SeelenCommand.Suspend),

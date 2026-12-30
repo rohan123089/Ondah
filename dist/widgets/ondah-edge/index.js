@@ -96,6 +96,119 @@ function keep(items, app, on, id) {
 }
 var belongsTo = (a, b) => a.umid && b.umid ? a.umid === b.umid : lower(a.path) !== "" && lower(a.path) === lower(b.path);
 
+// screens/peek.js
+var STILL = 2e3;
+var MOST = 16;
+function peek(place, { leave }) {
+  const root = h("section", { class: "peek", "aria-label": "Open windows", inert: true });
+  let app = null, at = 0, stills = {}, session = "", settle = 0, again = 0, drawn = "", scrolling = 0;
+  const shape = (w) => {
+    const p = stills[w.id], r = w.rect, s = p ? p.width / p.height : r ? (r.right - r.left) / (r.bottom - r.top) : 1.6;
+    return Math.min(Math.max(s || 1.6, 0.7), 2.2);
+  };
+  function draw() {
+    const look = JSON.stringify([app.key, app.windows.map((w) => [w.id, w.title, w.isIconic, shape(w), stills[w.id]?.hash])]);
+    if (look === drawn) return false;
+    drawn = look;
+    const wide = app.windows.reduce((n, w) => n + shape(w), 0), room = innerWidth - 48 - 12 * app.windows.length - 20;
+    const tall = Math.round(Math.max(76, Math.min(132, room / wide))), left = root.scrollLeft;
+    root.style.setProperty("--tall", `${tall}px`);
+    root.replaceChildren(...app.windows.map((w) => {
+      const p = stills[w.id], title = w.title || app.name, open = () => {
+        place.toWindow(w.id, false);
+        leave();
+      };
+      return h(
+        "div",
+        { class: "seen", style: `width:${Math.round(tall * shape(w))}px`, onauxclick: (e) => {
+          if (e.button === 1) place.close(w.id);
+        } },
+        h("header", {}, h("span", { title }, title), h("button", { "aria-label": `Close ${title}`, title: "Close this window", onclick: () => place.close(w.id) }, "\xD7")),
+        h("button", { class: "face", "aria-label": `Go to ${title}`, "data-window": w.id, onclick: open }, p ? h("img", { src: `data:image/webp;base64,${p.data}`, alt: "" }) : h("i", {}, w.isIconic ? "Put away" : app.name))
+      );
+    }));
+    root.scrollLeft = left;
+    const half = root.offsetWidth / 2;
+    root.style.left = `${Math.round(Math.min(Math.max(at, half + 12), innerWidth - half - 12) - half)}px`;
+    return true;
+  }
+  const still = async () => {
+    const mine = app?.key, got = await place.pictures();
+    if (got && app?.key === mine && mine) {
+      stills = got;
+      if (draw()) live();
+    }
+  };
+  async function live() {
+    if (!app || !session) return;
+    const mine = session, box = root.getBoundingClientRect(), r = devicePixelRatio || 1, px = (v) => Math.round(v * r);
+    const edges = { left: Math.ceil((box.left + 1) * r), top: px(box.top), right: Math.floor((box.right - 1) * r), bottom: px(box.bottom) };
+    const targets = [...root.querySelectorAll(".face")].map((el) => {
+      const b = el.getBoundingClientRect();
+      return { id: app.windows.find((w) => String(w.id) === el.dataset.window)?.id, rect: { left: px(b.left), top: px(b.top), right: px(b.right), bottom: px(b.bottom) } };
+    }).filter((t) => t.id !== void 0 && t.rect.right > edges.left && t.rect.left < edges.right).slice(0, MOST).map((t) => ({ ...t, clip: { ...t.rect, left: Math.max(t.rect.left, edges.left), right: Math.min(t.rect.right, edges.right) } }));
+    const lit = await place.live(mine, targets);
+    if (mine !== session) return void place.dark(mine);
+    clearTimeout(again);
+    if (!lit || lit.length < targets.length) again = setTimeout(async () => {
+      await still();
+      live();
+    }, STILL);
+  }
+  function off() {
+    clearTimeout(settle);
+    clearTimeout(again);
+    if (session) {
+      const old = session;
+      session = "";
+      place.dark(old);
+    }
+  }
+  root.addEventListener("scroll", () => {
+    cancelAnimationFrame(scrolling);
+    scrolling = requestAnimationFrame(live);
+  });
+  root.addEventListener("wheel", (e) => {
+    if (!e.deltaX) {
+      root.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }, { passive: false });
+  return {
+    root,
+    get key() {
+      return app?.key ?? "";
+    },
+    show(next, x) {
+      off();
+      app = next;
+      at = x;
+      drawn = "";
+      session = `ondah-${crypto.randomUUID()}`;
+      draw();
+      root.classList.add("on");
+      root.inert = false;
+      settle = setTimeout(live, 180);
+      still();
+    },
+    /** The same app, after one of its windows opened, closed or changed. */
+    fresh(next) {
+      if (!app) return;
+      if (!next?.windows.length) return this.hide();
+      app = next;
+      if (draw()) live();
+    },
+    hide() {
+      if (!app) return;
+      off();
+      app = null;
+      stills = {};
+      root.classList.remove("on");
+      root.inert = true;
+    }
+  };
+}
+
 // screens/messages.js
 var SECTIONS = [
   ["needs", "Needs you"],
@@ -314,6 +427,8 @@ function messages({ open, clear, back, all }) {
 // screens/edge.js
 var OPEN_AFTER = 220;
 var CLOSE_AFTER = 320;
+var PEEK_FIRST = 260;
+var PEEK_NEXT = 110;
 var minutes = (s) => {
   const m = Math.round(s / 60);
   return m >= 90 ? `${Math.round(m / 60)} hours left` : `${m} minutes left`;
@@ -383,12 +498,15 @@ function edge(root, place) {
   );
   const line = h("button", { class: "line", "aria-label": "Show your apps", tabindex: "-1", onclick: () => setDock(!dockUp) }, h("i"));
   const dock = h("nav", { class: "dock", "aria-label": "Your apps", inert: true });
-  root.replaceChildren(line, dock, panel, drop);
+  const seen = peek(place, { leave: () => setDock(false) });
+  let apps = [], wanted = "";
+  root.replaceChildren(line, dock, seen.root, panel, drop);
   function drawDock() {
-    const apps = s.items ? dockApps(s.items, s.windows, s.only) : [];
+    apps = s.items ? dockApps(s.items, s.windows, s.only) : [];
     const look = JSON.stringify([apps.map((a) => [a.key, a.name, a.item.pinned, a.windows.map((w) => [w.id, w.title, w.attention])]), s.focused]);
     if (look === dockShown) return;
     dockShown = look;
+    if (seen.key) seen.fresh(apps.find((a) => a.key === seen.key));
     dock.replaceChildren(
       h("button", { onclick: () => {
         setDock(false);
@@ -401,10 +519,9 @@ function edge(root, place) {
       apps.length > 0 && h("hr"),
       ...apps.map((a) => {
         const front = a.windows.some((w) => w.id === s.focused), calls = a.windows.some((w) => w.attention && w.attention !== "None");
-        const of = a.windows.length > 1 ? `${a.windows.length} windows` : a.windows[0]?.title;
         return h("button", {
+          "data-app": a.key,
           class: [a.windows.length && "open", front && "front", calls && "calls"].filter(Boolean).join(" "),
-          title: of,
           "aria-label": `${a.name}${a.windows.length ? ", open" : ""}`,
           onclick: () => {
             const what = click(a, s.focused);
@@ -417,6 +534,7 @@ function edge(root, place) {
           },
           oncontextmenu: (e) => {
             e.preventDefault();
+            setPeek("");
             place.menu(a);
           }
         }, h("span", {}, a.name));
@@ -481,8 +599,29 @@ function edge(root, place) {
     if (on === dockUp) return;
     dockUp = on;
     if (on) setPanel(false);
+    else setPeek("");
     root.classList.toggle("up", on);
     dock.inert = !on;
+  }
+  function setPeek(key) {
+    clearTimeout(timers.peek);
+    timers.peek = 0;
+    wanted = key;
+    const app = key && apps.find((a) => a.key === key && a.windows.length), el = app && [...dock.children].find((b) => b.dataset.app === key);
+    if (!el) return seen.hide();
+    const r = el.getBoundingClientRect();
+    seen.show(app, r.left + r.width / 2);
+  }
+  function pointAt(key) {
+    if (key === seen.key) {
+      clearTimeout(timers.peek);
+      timers.peek = 0;
+      wanted = key;
+    } else if (key !== wanted || !timers.peek) {
+      clearTimeout(timers.peek);
+      wanted = key;
+      timers.peek = setTimeout(() => setPeek(key), !key ? CLOSE_AFTER : seen.key ? PEEK_NEXT : PEEK_FIRST);
+    }
   }
   function later(name, want, is, set) {
     if (want === is) {
@@ -508,8 +647,12 @@ function edge(root, place) {
     }
     if (!byKeys) later("panel", here && (panelUp ? inside(panel, x, y, 20) : x >= W - near && y >= H - near), panelUp, setPanel);
     const d = dock.getBoundingClientRect();
-    later("dock", here && !panelUp && (dockUp ? x >= d.left - 24 && x <= d.right + 24 && y >= H - d.height - 40 : y >= H - 3 && x > W * 0.2 && x < W * 0.8 || !bare && inside(line, x, y)), dockUp, setDock);
+    later("dock", here && !panelUp && (dockUp ? seen.key && inside(seen.root, x, y, 18) || x >= d.left - 24 && x <= d.right + 24 && y >= H - d.height - 40 : y >= H - 3 && x > W * 0.2 && x < W * 0.8 || !bare && inside(line, x, y)), dockUp, setDock);
     const at = here && document.elementFromPoint(x, Math.min(y, H - 1));
+    if (dockUp) {
+      const name = at && at.closest?.("[data-app]")?.dataset.app;
+      pointAt(name && apps.find((a) => a.key === name)?.windows.length ? name : seen.key && inside(seen.root, x, y, 18) ? seen.key : "");
+    }
     return Boolean(at && at !== root && root.contains(at));
   }
   root.addEventListener("pointerdown", (e) => {
@@ -521,6 +664,7 @@ function edge(root, place) {
   addEventListener("contextmenu", (e) => e.preventDefault());
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      setPeek("");
       setPanel(false);
       setDock(false);
     }
@@ -6256,6 +6400,10 @@ async function alongTheBottom(start) {
   const place = {
     toWindow: (id, wasFocused) => say(SeelenCommand.WegToggleWindowState, { id, wasFocused }),
     close: (id) => say(SeelenCommand.WegCloseApp, { id }),
+    pictures: () => say(SeelenCommand.GetUserAppWindowsPreviews),
+    live: (session, targets) => invoke2(SeelenCommand.UpdateWindowPreviews, { session, targets, opacity: 255 }).then((r) => r.live, () => null),
+    dark: (session) => invoke2(SeelenCommand.ClearWindowPreviews, { session }).catch(() => {
+    }),
     run: ({ item }) => say(SeelenCommand.Run, item.relaunch ? { program: item.relaunch.command, args: item.relaunch.args, workingDir: item.relaunch.workingDir, elevated: false } : { program: item.umid ? `shell:AppsFolder\\${item.umid}` : item.path, args: null, workingDir: null, elevated: false }),
     home: () => say(SeelenCommand.ShowDesktop),
     find: () => poke("find"),

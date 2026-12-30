@@ -87,7 +87,7 @@ async function open(id, scheme = "light", allowed = true, extra = {}) {
       state_get_settings: () => ({ activeThemes: ["@default/theme", "@ondah/paper"], byTheme: {}, byWidget: { [widget.id]: { enabled: true } }, byApp: [], monitorsV3: {} }),
       state_get_virtual_desktops: () => ({ monitors: { a: { active_workspace: "one", workspaces: [window.spaces ?? [{ id: "one", name: null, windows: [] }]] } }, pinned: [], switching: false }),
       get_virtual_desktops: () => known.state_get_virtual_desktops(), create_workspace: () => "made", rename_workspace: () => null, switch_workspace: () => null, get_notifications_mode: () => "All", set_notifications_mode: () => null, trigger_widget: () => null, "plugin:window|set_content_protected": () => null,
-      get_user_app_windows: () => appWindows, get_user_app_windows_previews: () => previews, weg_toggle_window_state: () => null, weg_close_app: () => null, open_file: () => null, show_desktop: () => null, app_exit: () => null, state_write_settings: () => null,
+      get_user_app_windows: () => appWindows, get_user_app_windows_previews: () => previews, update_window_previews: ({ targets }) => { if (window.noLive) throw new Error("no"); return { live: targets.map((t) => t.id), visible: true }; }, clear_window_previews: () => null, weg_toggle_window_state: () => null, weg_close_app: () => null, open_file: () => null, show_desktop: () => null, app_exit: () => null, state_write_settings: () => null,
       get_start_menu_items: () => [{ path: "C:/x/Spotify.lnk", umid: null, display_name: "Spotify" }, { path: "", umid: "Calc!App", display_name: "Calculator" }, { path: "C:/x/T3.lnk", umid: null, display_name: "T3 Code (Beta)" }, { path: "C:/x/u.lnk", umid: null, display_name: "Uninstall Thing" }],
       get_mouse_position: () => [700, 400],
       get_weg_items: () => window.wegItems, state_get_weg_items: () => window.wegItems, state_write_weg_items: () => null, get_focused_app: () => ({ id: "canvas", monitor: "a" }), get_batteries: () => [{ percentage: 82, state: "discharging", timeToEmpty: 14400 }], get_power_status: () => ({ acLineStatus: 0 }),
@@ -299,6 +299,24 @@ for (const scheme of ["light", "dark"]) {
   assert.equal(e.asked("state_write_weg_items")[0][1].items.center.at(-1).displayName, "Spotify");
   assert.equal(e.asked("plugin:event|emit")[0][1].event, "hidden::sync-dock-items");
   assert.equal(e.asked("plugin:event|emit")[0][1].payload.state.items.length, 9);
+  // Pictures of an app's windows.
+  await at(720, 200); await at(720, 519, 750); assert.equal(await e.p.locator(".peek.on").count(), 0);
+  const over = async (name, ms) => { const r = await e.p.getByRole("button", { name, exact: true }).boundingBox(); await at(r.x + r.width / 2, r.y + r.height / 2, ms); };
+  await over("Kula, open", 100); assert.equal(await e.p.locator(".peek.on").count(), 0, "not at once"); await e.p.waitForTimeout(450); assert.equal(await e.p.locator(".peek.on").count(), 1);
+  const alive = e.asked("update_window_previews").at(-1)[1], face = await e.p.locator(".peek .face").first().boundingBox();
+  assert.equal(alive.targets[0].id, "kula"); assert.ok(Math.abs(alive.targets[0].rect.left - face.x) <= 1 && Math.abs(alive.targets[0].rect.bottom - face.y - face.height) <= 1, "the living picture lies on the still one");
+  await e.p.screenshot({ path: path.join(out, `edge-peek-${scheme}.png`) });
+  await over("Chrome, open", 500); assert.ok(e.asked("clear_window_previews").some((c) => c[1].session === alive.session), "the old ones are let go"); const chrome = await e.p.locator(".peek .face").count(); assert.equal(chrome, edgeWindows.filter((w) => w.process.path.endsWith("chrome.exe")).length);
+  await e.p.screenshot({ path: path.join(out, `edge-peek-many-${scheme}.png`) });
+  const pic = await e.p.locator(".peek .face").last().boundingBox(), lastId = await e.p.locator(".peek .face").last().getAttribute("data-window");
+  await at(pic.x + 30, pic.y + pic.height + 14, 120); await at(pic.x + 30, pic.y + 40, 700); assert.equal(await e.p.locator(".peek.on").count(), 1, "you can go up to it"); assert.equal(through(), false, "and click it");
+  await e.p.locator(".seen").last().getByRole("button", { name: /^Close/ }).click(); await e.p.waitForTimeout(100); assert.equal(e.asked("weg_close_app").at(-1)[1].id, lastId);
+  e.push("user::windows-changed", edgeWindows.filter((w) => w.id !== lastId)); await e.p.waitForTimeout(250); assert.equal(await e.p.locator(".peek .face").count(), chrome - 1); e.push("user::windows-changed", edgeWindows); await e.p.waitForTimeout(250);
+  await over("Anki", 600); assert.equal(await e.p.locator(".peek.on").count(), 0, "nothing open, nothing shown");
+  await e.p.evaluate(() => { window.noLive = true; }); await over("Chrome, open", 700); assert.ok(await e.p.locator(".peek img").count(), "a still picture without the living one");
+  await e.p.locator(".peek .face").last().click(); await e.p.waitForTimeout(450); assert.deepEqual(e.asked("weg_toggle_window_state").at(-1)[1], { id: lastId, wasFocused: false }); assert.equal(await e.p.locator(".up, .peek.on").count(), 0);
+  const asks = e.asked("update_window_previews").length; await e.p.waitForTimeout(2300); assert.equal(e.asked("update_window_previews").length, asks, "nothing goes on in the background");
+  await e.p.evaluate(() => { window.noLive = false; });
   // The drop.
   await at(1420, 500, 900); assert.equal(await e.p.locator(".spread").count(), 1, "the drop spreads");
   for (const words of ["82%, 4 hours left", "Connected", "FiiO EH11", "2 need you"]) await e.p.getByText(words).waitFor();

@@ -52,7 +52,7 @@ To make the Setup file yourself, see `setup/build.sh`. From this folder without 
 There is no bar on top, and nothing takes room from your windows.
 
 - **The dock** is your apps by name. Point at the short line at the bottom of the screen. A dot means open, the orange line is
-  the app in front. Right-click a name to keep it, take it out, close it or quit it completely.
+  the app in front. Point at a name to see its windows live; click one to go there, or close it with ×. Right-click a name to keep it, take it out, close it or quit it completely.
 - **The ink drop** in the bottom right corner spreads into the time, battery, Wi-Fi, Bluetooth, sound, brightness and messages.
   It turns orange when the battery is low. **Hide the drop** hides it and the short line; the corner and the edge still answer.
   Ctrl+Alt+Q opens it from the keyboard.

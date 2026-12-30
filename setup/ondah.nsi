@@ -172,7 +172,7 @@ Section
     nsExec::ExecToLog '${PS} "$INSTDIR\setup.ps1" -Do extras -Extras "$Extras"'
     Pop $0
     ${If} $0 != 0
-      MessageBox MB_OK|MB_ICONINFORMATION "Ondah is on, but not everything else came along. The list shows why. You can run Setup again later for the rest." /SD IDOK
+      MessageBox MB_OK|MB_ICONINFORMATION "Ondah itself is on and complete. An extra app was left out. The list shows which one and why. Ondah works without it." /SD IDOK
     ${EndIf}
   ${EndIf}
   ; Only needed once.
