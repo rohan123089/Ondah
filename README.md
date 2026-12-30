@@ -56,6 +56,10 @@ There is no bar on top, and nothing takes room from your windows.
 - **The ink drop** in the bottom right corner spreads into the time, battery, Wi-Fi, Bluetooth, sound, brightness and messages.
   It turns orange when the battery is low. **Hide the drop** hides it and the short line; the corner and the edge still answer.
   Ctrl+Alt+Q opens it from the keyboard.
+- **Messages** in the drop are sorted by who needs an answer, and each says why. Newsletters, other apps and quiet people are
+  folded with a count, never left out. Click one to open it, put it off, or mark the person important or quiet. Opening takes
+  you to the app; answers are written there. Only names you marked are remembered, never message text. While you study it says
+  **Held**, unless somebody important wrote.
 - Both follow the mouse to your other screen, and step aside for anything that fills the screen.
 - Seelen's own dock stays on without showing. Windows brings its taskbar back when that dock is off.
 

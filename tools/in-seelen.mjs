@@ -37,7 +37,7 @@ for (const w of widgets) w.js = w.js.replaceAll("__ONDAH_PORT__", server.address
 const themes = JSON.parse(fs.readFileSync(path.join(made, "themes.json"), "utf8"));
 const monitors = [{ id: "a", name: "Laptop", rect: { left: 0, top: 0, right: 1440, bottom: 900 }, scaleFactor: 1, isPrimary: true, hdr: null, brightness: 80 }];
 
-process.on("uncaughtException", (e) => { console.error(problems.join("\n"), "\n", String(e).slice(0, 400)); process.exit(1); });
+process.on("uncaughtException", (e) => { console.error(problems.join("\n"), "\n", String(e.stack ?? e).slice(0, 700)); process.exit(1); });
 // Made-up windows with drawn pictures.
 const line = (x, y, w, c) => `<rect x="${x}" y="${y}" width="${w}" height="9" rx="4" fill="${c}"/>`;
 const drawn = {
@@ -69,15 +69,15 @@ async function open(id, scheme = "light", allowed = true, extra = {}) {
   const p = await c.newPage();
   const calls = [];
   p.on("pageerror", (e) => problems.push(`${id}: ${e.stack}`));
-  p.on("console", (m) => m.type() === "error" && allowed && problems.push(`${id}: ${m.text()}`));
+  p.on("console", (m) => m.type() === "error" && allowed && !m.text().includes("Error: gone") && problems.push(`${id}: ${m.text()}`));
   await p.exposeFunction("told", (cmd, args) => { calls.push([cmd, args]); });
   let wire;
   await p.routeWebSocket(/events/, (ws) => { wire = ws; ws.onMessage((m) => { const s = JSON.parse(m); if (s.type === "subscribe") ws.send(JSON.stringify({ type: "ack", event: s.event })); }); });
   const push = (event, payload) => wire.send(JSON.stringify({ type: "event", event, payload }));
   // The same address Seelen gives its widgets on Windows.
   await c.route("http://tauri.localhost/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><head><style>${css}</style></head><body></body></html>` }));
-  await p.addInitScript(({ widget, themes, monitors, appWindows, previews, wegItems }) => {
-    window.wegItems = wegItems;
+  await p.addInitScript(({ widget, themes, monitors, appWindows, previews, wegItems, notes }) => {
+    window.wegItems = wegItems; window.notes = notes;
     const label = btoa(widget.id).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
     const cbs = new Map(); let n = 1, visible = false;
     window.fire = (event, payload) => { for (const [e, cb] of window.listening ?? []) if (e === event) cbs.get(cb)?.({ event, id: cb, payload }); };
@@ -92,7 +92,7 @@ async function open(id, scheme = "light", allowed = true, extra = {}) {
       get_mouse_position: () => [700, 400],
       get_weg_items: () => window.wegItems, state_get_weg_items: () => window.wegItems, state_write_weg_items: () => null, get_focused_app: () => ({ id: "canvas", monitor: "a" }), get_batteries: () => [{ percentage: 82, state: "discharging", timeToEmpty: 14400 }], get_power_status: () => ({ acLineStatus: 0 }),
       get_media_devices: () => [[], [{ id: "spk", name: "Speakers", isDefaultMultimedia: true, volume: 0.4, muted: false, sessions: [] }]], get_network_adapters: () => [{ name: "Wi-Fi", type: "IEEE80211", status: "Up", isDefault: true, isPhysical: true }], get_network_internet_connection: () => true,
-      get_radios: () => [{ id: "w", name: "Wi-Fi", kind: "WiFi", isEnabled: true }, { id: "b", name: "Bluetooth", kind: "Bluetooth", isEnabled: true }], get_bluetooth_devices: () => [{ id: "h", name: "FiiO EH11", connected: true }], get_notifications: () => [{ id: 1 }, { id: 2 }],
+      get_radios: () => [{ id: "w", name: "Wi-Fi", kind: "WiFi", isEnabled: true }, { id: "b", name: "Bluetooth", kind: "Bluetooth", isEnabled: true }], get_bluetooth_devices: () => [{ id: "h", name: "FiiO EH11", connected: true }], get_notifications: () => window.notes ?? [], activate_notification: () => null, notifications_close: ({ id }) => { if (id === 5) throw new Error("gone"); return null; },
       set_volume_level: () => null, set_monitor_brightness: () => null, media_toggle_mute: () => null, run: () => null, suspend: () => null, trigger_context_menu: () => null, weg_kill_app: () => null, "plugin:window|set_ignore_cursor_events": () => null, "plugin:event|emit": () => null, get_self_token: () => ({ token: "t", endpoint: "ws://127.0.0.1:1/events" }),
       set_self_position: () => null, set_current_widget_status: () => null, request_focus: () => null,
       "plugin:window|outer_size": () => ({ width: 1440, height: 900 }), "plugin:window|inner_size": () => ({ width: 1440, height: 900 }), "plugin:window|outer_position": () => ({ x: 0, y: 0 }), "plugin:window|scale_factor": () => 1,
@@ -106,7 +106,7 @@ async function open(id, scheme = "light", allowed = true, extra = {}) {
       async invoke(cmd, args) { window.told(cmd, JSON.parse(JSON.stringify(args ?? {}))); if (!(cmd in known)) { console.error(`Seelen was asked for ${cmd}`); throw new Error(cmd); } return known[cmd](args); },
     };
     window.__SLU_WIDGET = widget;
-  }, { widget: widgets.find((w) => w.id === id), themes, monitors, appWindows: extra.appWindows ?? appWindows, previews, wegItems: extra.wegItems });
+  }, { widget: widgets.find((w) => w.id === id), themes, monitors, appWindows: extra.appWindows ?? appWindows, previews, wegItems: extra.wegItems, notes: extra.notes });
   await p.goto("http://tauri.localhost/vanilla/third_party/index.html");
   await p.addScriptTag({ type: "module", content: js });
   return { p, calls, push, asked: (cmd) => calls.filter(([c]) => c === cmd) };
@@ -266,8 +266,11 @@ const kept = (id, displayName, exe, pinned = true) => ({ type: "AppOrFile", id, 
 const wegItems = { isReorderDisabled: false, left: [{ type: "Plugin", id: "p", plugin: "@seelen/start" }], center: [kept("1", "Google Chrome", "chrome.exe"), kept("2", "Kula", "kula.exe"), kept("3", "Anki", "anki.exe"), kept("4", "File Explorer", "explorer.exe")], right: [{ type: "Media", id: "m" }] };
 const exe = { canvas: "chrome.exe", lecture: "chrome.exe", kula: "kula.exe", spotify: "spotify.exe", claude: "claude.exe", notepad: "notepad.exe" };
 const edgeWindows = appWindows.map((w) => ({ ...w, umid: null, process: { path: `C:\\${exe[w.id]}` }, isIconic: false, isFullscreen: false, attention: "None" }));
+let nid = 0;
+const note = (app, minutes, ...texts) => ({ id: ++nid, appName: app, appUmid: `${app}!App`, date: Date.now() - minutes * 60_000, content: { "@launch": `open=${nid}`, "@activationType": "Foreground", visual: { binding: { $value: texts.map((t) => ({ text: { "@id": null, $value: t } })) } } } });
+const waitingNotes = [note("WhatsApp", 4, "Priya", "Can you cover the clinic desk on Friday?"), note("Google Chrome", 12, "Path small group", "Starts in 30 minutes, room 204", "calendar.google.com"), note("WhatsApp", 40, "Study group", "Sam: slides are up"), note("Outlook", 65, "Dr. Lee", "Journal club moved", "We will meet on Thursday instead, same room as last time."), note("Outlook", 90, "Canvas Notifications", "New grade posted"), note("Outlook", 200, "newsletter@shop.com", "48 hours only"), note("Steam", 300, "Update ready"), note("WhatsApp", 30, "Mona", "home by 7")];
 for (const scheme of ["light", "dark"]) {
-  const e = await open("@ondah/edge", scheme, true, { wegItems, appWindows: edgeWindows, size: { width: 1440, height: 520 } });
+  const e = await open("@ondah/edge", scheme, true, { notes: waitingNotes, wegItems, appWindows: edgeWindows, size: { width: 1440, height: 520 } });
   const at = async (x, y, ms = 500) => { e.push("global-mouse-move", [x, y + 380]); await e.p.mouse.move(x, y); await e.p.waitForTimeout(ms); };
   const through = () => e.asked("plugin:window|set_ignore_cursor_events").at(-1)[1].value;
   await e.p.addStyleTag({ content: `html{background:${scheme === "light" ? "#fff" : "#101114"} !important}` });
@@ -283,7 +286,7 @@ for (const scheme of ["light", "dark"]) {
   await e.p.screenshot({ path: path.join(out, `edge-dock-${scheme}.png`) });
   const spot = await e.p.getByRole("button", { name: "Kula, open" }).boundingBox();
   await at(spot.x + 20, spot.y + 10, 200); assert.equal(through(), false, "the dock can be clicked");
-  await e.p.mouse.click(spot.x + 20, spot.y + 10);
+  await e.p.mouse.click(spot.x + 20, spot.y + 10); await e.p.waitForTimeout(150);
   assert.deepEqual(e.asked("weg_toggle_window_state")[0][1], { id: "kula", wasFocused: false });
   await e.p.waitForTimeout(400); assert.equal(await e.p.locator(".up").count(), 0, "it goes away after a choice");
   await at(720, 200); await at(720, 519, 750);
@@ -298,7 +301,7 @@ for (const scheme of ["light", "dark"]) {
   assert.equal(e.asked("plugin:event|emit")[0][1].payload.state.items.length, 9);
   // The drop.
   await at(1420, 500, 900); assert.equal(await e.p.locator(".spread").count(), 1, "the drop spreads");
-  for (const words of ["82%, 4 hours left", "Connected", "FiiO EH11", "2 waiting"]) await e.p.getByText(words).waitFor();
+  for (const words of ["82%, 4 hours left", "Connected", "FiiO EH11", "2 need you"]) await e.p.getByText(words).waitFor();
   await e.p.screenshot({ path: path.join(out, `edge-panel-${scheme}.png`) });
   const bar = await e.p.getByRole("slider", { name: "Sound" }).boundingBox();
   await at(bar.x + 20, bar.y + 12, 100); assert.equal(through(), false);
@@ -311,6 +314,20 @@ for (const scheme of ["light", "dark"]) {
   e.push("batteries-status", [{ percentage: 12, state: "discharging", timeToEmpty: null }]); await e.p.waitForTimeout(400);
   assert.equal(await e.p.locator("#ondah.low").count(), 1);
   await e.p.screenshot({ path: path.join(out, `edge-low-${scheme}.png`), clip: { x: 1140, y: 340, width: 300, height: 180 } });
+  // Messages, by who needs an answer.
+  await at(1420, 500, 900); await e.p.getByRole("button", { name: "2 need you" }).click(); await e.p.waitForTimeout(200);
+  assert.deepEqual(await e.p.locator(".mail h2, .mail .who b, .mail .fold button:first-child").allInnerTexts().then((x) => x.map((t) => t.replace(/\s+/g, " "))), ["Needs you", "Path small group", "Priya", "People", "Mona", "Group chats", "Study group", "Email", "Dr. Lee", "Updates 2", "Other apps 1"]);
+  await e.p.screenshot({ path: path.join(out, `edge-mail-${scheme}.png`) });
+  const press = async (name, exact = true) => { const b = e.p.locator(".mail").getByRole("button", { name, exact }).first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await at(r.x + r.width / 2, r.y + r.height / 2, 60); await b.click(); await e.p.waitForTimeout(120); };
+  await press("Dr. Lee", false); await e.p.screenshot({ path: path.join(out, `edge-mail-open-${scheme}.png`) });
+  await press("Open"); assert.deepEqual(e.asked("activate_notification").at(-1)[1], { id: 4, umid: "Outlook!App", args: "open=4", activationType: "Foreground", inputData: {} });
+  await press("Important"); assert.equal(await e.p.locator(".mail section").first().getByText("Dr. Lee").count(), 1, "it moves up"); await press("Dr. Lee", false); await press("Important");
+  await press("Mona", false); await press("Later"); await press("3 hours"); assert.equal(await e.p.locator(".mail .who b", { hasText: "Mona" }).count(), 0); await press("Later", false); assert.equal(await e.p.locator(".mail .who b", { hasText: "Mona" }).count(), 1);
+  await press("Mona", false); await press("Bring back");
+  await press("Updates", false); await press("Clear all"); assert.deepEqual(e.asked("notifications_close").map((c) => c[1].id), [5, 6]); await e.p.getByText("That didn't work").waitFor();
+  assert.equal(await e.p.evaluate(() => JSON.stringify(localStorage).includes("clinic desk")), false, "no message text is kept");
+  e.push("notifications", waitingNotes.slice(6)); await e.p.waitForTimeout(300); assert.equal(await e.p.locator(".mail .who b").allInnerTexts().then((x) => x.join()), "Mona");
+  await press("Back"); await e.p.getByRole("button", { name: "1 waiting" }).waitFor(); e.push("notifications", waitingNotes); await at(700, 100, 700);
   // From the keyboard, then away with Escape.
   await fire(e); await e.p.waitForTimeout(500); assert.equal(e.asked("plugin:window|set_focusable").at(-1)[1].value, true);
   assert.ok(await e.p.evaluate(() => document.querySelector(".panel").contains(document.activeElement)));

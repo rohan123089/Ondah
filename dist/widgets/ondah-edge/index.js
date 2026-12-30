@@ -96,6 +96,221 @@ function keep(items, app, on, id) {
 }
 var belongsTo = (a, b) => a.umid && b.umid ? a.umid === b.umid : lower(a.path) !== "" && lower(a.path) === lower(b.path);
 
+// screens/messages.js
+var SECTIONS = [
+  ["needs", "Needs you"],
+  ["people", "People"],
+  ["groups", "Group chats"],
+  ["email", "Email"],
+  ["updates", "Updates", true],
+  ["apps", "Other apps", true],
+  ["quiet", "Quiet", true],
+  ["later", "Later", true]
+];
+var FOLDS = new Set(SECTIONS.filter((s) => s[2]).map((s) => s[0]));
+var ORDER = SECTIONS.map((s) => s[0]);
+var CHAT = /whatsapp|telegram|signal|messenger|instagram|discord|slack|teams|skype|yourphone|phone ?link|phoneexperiencehost|groupme|beeper|messages\.google|google messages/i;
+var MAIL = /outlook|windowscommunicationsapps|thunderbird|gmail|mail\.google|proton ?mail|hey\.com/i;
+var REMINDER = /calendar|windowsalarms|\balarms?\b|\breminders?\b/i;
+var SITE = /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?::\d+)?\/?$/i;
+var BROWSER = /chrome|msedge|microsoft edge|firefox|brave|vivaldi|opera/i;
+var URL = /https?:\/\/[^\s<>"]+/gi;
+var URGENT = /\b(urgent|asap|emergency|call me|right now|immediately)\b/i;
+var ASK = /\b(can you|could you|would you|are you|will you|did you|do you|let me know|lmk)\b/i;
+var AUTOMATED = /\b(no[-_. ]?reply|do[-_. ]?not[-_. ]?reply|newsletters?|notifications?|digest|alerts?|marketing|promotions?|mailer)\b/i;
+var CALLED = /\bmissed (?:(?:voice|video) )?call\b/i;
+var SPEAKER = /^[~+\p{Lu}\d][^:\n]{0,28}: \S/u;
+var NOT_A_NAME = /^(re|fwd?|note|ps|p\.s\.|fyi|update|reminder|today|tomorrow|time|date|place|room|when|where|who|what|link|address|question|answer|\d{1,2}):/i;
+var senderKey = (who) => who.trim().toLowerCase();
+var isAutomated = (who) => AUTOMATED.test(who) || /^\d{3,6}$/.test(who.trim());
+function signal(text, kind) {
+  const t = (text ?? "").replace(URL, " ");
+  return URGENT.test(t) ? "urgent" : kind === "chat" && (t.includes("?") || ASK.test(t)) ? "question" : "";
+}
+function words(children) {
+  return children.flatMap((c) => c.text ? [c.text.$value] : c.group ? (c.group.subgroup ?? []).flatMap((s) => words(s.$value ?? [])) : []).map((t) => String(t ?? "").trim()).filter(Boolean);
+}
+function read(n) {
+  const lines = words(n.content?.visual?.binding?.$value ?? []);
+  let app = n.appName || "An app", from = `${n.appUmid} ${n.appName}`;
+  const site = BROWSER.test(from) && lines.length > 1 && lines.at(-1).match(SITE)?.[1];
+  if (site) {
+    lines.pop();
+    app = site.replace(/^(www|web|app)\./, "");
+    from = site;
+  }
+  const first = lines[0] ?? "", text = lines.slice(1).join("\n");
+  let kind = REMINDER.test(from) ? "reminder" : CHAT.test(from) ? "chat" : MAIL.test(from) ? "mail" : "app";
+  const itself = !first || senderKey(first) === senderKey(app) || /^\d+ (new )?messages?( from \d+ chats?)?$/i.test(text) || /^checking for new messages/i.test(text);
+  if (itself && kind !== "reminder") kind = "app";
+  const who = (kind === "chat" ? first.replace(/\s*\(\d+ (new )?messages?\).*$/i, "") : first).trim() || app;
+  const group = kind === "chat" && (/\(#[^)]+\)|^#/.test(first) || SPEAKER.test(text) && !NOT_A_NAME.test(text));
+  const called = kind === "chat" && CALLED.test(`${first}
+${text}`);
+  return { id: n.id, n, app, kind, who, group, called, text: text || (who === first ? "" : first), at: Number(n.date) || 0, signal: signal(kind === "mail" ? lines.slice(1).join("\n") : text, kind) };
+}
+function organize(all, s = {}, now = Date.now()) {
+  const important = new Set(s.important), quiet = new Set(s.quiet), rows2 = /* @__PURE__ */ new Map();
+  for (const it of all.map(read)) {
+    const key = it.kind === "app" ? `app|${it.app}` : it.group ? `group|${it.app}|${senderKey(it.who)}` : senderKey(it.who);
+    if (!rows2.has(key)) rows2.set(key, []);
+    rows2.get(key).push(it);
+  }
+  return [...rows2].map(([key, items]) => {
+    items.sort((a, b) => a.at - b.at);
+    const last = items.at(-1), app = last.kind === "app", who = app ? last.app : last.who, k = senderKey(who);
+    const put = (section, reason = "", rank = 0) => ({
+      key,
+      who,
+      items,
+      section,
+      reason,
+      rank,
+      at: last.at,
+      important: important.has(k),
+      quiet: quiet.has(k),
+      apps: [...new Set(items.map((i) => i.app))].join(", "),
+      last: app && last.who !== who ? [last.who, last.text].filter(Boolean).join("\n") : last.text
+    });
+    const calls = items.filter((i) => i.called).length;
+    const newest = [...new Map(items.map((i) => [i.app, i])).values()];
+    if ((s.later?.[k] ?? 0) > now) return put("later");
+    if (important.has(k)) return put("needs", "Important", 1);
+    if (quiet.has(k)) return put("quiet");
+    if (app) return put("apps");
+    if (items.some((i) => i.kind === "reminder")) return put("needs", "Reminder", 0);
+    if (items.some((i) => i.group)) return put("groups");
+    if (isAutomated(who)) return put("updates");
+    if (items.some((i) => i.signal === "urgent")) return put("needs", "Sounds urgent", 2);
+    if (calls) return put("needs", calls > 1 ? `Called ${calls} times` : "Called you", 3);
+    if (newest.some((i) => i.signal === "question")) return put("needs", "Asked you something", 4);
+    return put(items.every((i) => i.kind === "mail") ? "email" : "people");
+  }).sort((a, b) => ORDER.indexOf(a.section) - ORDER.indexOf(b.section) || a.rank - b.rank || b.at - a.at);
+}
+function inShort(rows2, studying) {
+  if (studying) {
+    const vip = rows2.filter((r) => r.section === "needs" && r.important);
+    return vip.length === 1 ? `${vip[0].who} wrote` : vip.length ? `${vip.length} important` : "Held";
+  }
+  const needs = rows2.filter((r) => r.section === "needs").length, open = rows2.filter((r) => !FOLDS.has(r.section)).length;
+  return needs ? `${needs} need${needs === 1 ? "s" : ""} you` : open ? `${open} waiting` : rows2.length ? "Nothing urgent" : "None";
+}
+function snoozes(now = /* @__PURE__ */ new Date()) {
+  const at = (days, hour) => +new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour);
+  return [["3 hours", +now + 3 * 36e5], ...now.getHours() < 17 ? [["This evening", at(0, 18)]] : [], ["Tomorrow", at(1, 8)]];
+}
+function said(s, who, what, until, now = Date.now()) {
+  const k = senderKey(who), without = (list = []) => list.filter((x) => x !== k), has = (s[what] ?? []).includes?.(k);
+  const later = Object.fromEntries(Object.entries(s.later ?? {}).filter(([x, t]) => x !== k && t > now));
+  if (what === "later") return { ...s, later: until ? { ...later, [k]: until } : later };
+  return { ...s, later, important: [...without(s.important), ...what === "important" && !has ? [k] : []], quiet: [...without(s.quiet), ...what === "quiet" && !has ? [k] : []] };
+}
+
+// screens/messages-view.js
+function messages({ open, clear, back, all }) {
+  let list = [], rows2 = [], sorting = kept.get("senders", {}), unfolded = /* @__PURE__ */ new Set(), picked = "", later = false, problem = "", shown = "";
+  const root = h("div", { class: "mail" });
+  const when = (at) => {
+    const d = new Date(at), days = ((/* @__PURE__ */ new Date()).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5;
+    return !at ? "" : days <= 0 ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : days < 6.5 ? d.toLocaleDateString("en-US", { weekday: "short" }) : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  };
+  const say = (who, what, until) => {
+    sorting = said(sorting, who, what, until);
+    kept.set("senders", sorting);
+    picked = "";
+    later = false;
+    draw();
+  };
+  const doing = async (act) => {
+    problem = "";
+    const ok = await act();
+    if (!ok) {
+      problem = "That didn't work. Open the app itself.";
+      draw();
+    }
+  };
+  function row(r) {
+    const on = picked === r.key;
+    return h(
+      "li",
+      { class: on ? "on" : null },
+      h(
+        "button",
+        { class: "who", "aria-expanded": String(on), onclick: () => {
+          picked = on ? "" : r.key;
+          later = false;
+          draw();
+          root.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+        } },
+        h("b", {}, r.who),
+        h("time", {}, when(r.at)),
+        r.reason && h("em", {}, r.reason),
+        r.last && h("span", {}, r.last)
+      ),
+      on && h(
+        "div",
+        { class: "acts" },
+        h("small", {}, r.items.length > 1 ? `${r.items.length} from ${r.apps}` : r.apps),
+        later ? snoozes().map(([label, until]) => h("button", { onclick: () => say(r.who, "later", until) }, label)) : [
+          h("button", { class: "go", onclick: () => doing(() => open(r.items.at(-1).n)) }, "Open"),
+          r.section === "later" ? h("button", { onclick: () => say(r.who, "later") }, "Bring back") : h("button", { onclick: () => {
+            later = true;
+            draw();
+            root.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+          } }, "Later"),
+          h("button", { "aria-pressed": String(r.important), onclick: () => say(r.who, "important") }, "Important"),
+          h("button", { "aria-pressed": String(r.quiet), onclick: () => say(r.who, "quiet") }, "Quiet"),
+          h("button", { onclick: () => doing(() => clear(r.items.map((i) => i.id))) }, "Clear")
+        ]
+      )
+    );
+  }
+  function draw(force = true) {
+    rows2 = organize(list, sorting);
+    const look = JSON.stringify(rows2.map((r) => [r.key, r.section, r.at, r.last, r.items.length, when(r.at)]));
+    if (!force && look === shown) return;
+    shown = look;
+    const top = root.querySelector(".list")?.scrollTop ?? 0, had = document.activeElement?.closest?.(".mail") && [...root.querySelectorAll("button")].indexOf(document.activeElement);
+    const body = h(
+      "div",
+      { class: "list" },
+      problem && h("p", { class: "bad", role: "status" }, problem),
+      !rows2.length && h("p", { class: "none" }, "Nothing waiting."),
+      SECTIONS.map(([id, name, folds]) => {
+        const here = rows2.filter((r) => r.section === id), out = !folds || unfolded.has(id);
+        return here.length > 0 && h(
+          "section",
+          {},
+          folds ? h(
+            "div",
+            { class: "fold" },
+            h("button", { "aria-expanded": String(out), onclick: () => {
+              out ? unfolded.delete(id) : unfolded.add(id);
+              draw();
+            } }, h("b", {}, name), h("span", {}, here.length)),
+            out && id !== "later" && h("button", { onclick: () => doing(() => clear(here.flatMap((r) => r.items.map((i) => i.id)))) }, "Clear all")
+          ) : h("h2", {}, name),
+          out && h("ul", {}, here.map(row))
+        );
+      })
+    );
+    root.replaceChildren(h("header", {}, h("button", { onclick: back }, "Back"), h("button", { onclick: all }, "As Windows shows them")), body);
+    body.scrollTop = top;
+    if (had >= 0 && had !== false) root.querySelectorAll("button")[Math.min(had, root.querySelectorAll("button").length - 1)]?.focus();
+  }
+  draw();
+  return { root, set(next) {
+    list = next;
+    draw(false);
+  }, fresh() {
+    picked = "";
+    problem = "";
+    later = false;
+    unfolded = /* @__PURE__ */ new Set();
+    draw();
+  }, again: () => draw(false), short: (studying) => inShort(rows2, studying) };
+}
+
 // screens/edge.js
 var OPEN_AFTER = 220;
 var CLOSE_AFTER = 320;
@@ -104,7 +319,7 @@ var minutes = (s) => {
   return m >= 90 ? `${Math.round(m / 60)} hours left` : `${m} minutes left`;
 };
 function edge(root, place) {
-  let s = { items: null, windows: [], focused: "", only: null, batteries: [], plugged: true, output: null, brightness: null, wifi: null, cable: false, online: true, radio: null, headset: "", mode: "All", waiting: 0, full: false };
+  let s = { items: null, windows: [], focused: "", only: null, batteries: [], plugged: true, output: null, brightness: null, wifi: null, cable: false, online: true, radio: null, headset: "", mode: "All", notes: [], full: false };
   let panelUp = false, dockUp = false, held = false, byKeys = false, bare = kept.get("edge-bare", false), dockShown = "";
   const timers = {};
   const drop = h("button", { class: "drop", "aria-label": "Time, battery, Wi-Fi and sound", "aria-expanded": "false", tabindex: "-1", onclick: () => setPanel(!panelUp) });
@@ -123,7 +338,16 @@ function edge(root, place) {
   const battery = h("span", { class: "now" });
   const batteryRow = row("Battery", battery);
   const quiet = h("button", { onclick: () => place.quiet(s.mode === "All") });
-  const waiting = h("button", { onclick: go("@seelen/notifications") });
+  const waiting = h("button", { onclick: () => {
+    mail.fresh();
+    setMail(true);
+  } });
+  const mail = messages({ open: place.openNote, clear: place.clearNotes, back: () => setMail(false), all: go("@seelen/notifications") });
+  const setMail = (on) => {
+    const had = panel.contains(document.activeElement);
+    panel.classList.toggle("reading", on);
+    if (had) (on ? mail.root.querySelector("button") : waiting).focus();
+  };
   const hide = h("button", { onclick: () => {
     bare = !bare;
     kept.set("edge-bare", bare);
@@ -154,7 +378,8 @@ function edge(root, place) {
       } }, "Sleep"),
       h("button", { onclick: go("@seelen/power-menu") }, "Turn off"),
       hide
-    )
+    ),
+    mail.root
   );
   const line = h("button", { class: "line", "aria-label": "Show your apps", tabindex: "-1", onclick: () => setDock(!dockUp) }, h("i"));
   const dock = h("nav", { class: "dock", "aria-label": "Your apps", inert: true });
@@ -214,7 +439,7 @@ function edge(root, place) {
     lightRow.hidden = s.brightness === null;
     if (!held && s.brightness !== null) light.value = s.brightness;
     quiet.textContent = s.mode === "All" ? "On" : "Only important";
-    waiting.textContent = s.waiting ? `${s.waiting} waiting` : "See all";
+    waiting.textContent = mail.short(s.only !== null);
     hide.textContent = bare ? "Show the drop" : "Hide the drop";
     drawDock();
   }
@@ -222,6 +447,10 @@ function edge(root, place) {
     const now = /* @__PURE__ */ new Date();
     time.textContent = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/, "");
     day.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+    if (now.getSeconds() === 0) {
+      mail.again();
+      waiting.textContent = mail.short(s.only !== null);
+    }
   }
   function setPanel(on) {
     clearTimeout(timers.panel);
@@ -231,6 +460,9 @@ function edge(root, place) {
     if (on) {
       setDock(false);
       tick();
+      setMail(false);
+      mail.again();
+      draw();
       timers.tick = setInterval(tick, 1e3);
     } else {
       clearInterval(timers.tick);
@@ -299,6 +531,7 @@ function edge(root, place) {
     mouse,
     set(next) {
       s = { ...s, ...next };
+      if (next.notes) mail.set(next.notes);
       if (s.full) {
         setPanel(false);
         setDock(false);
@@ -6015,6 +6248,10 @@ async function alongTheBottom(start) {
     console.error(e);
     return null;
   });
+  const done = (cmd, args) => invoke2(cmd, args).then(() => true, (e) => {
+    console.warn(e);
+    return false;
+  });
   let output = null;
   const place = {
     toWindow: (id, wasFocused) => say(SeelenCommand.WegToggleWindowState, { id, wasFocused }),
@@ -6029,6 +6266,12 @@ async function alongTheBottom(start) {
       return say(SeelenCommand.TriggerWidget, { payload: { id, monitorId: null, desiredPosition: { x: on.rect.right - gap, y: on.rect.bottom - gap }, alignX: "End", alignY: "End" } });
     },
     quiet: (yes) => say(SeelenCommand.SetNotificationsMode, { mode: yes ? "PriorityOnly" : "All" }),
+    /** Opens the app at that message. Windows then takes the message away. */
+    openNote: (n) => done(SeelenCommand.ActivateNotification, { id: n.id, umid: n.appUmid, args: n.content["@launch"] ?? "", activationType: n.content["@activationType"], inputData: {} }),
+    async clearNotes(ids) {
+      const all = await Promise.all(ids.map((id) => done(SeelenCommand.NotificationsClose, { id })));
+      return all.every(Boolean);
+    },
     mute: () => output && say(SeelenCommand.MediaToggleMute, { deviceId: output.id, sessionId: null }),
     // A slider sends many values. The laptop gets at most ten a second, and always the last one.
     volume: slowly((level) => output && say(SeelenCommand.SetVolumeLevel, { deviceId: output.id, sessionId: null, level })),
@@ -6111,13 +6354,13 @@ async function alongTheBottom(start) {
     [SeelenCommand.GetRadios, SeelenEvent.RadiosChanged, radios],
     [SeelenCommand.GetBluetoothDevices, SeelenEvent.BluetoothDevicesChanged, (all) => ({ headset: all.filter((d) => d.connected).map((d) => d.name)[0] ?? "" })],
     [SeelenCommand.GetNotificationsMode, SeelenEvent.NotificationsModeChanged, (mode) => ({ mode })],
-    [SeelenCommand.GetNotifications, SeelenEvent.Notifications, (all) => ({ waiting: all.length })]
+    [SeelenCommand.GetNotifications, SeelenEvent.Notifications, (notes) => ({ notes })]
   ];
-  for (const [ask2, changed, read] of parts) {
+  for (const [ask2, changed, read2] of parts) {
     let newer = false;
     const take = (value) => {
       try {
-        screen.set(read(value));
+        screen.set(read2(value));
       } catch (e) {
         console.error(changed, e);
       }

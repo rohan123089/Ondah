@@ -1,12 +1,13 @@
 // The bottom edge: your apps by name, and one ink drop in the corner. Both stay out of the way until you point at them.
 import { h, kept } from "./tools.js";
 import { click, dockApps } from "./dock-apps.js";
+import { messages } from "./messages-view.js";
 
 const OPEN_AFTER = 220, CLOSE_AFTER = 320;
 const minutes = (s) => { const m = Math.round(s / 60); return m >= 90 ? `${Math.round(m / 60)} hours left` : `${m} minutes left`; };
 
 export function edge(root, place) {
-  let s = { items: null, windows: [], focused: "", only: null, batteries: [], plugged: true, output: null, brightness: null, wifi: null, cable: false, online: true, radio: null, headset: "", mode: "All", waiting: 0, full: false };
+  let s = { items: null, windows: [], focused: "", only: null, batteries: [], plugged: true, output: null, brightness: null, wifi: null, cable: false, online: true, radio: null, headset: "", mode: "All", notes: [], full: false };
   let panelUp = false, dockUp = false, held = false, byKeys = false, bare = kept.get("edge-bare", false), dockShown = "";
   const timers = {};
 
@@ -24,14 +25,16 @@ export function edge(root, place) {
   const battery = h("span", { class: "now" });
   const batteryRow = row("Battery", battery);
   const quiet = h("button", { onclick: () => place.quiet(s.mode === "All") });
-  const waiting = h("button", { onclick: go("@seelen/notifications") });
+  const waiting = h("button", { onclick: () => { mail.fresh(); setMail(true); } });
+  const mail = messages({ open: place.openNote, clear: place.clearNotes, back: () => setMail(false), all: go("@seelen/notifications") });
+  const setMail = (on) => { const had = panel.contains(document.activeElement); panel.classList.toggle("reading", on); if (had) (on ? mail.root.querySelector("button") : waiting).focus(); };
   const hide = h("button", { onclick: () => { bare = !bare; kept.set("edge-bare", bare); draw(); } });
   const panel = h("section", { class: "panel", "aria-label": "Time, battery, Wi-Fi and sound", inert: true },
     h("button", { class: "time", "aria-label": "Calendar", onclick: go("@seelen/calendar-popup") }, time), day,
     batteryRow, row("Wi-Fi", wifi), row("Bluetooth", blue), h("div", { class: "row" }, mute, sound), lightRow,
     row("Messages", h("span", { class: "two" }, quiet, waiting)),
     h("div", { class: "ends" }, h("button", { onclick: () => { setPanel(false); place.note(); } }, "Sticky note"), h("button", { onclick: go("@seelen/system-tray") }, "Hidden apps"),
-      h("button", { onclick: () => { setPanel(false); place.sleep(); } }, "Sleep"), h("button", { onclick: go("@seelen/power-menu") }, "Turn off"), hide));
+      h("button", { onclick: () => { setPanel(false); place.sleep(); } }, "Sleep"), h("button", { onclick: go("@seelen/power-menu") }, "Turn off"), hide), mail.root);
 
   /* ---- The dock ---- */
   const line = h("button", { class: "line", "aria-label": "Show your apps", tabindex: "-1", onclick: () => setDock(!dockUp) }, h("i"));
@@ -70,7 +73,7 @@ export function edge(root, place) {
     lightRow.hidden = s.brightness === null;
     if (!held && s.brightness !== null) light.value = s.brightness;
     quiet.textContent = s.mode === "All" ? "On" : "Only important";
-    waiting.textContent = s.waiting ? `${s.waiting} waiting` : "See all";
+    waiting.textContent = mail.short(s.only !== null);
     hide.textContent = bare ? "Show the drop" : "Hide the drop";
     drawDock();
   }
@@ -78,13 +81,14 @@ export function edge(root, place) {
     const now = new Date();
     time.textContent = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/, "");
     day.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+    if (now.getSeconds() === 0) { mail.again(); waiting.textContent = mail.short(s.only !== null); }
   }
 
   function setPanel(on) {
     clearTimeout(timers.panel); timers.panel = 0;
     if (on === panelUp) return;
     panelUp = on;
-    if (on) { setDock(false); tick(); timers.tick = setInterval(tick, 1000); } else { clearInterval(timers.tick); if (byKeys) { byKeys = false; place.typing(false); } }
+    if (on) { setDock(false); tick(); setMail(false); mail.again(); draw(); timers.tick = setInterval(tick, 1000); } else { clearInterval(timers.tick); if (byKeys) { byKeys = false; place.typing(false); } }
     root.classList.toggle("spread", on);
     panel.inert = !on;
     drop.setAttribute("aria-expanded", String(on));
@@ -124,7 +128,7 @@ export function edge(root, place) {
   draw(); tick();
   return {
     mouse,
-    set(next) { s = { ...s, ...next }; if (s.full) { setPanel(false); setDock(false); } draw(); },
+    set(next) { s = { ...s, ...next }; if (next.notes) mail.set(next.notes); if (s.full) { setPanel(false); setDock(false); } draw(); },
     /** From its shortcut, so the keyboard goes along. */
     async keys() { if (panelUp) return setPanel(false); if (s.full) return; byKeys = true; setPanel(true); await place.typing(true); panel.querySelector("button")?.focus(); },
   };

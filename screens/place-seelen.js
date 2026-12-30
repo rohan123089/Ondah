@@ -213,6 +213,7 @@ export async function alongTheBottom(start) {
     await widget.setPosition(rect);
   }
   const say = (cmd, args) => invoke(cmd, args).catch((e) => { console.error(e); return null; });
+  const done = (cmd, args) => invoke(cmd, args).then(() => true, (e) => { console.warn(e); return false; });
   let output = null;
   const place = {
     toWindow: (id, wasFocused) => say(SeelenCommand.WegToggleWindowState, { id, wasFocused }),
@@ -222,6 +223,9 @@ export async function alongTheBottom(start) {
     home: () => say(SeelenCommand.ShowDesktop), find: () => poke("find"), note: () => poke("notes"), sleep: () => say(SeelenCommand.Suspend),
     popup(id) { const gap = Math.round(12 * (on.scaleFactor ?? on.scale_factor ?? 1)); return say(SeelenCommand.TriggerWidget, { payload: { id, monitorId: null, desiredPosition: { x: on.rect.right - gap, y: on.rect.bottom - gap }, alignX: "End", alignY: "End" } }); },
     quiet: (yes) => say(SeelenCommand.SetNotificationsMode, { mode: yes ? "PriorityOnly" : "All" }),
+    /** Opens the app at that message. Windows then takes the message away. */
+    openNote: (n) => done(SeelenCommand.ActivateNotification, { id: n.id, umid: n.appUmid, args: n.content["@launch"] ?? "", activationType: n.content["@activationType"], inputData: {} }),
+    async clearNotes(ids) { const all = await Promise.all(ids.map((id) => done(SeelenCommand.NotificationsClose, { id }))); return all.every(Boolean); },
     mute: () => output && say(SeelenCommand.MediaToggleMute, { deviceId: output.id, sessionId: null }),
     // A slider sends many values. The laptop gets at most ten a second, and always the last one.
     volume: slowly((level) => output && say(SeelenCommand.SetVolumeLevel, { deviceId: output.id, sessionId: null, level })),
@@ -276,7 +280,7 @@ export async function alongTheBottom(start) {
     [SeelenCommand.GetRadios, SeelenEvent.RadiosChanged, radios],
     [SeelenCommand.GetBluetoothDevices, SeelenEvent.BluetoothDevicesChanged, (all) => ({ headset: all.filter((d) => d.connected).map((d) => d.name)[0] ?? "" })],
     [SeelenCommand.GetNotificationsMode, SeelenEvent.NotificationsModeChanged, (mode) => ({ mode })],
-    [SeelenCommand.GetNotifications, SeelenEvent.Notifications, (all) => ({ waiting: all.length })],
+    [SeelenCommand.GetNotifications, SeelenEvent.Notifications, (notes) => ({ notes })],
   ];
   for (const [ask, changed, read] of parts) {
     // An answer that comes after a newer change is old, so it is dropped.
