@@ -400,13 +400,15 @@ export const taskAnswered = (text, words) => `${text.trimEnd()}${SAID}${words}\n
 export const SLOTS = ["first", "then", "later"];
 // Kept inside Todo because Kula syncs only Keep, Inbox, Todo and Read. Its lines aren't check boxes, or Kula would list them as to-dos too.
 export const planPath = (day) => `Todo/Plan/${day}.md`;
-const PLAN = /^- \*\*(First|Then|Later)( ✓)?\*\* (.*?)\s*$/u;
+// The phone (calm ports) reads and writes the same note, with the same rules in its PlanNote.kt. A line may have a name of your own.
+const PLAN = /^- \*\*(.+?)( ✓|, skipped)?\*\* (.*\S)\s*$/u;
+const slotOf = (name) => (SLOTS.includes(name.trim().toLowerCase()) ? name.trim().toLowerCase() : name.trim());
 
-export const readPlan = (text) => (text ?? "").split(/\r?\n/).map((l) => PLAN.exec(l)).filter(Boolean).map((m) => ({ text: m[3].trim(), slot: m[1].toLowerCase(), done: Boolean(m[2]) }));
+export const readPlan = (text) => (text ?? "").split(/\r?\n/).map((l) => PLAN.exec(l)).filter(Boolean).map((m) => ({ text: m[3].trim(), slot: slotOf(m[1]), done: m[2] === " ✓", ...(m[2] === ", skipped" ? { skipped: true } : {}) }));
 
 /** Writes the plan's lines. Anything else in the note stays where it is. */
 export function writePlan(text, day, items) {
-  const lines = items.map((i) => `- **${i.slot[0].toUpperCase()}${i.slot.slice(1)}${i.done ? " ✓" : ""}** ${oneSpace(i.text)}`);
+  const lines = items.map((i) => `- **${SLOTS.includes(i.slot) ? i.slot[0].toUpperCase() + i.slot.slice(1) : i.slot}${i.done ? " ✓" : i.skipped ? ", skipped" : ""}** ${oneSpace(i.text)}`);
   if (text === null) return `---\ntype: day-plan\ndate: ${day}\n---\n${lines.join("\n")}\n`;
   const old = text.replace(/\r\n/g, "\n").split("\n");
   const at = old.findIndex((l) => PLAN.test(l));

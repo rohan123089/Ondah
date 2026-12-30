@@ -295,8 +295,8 @@ export class Vault {
     return this.#alone(async () => {
       const before = await this.plan(day);
       if (JSON.stringify(before) !== JSON.stringify(was)) throw new Problem("The plan changed somewhere else, so here is the newest one.");
-      const clean = items.map((i) => ({ text: String(i.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300), slot: i.slot, done: i.done === true })).filter((i) => i.text);
-      if (clean.length > 30 || clean.some((i) => !K.SLOTS.includes(i.slot))) throw new Problem("That plan can't be saved.", 400);
+      const clean = items.map((i) => ({ text: String(i.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300), slot: String(i.slot ?? "").replace(/[*\s]+/g, " ").trim().slice(0, 40), done: i.done === true, ...(i.skipped === true && i.done !== true ? { skipped: true } : {}) })).filter((i) => i.text);
+      if (clean.length > 30 || clean.some((i) => !i.slot)) throw new Problem("That plan can't be saved.", 400);
       await this.#change(K.planPath(day), (t) => K.writePlan(t, day, clean));
       const open = new Set(before.filter((i) => !i.done).map((i) => i.text));
       for (const i of clean) if (i.done && open.has(i.text)) await this.#tick(i.text);

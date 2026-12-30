@@ -118,11 +118,13 @@ it under **Your phone**. Treat that code like a password. Windows locks it to yo
 - **No internet:** everything waits and goes out later. Home says so when it lasts more than an hour.
 - **Not included:** PDFs, voice recordings and your other folders. Those still travel the way Kula sends them.
 - The day plan is in `Todo/Plan` and Claude's jobs and answers in `Read/Claude`, because Kula syncs only
-  `Keep`, `Inbox`, `Todo` and `Read`. calm ports keeps its own First, Then, Later and doesn't read this plan.
+  `Keep`, `Inbox`, `Todo` and `Read`. calm ports reads and writes the same plan, so filling it
+  in on the phone at night puts it on Home in the morning, and a tick or a skip on either shows on both. That needs the calm
+  ports version with the shared plan, connected to your Kula folder and to Kula.
 
 ## Study
 
-Press **Start** on Home. A small bar shows the time left, Memo, Pause, Leave and Done. Seelen goes to
+Press **Start** on Home. A small clock beside the ink drop shows the time left. Point at it for Memo, Pause, Leave and Done. Seelen goes to
 a space called Study on every screen and lets only messages from your Windows priority list through.
 Done ticks the task in your plan. Leave takes ten seconds, so you can change your mind. Afterwards
 the space and messages from before come back.
@@ -136,9 +138,9 @@ If sites ever stay closed: open Focuser and turn off the list **Ondah study**.
 
 ## Sticky notes
 
-Press **+** at the top of the screen. The first line is the title, and more lines make a list. Typing
+Choose **Sticky note** in the ink drop. Notes hang from the top edge, and nothing is there while you have none. The first line is the title, and more lines make a list. Typing
 the name of a note that is already in Keep offers to pin that one. Three is the most. Unpinning
-leaves the note in Keep. Sticky notes and the study bar don't show in shared screens.
+leaves the note in Keep. Sticky notes and the study clock don't show in shared screens.
 
 ## Find or open
 
@@ -176,14 +178,15 @@ Without Setup: `powershell -ExecutionPolicy Bypass -File .\install.ps1 -Remove`.
 
 ## Not tried yet
 
-Nothing here has run on a real Windows laptop. What has been checked:
+On a real Windows laptop, only the look has been seen so far. What has been checked:
 
-- Seelen's own code loads the theme and all six widgets.
+- Seelen's own code loads the theme and all seven widgets.
 - The widgets run in Chromium with Seelen's widget library and a stand-in for Seelen itself.
 - Blocking works with Focuser's own command tool, on a scratch list.
 - Syncing works between Ondah, Kula's own engine and the phone app's real sync code, with a stand-in online copy,
   also when the connection drops at any point. Not yet with your real online copy, or with Windows locking the code.
 - The real Claude Code ran a job against a stand-in for the AI service. It had only the notes reader.
+- The plan note is read and written the same way by Ondah and by the phone app's own rules.
 - `install.ps1` works with stand-in folders.
 - The Setup file holds the right files, and its script handles a new laptop, one that has Seelen, an old Seelen, a refused
   permission and unreadable settings, with stand-ins for Windows. The Setup window itself has not been opened yet.

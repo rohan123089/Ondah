@@ -416,7 +416,9 @@ function home(root, { poke: poke2 = () => {
     const name = data?.settings?.name;
     return `Good ${part}${name ? `, ${name}` : ""}`;
   };
-  const open = () => data.plan.filter((i) => !i.done);
+  const isOpen = (i) => !i.done && !i.skipped;
+  const open = () => data.plan.filter(isOpen);
+  const ownName = (i) => SLOTS.some(([s]) => s === i.slot) ? "" : i.slot;
   function drawNow(force) {
     const view = JSON.stringify([data?.plan, data?.ideas, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today]);
     if (!force && (view === shownNow || now.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) return;
@@ -453,7 +455,7 @@ function home(root, { poke: poke2 = () => {
         done,
         rest.length > 0 && h("button", { class: "quiet", onclick: () => later(first) }, "Not this one")
       ),
-      rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, n ? "Later" : "Then"), h("p", {}, i.text)))),
+      rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, ownName(i) || (n ? "Later" : "Then")), h("p", {}, i.text)))),
       plan
     ].filter(Boolean);
   }
@@ -513,8 +515,8 @@ function home(root, { poke: poke2 = () => {
   }
   async function later(item) {
     const was = data.plan;
-    const left2 = [...open().filter((i) => i !== item), item].map((i, n) => ({ ...i, slot: SLOTS[Math.min(n, 2)][0] }));
-    if (await save(data.day, [...was.filter((i) => i.done), ...left2], was)) draw();
+    const left2 = [...open().filter((i) => i !== item), item].map((i, n) => ({ ...i, slot: ownName(i) || SLOTS[Math.min(n, 2)][0] }));
+    if (await save(data.day, [...was.filter((i) => !isOpen(i)), ...left2], was)) draw();
   }
   async function startPlanning(which) {
     let from = data;
@@ -525,15 +527,15 @@ function home(root, { poke: poke2 = () => {
         return note(e.message);
       }
     }
-    const undone = from.plan.filter((i) => !i.done);
-    planning = { day: which, plan: from.plan, ideas: from.ideas, lines: SLOTS.map((_, n) => undone[n]?.text ?? ""), extra: undone.slice(3) };
+    const undone = from.plan.filter(isOpen);
+    planning = { day: which, plan: from.plan, ideas: from.ideas, lines: SLOTS.map((_, n) => undone[n]?.text ?? ""), names: SLOTS.map((_, n) => undone[n] && ownName(undone[n]) || ""), extra: undone.slice(3) };
     drawNow(true);
     now.querySelector(".planner input").focus();
   }
   function planner() {
     const p = planning;
     const tomorrow = p.day !== data.today;
-    const inputs = SLOTS.map(([, label], n) => h("input", { value: p.lines[n], "aria-label": label, maxlength: 300, autocomplete: "off", oninput: (e) => {
+    const inputs = SLOTS.map(([, label], n) => h("input", { value: p.lines[n], "aria-label": p.names?.[n] || label, maxlength: 300, autocomplete: "off", oninput: (e) => {
       p.lines[n] = e.target.value;
       ideas();
     } }));
@@ -559,9 +561,9 @@ function home(root, { poke: poke2 = () => {
       "form",
       { class: "planner", onsubmit: async (e) => {
         e.preventDefault();
-        const lines = p.lines.map((l) => l.trim()).filter(Boolean);
+        const lines = p.lines.map((l, n) => ({ text: l.trim(), slot: p.names?.[n] })).filter((l) => l.text);
         if (!lines.length && !p.plan.length) return inputs[0].focus();
-        const items = [...p.plan.filter((i) => i.done), ...[...lines.map((text) => ({ text })), ...p.extra ?? []].map((i, n) => ({ text: i.text, slot: SLOTS[Math.min(n, 2)][0], done: false }))];
+        const items = [...p.plan.filter((i) => !isOpen(i)), ...[...lines, ...(p.extra ?? []).map((i) => ({ text: i.text, slot: ownName(i) }))].map((i, n) => ({ text: i.text, slot: i.slot || SLOTS[Math.min(n, 2)][0], done: false }))];
         go.disabled = true;
         const ok = await save(p.day, items, p.plan);
         go.disabled = false;
@@ -570,7 +572,7 @@ function home(root, { poke: poke2 = () => {
         drawNow(true);
         if (tomorrow) note("Tomorrow is set.");
       } },
-      SLOTS.map(([, label], n) => h("label", {}, h("span", {}, label), inputs[n])),
+      SLOTS.map(([, label], n) => h("label", {}, h("span", {}, p.names?.[n] || label), inputs[n])),
       suggested,
       h("div", { class: "acts" }, go, !p.first && h("button", { type: "button", class: "quiet", onclick: () => {
         planning = null;

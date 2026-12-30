@@ -222,6 +222,15 @@ await c.getByText("That isn't a Kula code.").waitFor();
 await c.getByLabel("Code from Kula").fill("kula-cloud-v1\nKULA-X\nhttps://x\ny"); await c.getByRole("button", { name: "Connect" }).click();
 await c.getByText("In step. Last checked just now.").waitFor(); await c.waitForTimeout(300); await shot(c, "16-phone");
 assert.equal(await c.locator(".apart").isVisible(), false);
+// A plan filled in on the phone, with a skip, a name of its own and a second Later. What the laptop does keeps all of it.
+const today = `Todo/Plan/${now.toLocaleDateString("en-CA")}.md`;
+put(today, "---\ntype: day-plan\n---\n- **First ✓** Edema lecture\n- **Then, skipped** Laundry\n- **Main idea** Starling forces\n- **Later** Ten questions\n- **Later** Call the clinic\n");
+const ph = await open("/");
+await ph.getByRole("heading", { name: "Starling forces" }).waitFor(); await shot(ph, "17-plan-from-phone");
+assert.equal(await ph.getByText("Laundry").count(), 0);
+await ph.getByRole("button", { name: "Done", exact: true }).click(); await ph.getByRole("heading", { name: "Ten questions" }).waitFor();
+await ph.getByRole("button", { name: "Not this one" }).click(); await ph.getByRole("heading", { name: "Call the clinic" }).waitFor();
+assert.equal(get(today).split("---\n")[2], "- **First ✓** Edema lecture\n- **Then, skipped** Laundry\n- **Main idea ✓** Starling forces\n- **First** Call the clinic\n- **Then** Ten questions\n");
 await browser.close(); server.close();
 assert.deepEqual(problems, []);
 console.log("ok: Home and Memo do what they should");

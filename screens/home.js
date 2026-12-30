@@ -61,7 +61,10 @@ export function home(root, { poke = () => {} } = {}) {
   // ---- what comes first ----
 
   const hello = () => { const t = new Date().getHours(); const part = t < 4 ? "evening" : t < 12 ? "morning" : t < 18 ? "afternoon" : "evening"; const name = data?.settings?.name; return `Good ${part}${name ? `, ${name}` : ""}`; };
-  const open = () => data.plan.filter((i) => !i.done);
+  const isOpen = (i) => !i.done && !i.skipped;
+  const open = () => data.plan.filter(isOpen);
+  /** What a line is called: its own name when you gave it one on the phone, or else its turn. */
+  const ownName = (i) => (SLOTS.some(([s]) => s === i.slot) ? "" : i.slot);
 
   function drawNow(force) {
     const view = JSON.stringify([data?.plan, data?.ideas, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today]);
@@ -90,7 +93,7 @@ export function home(root, { poke = () => {} } = {}) {
       h("h1", { class: first.text.length > 46 ? "long" : "" }, first.text),
       h("div", { class: "acts" }, start, done,
         rest.length > 0 && h("button", { class: "quiet", onclick: () => later(first) }, "Not this one")),
-      rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, n ? "Later" : "Then"), h("p", {}, i.text)))),
+      rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, ownName(i) || (n ? "Later" : "Then")), h("p", {}, i.text)))),
       plan,
     ].filter(Boolean);
   }
@@ -134,8 +137,8 @@ export function home(root, { poke = () => {} } = {}) {
   /** Moves the first one to the end, and the others up. */
   async function later(item) {
     const was = data.plan;
-    const left = [...open().filter((i) => i !== item), item].map((i, n) => ({ ...i, slot: SLOTS[Math.min(n, 2)][0] }));
-    if (await save(data.day, [...was.filter((i) => i.done), ...left], was)) draw();
+    const left = [...open().filter((i) => i !== item), item].map((i, n) => ({ ...i, slot: ownName(i) || SLOTS[Math.min(n, 2)][0] }));
+    if (await save(data.day, [...was.filter((i) => !isOpen(i)), ...left], was)) draw();
   }
 
   // ---- planning a day ----
@@ -143,15 +146,15 @@ export function home(root, { poke = () => {} } = {}) {
   async function startPlanning(which) {
     let from = data;
     if (which !== data.day) { try { from = await ask("GET", `/today?day=${which}`); } catch (e) { return note(e.message); } }
-    const undone = from.plan.filter((i) => !i.done);
-    planning = { day: which, plan: from.plan, ideas: from.ideas, lines: SLOTS.map((_, n) => undone[n]?.text ?? ""), extra: undone.slice(3) };
+    const undone = from.plan.filter(isOpen);
+    planning = { day: which, plan: from.plan, ideas: from.ideas, lines: SLOTS.map((_, n) => undone[n]?.text ?? ""), names: SLOTS.map((_, n) => (undone[n] && ownName(undone[n])) || ""), extra: undone.slice(3) };
     drawNow(true);
     now.querySelector(".planner input").focus();
   }
   function planner() {
     const p = planning;
     const tomorrow = p.day !== data.today;
-    const inputs = SLOTS.map(([, label], n) => h("input", { value: p.lines[n], "aria-label": label, maxlength: 300, autocomplete: "off", oninput: (e) => { p.lines[n] = e.target.value; ideas(); } }));
+    const inputs = SLOTS.map(([, label], n) => h("input", { value: p.lines[n], "aria-label": p.names?.[n] || label, maxlength: 300, autocomplete: "off", oninput: (e) => { p.lines[n] = e.target.value; ideas(); } }));
     const box = h("div", {});
     function ideas() {
       const used = p.lines.map((l) => l.trim().toLowerCase());
@@ -170,9 +173,9 @@ export function home(root, { poke = () => {} } = {}) {
     const suggested = h("div", { class: "ideas" }, h("p", {}, "From your to-dos"), box);
     const form = h("form", { class: "planner", onsubmit: async (e) => {
       e.preventDefault();
-      const lines = p.lines.map((l) => l.trim()).filter(Boolean);
+      const lines = p.lines.map((l, n) => ({ text: l.trim(), slot: p.names?.[n] })).filter((l) => l.text);
       if (!lines.length && !p.plan.length) return inputs[0].focus();
-      const items = [...p.plan.filter((i) => i.done), ...[...lines.map((text) => ({ text })), ...(p.extra ?? [])].map((i, n) => ({ text: i.text, slot: SLOTS[Math.min(n, 2)][0], done: false }))];
+      const items = [...p.plan.filter((i) => !isOpen(i)), ...[...lines, ...(p.extra ?? []).map((i) => ({ text: i.text, slot: ownName(i) }))].map((i, n) => ({ text: i.text, slot: i.slot || SLOTS[Math.min(n, 2)][0], done: false }))];
       go.disabled = true;
       const ok = await save(p.day, items, p.plan);
       go.disabled = false;
@@ -181,7 +184,7 @@ export function home(root, { poke = () => {} } = {}) {
       drawNow(true);
       if (tomorrow) note("Tomorrow is set.");
     } },
-    SLOTS.map(([, label], n) => h("label", {}, h("span", {}, label), inputs[n])), suggested,
+    SLOTS.map(([, label], n) => h("label", {}, h("span", {}, p.names?.[n] || label), inputs[n])), suggested,
     h("div", { class: "acts" }, go, !p.first && h("button", { type: "button", class: "quiet", onclick: () => { planning = null; drawNow(true); } }, "Cancel")));
     ideas();
     return [h("h1", { class: "long" }, tomorrow ? "What comes first tomorrow?" : p.first ? "What comes first today?" : "Today's plan"), form];

@@ -12,7 +12,7 @@ body { background: var(--paper); overflow: hidden; }
 .timer { margin-top: 12px; font: 400 clamp(30px, 3.4vw, 46px)/1.1 var(--serif); font-variant-numeric: tabular-nums; color: var(--quiet); }
 .timer.still { opacity: 0.6; }
 .next { margin-top: clamp(20px, 5.5vh, 56px); display: grid; gap: 12px; }
-.next li { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: baseline; }
+.next li { display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
 .next span { color: var(--quiet); }
 .next p { font: 400 26px/1.25 var(--serif); overflow-wrap: anywhere; }
 .next li + li p { font-size: 21px; color: var(--quiet); }
@@ -20,7 +20,7 @@ body { background: var(--paper); overflow: hidden; }
 
 /* Three lines to write on. */
 .planner { max-width: 680px; margin-top: clamp(16px, 4vh, 40px); }
-.planner label { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: baseline; border-bottom: 1px solid var(--line); transition: border-color 120ms ease-out; }
+.planner label { display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr); column-gap: 12px; align-items: baseline; border-bottom: 1px solid var(--line); transition: border-color 120ms ease-out; }
 .planner label:focus-within { border-color: var(--ink); }
 .planner span { color: var(--quiet); }
 .planner input { height: 58px; font: 400 26px var(--serif); outline: none; }

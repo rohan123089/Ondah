@@ -8728,10 +8728,11 @@ var taskAnswered = (text, words) => `${text.trimEnd()}${SAID}${words}
 `;
 var SLOTS = ["first", "then", "later"];
 var planPath = (day2) => `Todo/Plan/${day2}.md`;
-var PLAN = /^- \*\*(First|Then|Later)( ✓)?\*\* (.*?)\s*$/u;
-var readPlan = (text) => (text ?? "").split(/\r?\n/).map((l) => PLAN.exec(l)).filter(Boolean).map((m) => ({ text: m[3].trim(), slot: m[1].toLowerCase(), done: Boolean(m[2]) }));
+var PLAN = /^- \*\*(.+?)( ✓|, skipped)?\*\* (.*\S)\s*$/u;
+var slotOf = (name2) => SLOTS.includes(name2.trim().toLowerCase()) ? name2.trim().toLowerCase() : name2.trim();
+var readPlan = (text) => (text ?? "").split(/\r?\n/).map((l) => PLAN.exec(l)).filter(Boolean).map((m) => ({ text: m[3].trim(), slot: slotOf(m[1]), done: m[2] === " \u2713", ...m[2] === ", skipped" ? { skipped: true } : {} }));
 function writePlan(text, day2, items) {
-  const lines = items.map((i) => `- **${i.slot[0].toUpperCase()}${i.slot.slice(1)}${i.done ? " \u2713" : ""}** ${oneSpace(i.text)}`);
+  const lines = items.map((i) => `- **${SLOTS.includes(i.slot) ? i.slot[0].toUpperCase() + i.slot.slice(1) : i.slot}${i.done ? " \u2713" : i.skipped ? ", skipped" : ""}** ${oneSpace(i.text)}`);
   if (text === null) return `---
 type: day-plan
 date: ${day2}
@@ -9388,8 +9389,8 @@ var Vault = class {
     return this.#alone(async () => {
       const before = await this.plan(day2);
       if (JSON.stringify(before) !== JSON.stringify(was)) throw new Problem("The plan changed somewhere else, so here is the newest one.");
-      const clean = items.map((i) => ({ text: String(i.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300), slot: i.slot, done: i.done === true })).filter((i) => i.text);
-      if (clean.length > 30 || clean.some((i) => !SLOTS.includes(i.slot))) throw new Problem("That plan can't be saved.", 400);
+      const clean = items.map((i) => ({ text: String(i.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300), slot: String(i.slot ?? "").replace(/[*\s]+/g, " ").trim().slice(0, 40), done: i.done === true, ...i.skipped === true && i.done !== true ? { skipped: true } : {} })).filter((i) => i.text);
+      if (clean.length > 30 || clean.some((i) => !i.slot)) throw new Problem("That plan can't be saved.", 400);
       await this.#change(planPath(day2), (t) => writePlan(t, day2, clean));
       const open = new Set(before.filter((i) => !i.done).map((i) => i.text));
       for (const i of clean) if (i.done && open.has(i.text)) await this.#tick(i.text);

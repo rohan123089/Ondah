@@ -13,6 +13,7 @@ What Ondah uses from others. Seelen UI and the Windhawk mods are installed on th
 | [ical.js](https://github.com/kewisch/ical.js) | 2.2.1 | MPL-2.0 | Reads calendars. Built into `dist/helper`, unchanged |
 | [Handy](https://github.com/cjpais/Handy) | 0.10.3 | MIT | Its own installer, unchanged, inside Setup as a choice |
 | [Node.js](https://nodejs.org) | See `setup/build.sh` | MIT | `node.exe`, unchanged, inside Setup |
+| Day plan | calm ports, branch `claude/shared-day-plan` | Rohan's own | One note, the same rules here (`helper/src/kula.mjs`) and there (`PlanNote.kt`) |
 | Kula's sync | `f6242a6` | Rohan's own | Copied unchanged into `helper/src/kula-sync/` |
 | Kula | read in December 2026 | Rohan's own | The privacy rules in `helper/src/privacy.mjs` follow its `privacyZones.cjs` |
 | [Newsreader](https://github.com/productiontype/Newsreader) | `@fontsource-variable/newsreader` 6.0.2, Latin | OFL-1.1 | Font, inside `theme/shared/_fonts.scss` |
