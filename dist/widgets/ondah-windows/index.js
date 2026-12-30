@@ -5872,6 +5872,18 @@ var reach = {
   showHome: () => invoke2(SeelenCommand.ShowDesktop),
   quit: () => invoke2(SeelenCommand.AppExit),
   memo: (text) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/memo", customArgs: { text } } }),
+  /** Goes to the space called AI, made the first time, and opens T3 Code there. */
+  async ai(app, open) {
+    const [desk, monitors2] = await Promise.all([spaces(), invoke2(SeelenCommand.SystemGetMonitors)]);
+    const there = desk.flatMap((m) => m.all).find((w) => w.name === "AI");
+    if (there) await invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: there.id });
+    else {
+      const made = await invoke2(SeelenCommand.CreateWorkspace, { monitorId: primary(monitors2).id });
+      await invoke2(SeelenCommand.RenameWorkspace, { workspaceId: made, name: "AI" });
+    }
+    if (open) await reach.toWindow(open.id);
+    else if (app) await reach.toApp(app);
+  },
   /** Turns Seelen's own window manager on, and off again. */
   async tidy() {
     const settings = await settingsOf();
@@ -5880,6 +5892,7 @@ var reach = {
   }
 };
 var turn = Promise.resolve();
+var spaces = async () => Object.entries((await invoke2(SeelenCommand.StateGetVirtualDesktops)).monitors).map(([id, m]) => ({ id, active: m.active_workspace ?? m.activeWorkspace, all: m.workspaces.flat() }));
 async function asScreen(start) {
   const widget = Widget.self;
   await widget.init({ saveAndRestoreLastRect: false });

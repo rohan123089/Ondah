@@ -85,7 +85,7 @@ async function open(id, scheme = "light", allowed = true) {
       state_get_virtual_desktops: () => ({ monitors: { a: { active_workspace: "one", workspaces: [window.spaces ?? [{ id: "one", name: null, windows: [] }]] } }, pinned: [], switching: false }),
       get_virtual_desktops: () => known.state_get_virtual_desktops(), create_workspace: () => "made", rename_workspace: () => null, switch_workspace: () => null, get_notifications_mode: () => "All", set_notifications_mode: () => null, trigger_widget: () => null, "plugin:window|set_content_protected": () => null,
       get_user_app_windows: () => appWindows, get_user_app_windows_previews: () => previews, weg_toggle_window_state: () => null, weg_close_app: () => null, open_file: () => null, show_desktop: () => null, app_exit: () => null, state_write_settings: () => null,
-      get_start_menu_items: () => [{ path: "C:/x/Spotify.lnk", umid: null, display_name: "Spotify" }, { path: "", umid: "Calc!App", display_name: "Calculator" }, { path: "C:/x/u.lnk", umid: null, display_name: "Uninstall Thing" }],
+      get_start_menu_items: () => [{ path: "C:/x/Spotify.lnk", umid: null, display_name: "Spotify" }, { path: "", umid: "Calc!App", display_name: "Calculator" }, { path: "C:/x/T3.lnk", umid: null, display_name: "T3 Code (Beta)" }, { path: "C:/x/u.lnk", umid: null, display_name: "Uninstall Thing" }],
       get_mouse_position: () => [700, 400], get_self_token: () => ({ token: "t", endpoint: "ws://127.0.0.1:1/events" }),
       set_self_position: () => null, set_current_widget_status: () => null, request_focus: () => null,
       "plugin:window|outer_size": () => ({ width: 1440, height: 900 }), "plugin:window|inner_size": () => ({ width: 1440, height: 900 }), "plugin:window|outer_position": () => ({ x: 0, y: 0 }), "plugin:window|scale_factor": () => 1,
@@ -229,6 +229,20 @@ assert.equal(await box.inputValue(), "call the lab");
 await fire(find); await find.p.waitForTimeout(400);
 await ask.fill("tidy"); await find.p.waitForTimeout(300); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(300);
 assert.equal(find.asked("state_write_settings")[0][1].settings.byWidget["@seelen/window-manager"].enabled, true);
+// The AI space is made once and filled with T3 Code. It isn't offered while you study.
+await fire(find); await find.p.waitForTimeout(400);
+await ask.fill("ai space"); await find.p.getByRole("option", { name: /AI space/ }).waitFor(); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(400);
+assert.deepEqual(find.asked("rename_workspace")[0][1], { workspaceId: "made", name: "AI" });
+assert.equal(find.asked("open_file").at(-1)[1].path, "C:/x/T3.lnk");
+await find.p.evaluate(() => { window.spaces = [{ id: "one", name: null, windows: [] }, { id: "ai", name: "AI", windows: [] }]; });
+await fire(find); await find.p.waitForTimeout(400);
+await ask.fill("ai space"); await find.p.waitForTimeout(300); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(400);
+assert.equal(find.asked("switch_workspace").at(-1)[1].workspaceId, "ai"); assert.equal(find.asked("create_workspace").length, 1);
+await send({ do: "start", task: "Renal" });
+await fire(find); await find.p.waitForTimeout(400);
+await ask.fill("ai space"); await find.p.waitForTimeout(500); assert.equal(await find.p.getByRole("option", { name: /^AI space/ }).filter({ hasText: "T3 Code" }).count(), 0);
+await ask.fill("t3 code"); await find.p.waitForTimeout(500); assert.equal(await find.p.getByRole("option", { name: /Beta/ }).count(), 0);
+await send({ do: "leave" }); await find.p.keyboard.press("Escape");
 await fire(find); await find.p.waitForTimeout(400);
 await ask.fill("exam"); await find.p.waitForTimeout(300); await find.p.keyboard.press("Enter");
 assert.equal(find.asked("app_exit").length, 0, "it asks first");

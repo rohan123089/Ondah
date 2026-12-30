@@ -2,6 +2,7 @@
 import { ask, clockLeft, ease, h, kept, Off } from "./tools.js";
 import { leaveButton } from "./leave.js";
 import { memoBox } from "./memo-box.js";
+import { prose } from "./prose.js";
 
 const SLOTS = [["first", "First"], ["then", "Then"], ["later", "Later"]];
 const two = (n) => String(n).padStart(2, "0");
@@ -25,9 +26,10 @@ export function home(root, { poke = () => {} } = {}) {
   const day = h("aside", { class: "day", "aria-label": "Today" });
   const sites = h("nav", { class: "sites", "aria-label": "Your sites" });
   const wait = h("button", { class: "wait", hidden: true, onclick: () => openInbox() });
+  const jobs = h("button", { class: "wait jobs", hidden: true, onclick: () => openJobs() });
   const memo = memoBox({ onSaved: () => load() });
   const panel = h("div", { class: "panel", role: "dialog", "aria-modal": "true" });
-  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, wait)), h("div", { class: "veil", onclick: close }), panel);
+  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, jobs, wait)), h("div", { class: "veil", onclick: close }), panel);
   root.replaceChildren(page);
 
   // ---- getting and saving ----
@@ -227,6 +229,11 @@ export function home(root, { poke = () => {} } = {}) {
     drawSites();
     wait.hidden = !data?.waiting;
     wait.textContent = `${data?.waiting} waiting`;
+    const n = (s) => (data?.jobs ?? []).filter((x) => x === s).length;
+    const asks = n("needs-you"), over = n("finished") + n("failed"), busy = n("working") + n("waiting");
+    jobs.hidden = !(asks || over || busy);
+    jobs.textContent = asks ? "Claude has a question" : over ? `${over} from Claude` : "Claude is working";
+    jobs.classList.toggle("still", !asks && !over);
   }
 
   // ---- the side sheet ----
@@ -256,6 +263,49 @@ export function home(root, { poke = () => {} } = {}) {
     fill();
     show(head("Waiting for a place"), wrong, list);
     panel.querySelector("button").focus();
+  }
+
+  let jobsOpen = 0;
+  async function openJobs() {
+    let got;
+    try { got = await ask("GET", "/tasks"); } catch (e) { return note(e.message); }
+    const list = h("section", { class: "answers" });
+    const wrong = h("p", { class: "wrong", role: "status" });
+    const mine = ++jobsOpen;
+    let shown = "";
+    const drafts = new Map(); // answers being written, so a redraw never loses one
+    async function act(e, what, rel, words) {
+      e?.target.closest(".job").querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      try { got = await ask("POST", "/tasks", { do: what, rel, words }); wrong.textContent = ""; drafts.delete(rel); load(); } catch (x) { wrong.textContent = x.message; }
+      shown = ""; ease(() => fill(true));
+    }
+    const SAYS = { waiting: "Waiting its turn", working: "Working on it", "needs-you": "Has a question", finished: "Finished", failed: "Didn't work" };
+    const order = ["needs-you", "finished", "failed", "working", "waiting"];
+    function job(t) {
+      const reply = h("textarea", { class: "field", rows: 2, "aria-label": "Your answer", placeholder: "Your answer", value: drafts.get(t.rel) ?? "", oninput: () => drafts.set(t.rel, reply.value) });
+      const away = h("button", { class: "quiet", onclick: (e) => act(e, "away", t.rel) }, t.status === "working" || t.status === "waiting" ? "Stop" : "Put away");
+      return h("article", { class: "job" }, h("small", {}, SAYS[t.status]), h("h3", {}, t.words),
+        t.problem && h("p", {}, t.problem), t.question && h("p", {}, t.question), t.question && reply,
+        t.answer && h("div", { class: "answer" }, prose(t.answer)),
+        h("div", { class: "row" }, t.question && h("button", { class: "go", onclick: (e) => (reply.value.trim() ? act(e, "reply", t.rel, reply.value) : reply.focus()) }, "Send"),
+          t.status === "failed" && h("button", { class: "plain", onclick: (e) => act(e, "again", t.rel) }, "Try again"),
+          t.result && h("button", { class: "plain", onclick: () => ask("POST", "/open", { rel: t.result }).catch((x) => { wrong.textContent = x.message; }) }, "Open the note"), away));
+    }
+    function fill(force) {
+      const now = JSON.stringify(got.tasks);
+      // Never redraw under someone's hands.
+      if (!force && (now === shown || (document.activeElement?.tagName === "TEXTAREA" && list.contains(document.activeElement)))) return;
+      shown = now;
+      list.replaceChildren(...(got.tasks.length ? [...got.tasks].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(job) : [h("p", {}, "Nothing here. Write “Ask Claude to…” in Memo.")]));
+    }
+    fill();
+    show(head("Claude"), wrong, list);
+    panel.querySelector("button").focus();
+    const timer = setInterval(async () => {
+      if (mine !== jobsOpen || !page.classList.contains("open") || !list.isConnected) return clearInterval(timer);
+      if (document.visibilityState !== "visible" || !got.tasks.some((t) => ["waiting", "working"].includes(t.status))) return;
+      try { got = await ask("GET", "/tasks"); fill(); } catch { /* it tries again */ }
+    }, 4000);
   }
 
   function openSettings(where) {

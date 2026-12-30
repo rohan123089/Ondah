@@ -2,7 +2,7 @@
 import { ask, h, kept, newId, Off } from "./tools.js";
 
 const PLACES = ["To-do", "Calendar", "To read", "Keep"];
-const SAID = { "To-do": "Added to To-do", Calendar: "Opened in your calendar to save there", "To read": "Added to To read", Keep: "Kept" };
+const SAID = { "To-do": "Added to To-do", Calendar: "Opened in your calendar to save there", "To read": "Added to To read", Keep: "Kept", Claude: "Given to Claude" };
 
 /** Memos typed while the helper was off. They are sent, in order, as soon as it is back. */
 let sending = null;
@@ -26,7 +26,7 @@ export function sendWaiting(told = () => {}) {
  */
 export function memoBox({ hint = "What's on your mind?", onSaved = () => {}, onEmpty = () => {}, onSize = () => {} } = {}) {
   let id = newId();
-  let parts = [];
+  let parts = [], ready = [];
   let timer = 0;
   const said = h("p", { class: "said", role: "status", hidden: true });
   const words = h("textarea", { id: "ondah-memo", rows: 1, placeholder: hint, autocomplete: "off", spellcheck: "true" });
@@ -50,7 +50,7 @@ export function memoBox({ hint = "What's on your mind?", onSaved = () => {}, onE
     busy(true);
     try {
       const answer = await ask("POST", "/memo", { id, ...body });
-      if (answer.check) { parts = answer.check; return showCheck(); }
+      if (answer.check) { parts = answer.check; ready = answer.ready ?? []; return showCheck(); }
       const { filed } = answer;
       fresh();
       onSaved();
@@ -77,12 +77,13 @@ export function memoBox({ hint = "What's on your mind?", onSaved = () => {}, onE
     said.hidden = true;
     check.hidden = false;
     const rows = parts.map((p, i) => {
-      const own = !PLACES.includes(p.place);
+      const places = [...PLACES, ...ready];
+      const own = !places.includes(p.place);
       const pick = (place) => h("button", { type: "button", "aria-pressed": String(p.place === place && !p.into && !p.unsure), onclick: () => { parts[i] = { ...p, place, into: null, unsure: false, named: true }; showCheck(); } }, place);
-      const note = p.into ? `Goes in ${p.into.name}.` : own ? `${p.place} isn't set up on this laptop yet, so this waits in your Inbox.` : p.unsure ? "Not sure about this one. Pick a place, or it waits in your Inbox." : p.place === "Calendar" ? "Opens your calendar with this filled in." : "";
+      const note = p.into ? `Goes in ${p.into.name}.` : own ? `${p.place} isn't set up on this laptop yet, so this waits in your Inbox.` : p.unsure ? "Not sure about this one. Pick a place, or it waits in your Inbox." : p.place === "Claude" ? "Claude reads your notes and writes an answer. It shows on Home." : p.place === "Calendar" ? "Opens your calendar with this filled in." : "";
       return h("li", { class: "part" },
         h("textarea", { rows: 1, "aria-label": `Part ${i + 1}`, value: p.text, oninput: (e) => { p.text = e.target.value; onSize(); } }),
-        h("div", { class: "places" }, PLACES.map(pick), parts.length > 1 && h("button", { type: "button", class: "out", onclick: () => { parts.splice(i, 1); showCheck(); } }, "Leave out")),
+        h("div", { class: "places" }, places.map(pick), parts.length > 1 && h("button", { type: "button", class: "out", onclick: () => { parts.splice(i, 1); showCheck(); } }, "Leave out")),
         note && h("small", {}, note));
     });
     check.replaceChildren(h("h2", {}, parts.length > 1 ? "Is this right?" : "Where does this go?"), h("ul", {}, rows),

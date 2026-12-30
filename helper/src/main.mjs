@@ -5,7 +5,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { Settings } from "./settings.mjs";
+import { Claude } from "./claude.mjs";
+import { talk } from "./claude-notes.mjs";
+import { folder, Settings } from "./settings.mjs";
 import { serve } from "./server.mjs";
 import { Study } from "./study.mjs";
 import { Blocker } from "./blocker.mjs";
@@ -32,18 +34,23 @@ if (process.argv[2] === "--setup") {
   process.exit(notes ? 0 : 3);
 }
 
+// Claude Code starts this for a job. See claude-notes.mjs.
+if (process.argv[2] === "--claude-notes") { await talk(settings.all.notes); process.exit(0); }
+
 // Used when Ondah is taken off, so no site stays blocked.
 if (process.argv[2] === "--unblock") { const problem = await new Blocker().off(); if (problem) console.error(problem); process.exit(problem ? 1 : 0); }
 
 const blocker = new Blocker();
 const study = await new Study(settings, blocker).load();
+const claude = new Claude({ folder: path.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
 const page = (name) => fs.readFileSync(path.join(here, "pages", `${name}.html`), "utf8");
-const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, stop: () => process.exit(0) });
+const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);
 });
 server.listen(settings.all.port, "127.0.0.1", () => {
+  server.tasks.wake();
   // The key goes after "#", which browsers never send anywhere.
   if (process.argv[2] === "--open") spawn("explorer.exe", [`http://127.0.0.1:${settings.all.port}/#${settings.all.key}`], { detached: true, stdio: "ignore" }).unref();
 });

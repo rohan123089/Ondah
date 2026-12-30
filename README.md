@@ -17,7 +17,7 @@ Seelen's own styles. None were taken on a real laptop yet.
 | Folder | What it is | Used from |
 |---|---|---|
 | `theme/` | The look of the top bar, dock, app menu, Alt+Tab, all windows and small panels | Stage 2 |
-| `screens/`, `widgets/` | Home, Memo, the study bar, sticky notes, Find and All windows | Stages 3 to 5 |
+| `screens/`, `widgets/` | Home, Memo, the study bar, sticky notes, Find, All windows and Claude's answers | Stages 3 to 6 |
 | `helper/` | The only part that touches your notes. Reachable from this laptop only | Stage 3 |
 | `dist/` | Home, Memo and the helper, built and ready to install | Stage 3 |
 | `chrome-theme/` | A dark ink band for Chrome and a paper new tab page | Stage 2 |
@@ -53,9 +53,42 @@ Day and night follow the Windows light and dark setting.
 - **Your calendar:** in the same place, paste a calendar's private link. Ondah only reads from it.
 - **Memo:** press Ctrl+Alt+Space anywhere, type, press Enter. If another app already uses that
   shortcut, change one of them. One clear thing is saved at once. Anything else is shown first, so
-  you can pick its place. A memo for Claude or another assistant waits in your Inbox until stage 6.
+  you can pick its place. A memo for ChatGPT, Antigravity or Instinct waits in your Inbox.
 - **If the helper is off:** memos wait on this laptop and are saved when it is back.
 - **If Home doesn't show in Seelen:** the installer prints a line that opens it in a browser.
+
+## Give to Claude
+
+![Claude's answers on Home](docs/pictures/claude-answers.png)
+
+Write **Ask Claude to…** in Memo, or type anything in Find and pick **Give to Claude**. Then forget it.
+Claude works in the background, one job at a time, and Home says when an answer or a question is
+waiting. While you study, nothing about it shows.
+
+This needs [Claude Code](https://code.claude.com/docs/en/setup), signed in once. It uses your Claude
+plan and its limits. The helper finds it by itself.
+
+- **What Claude can do:** find and read your notes. That is all. It can't change, send or run anything,
+  and it can't use the web. It can't read PDFs or pictures yet, only notes.
+- **What it never gets:** any note with a `privacy` other than `open`, and the folders closed in Kula
+  under AI access. Until you change those, they are Personal Documents, Records, Photos and Receipts.
+  Notes it does read are sent to Anthropic, as when you paste them into Claude.
+- **Where it goes:** your request is a note in `Claude/Tasks`, and the answer one in `Claude/Results`.
+- **If something goes wrong:** Home says what and offers to try again. A job goes on after a restart.
+  One job may take 20 minutes at most.
+
+## AI space
+
+Type **AI space** in Find. It opens a space of its own with [T3 Code](https://github.com/pingdotgg/t3code)
+for longer work with Claude, Codex, Antigravity and others. It isn't offered while you study. To set it up:
+
+```
+winget install T3Tools.T3Code
+setx T3CODE_TELEMETRY_ENABLED false
+```
+
+The second line turns off its usage reports. Unlike Give to Claude, agents in T3 Code can change files
+and run commands, so check what you allow there.
 
 ## Study
 
@@ -102,7 +135,7 @@ For the touchpad: Windows Settings, Bluetooth & devices, Touchpad, Advanced gest
 three-finger swipe up to a custom shortcut and press Ctrl+Win+W. Set left and right to Seelen's space
 shortcuts, Ctrl+Win+Left and Ctrl+Win+Right.
 
-The helper writes only in `Inbox`, `Todo`, `Read`, `Keep` and `Plan`. It never deletes or renames a
+The helper writes only in `Inbox`, `Todo`, `Read`, `Keep`, `Plan`, `Claude/Tasks` and `Claude/Results`. It never deletes or renames a
 note. Your settings are in `%APPDATA%\Ondah\settings.json`.
 
 ## Take it off
@@ -118,6 +151,7 @@ Nothing here has run on a real Windows laptop. What has been checked:
 - Seelen's own code loads the theme and all six widgets.
 - The widgets run in Chromium with Seelen's widget library and a stand-in for Seelen itself.
 - Blocking works with Focuser's own command tool, on a scratch list.
+- The real Claude Code ran a job against a stand-in for the AI service. It had only the notes reader.
 - `install.ps1` works with stand-in folders.
 
 The branch `windows-test` runs all of it on a real Windows machine at GitHub, once Actions can run

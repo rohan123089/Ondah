@@ -49,6 +49,7 @@ async function ask(method, path, body) {
   if (!r.ok) throw Object.assign(new Error(answer.problem || "Something went wrong."), { status: r.status });
   return answer;
 }
+var newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 // screens/find.js
 var plain = (s) => s.toLowerCase().normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "");
@@ -59,7 +60,7 @@ function fits(name, q) {
   return n.includes(q) ? 1 : 0;
 }
 function finder(root, place) {
-  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], studying = false, sure = null, tidy = false;
+  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], claude = false, studying = false, sure = null, tidy = false;
   const input = h("input", { placeholder: "Find or open", "aria-label": "Find or open", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-controls": "found", "aria-expanded": "true" });
   const list = h("ul", { id: "found", role: "listbox" });
   const said = h("p", { class: "wrong", role: "status", hidden: true });
@@ -68,7 +69,9 @@ function finder(root, place) {
     said.textContent = t;
     said.hidden = !t;
   };
+  const isAi = (name) => /^T3 Code\b/i.test(name);
   const actions = () => [
+    ...studying ? [] : [{ name: "AI space", more: apps.some((a) => isAi(a.name)) ? "T3 Code, for longer work with Claude and others" : "Its own space. Install T3 Code to fill it", words: "ai space t3 code agents claude", go: () => place.ai(apps.find((a) => isAi(a.name)), windows.find((w) => isAi(w.appName) || isAi(w.title))) }],
     { name: "All windows", more: "Every space at once", words: "all windows overview spaces", go: () => place.poke("windows") },
     { name: "Show Home", more: "Puts every window away, or brings them back", words: "show home desktop", go: () => place.showHome() },
     { name: tidy ? "Stop tidying windows" : "Tidy windows", more: tidy ? "They stay where they are" : "Side by side, until you turn it off", words: "tidy windows arrange stop", go: () => place.tidy() },
@@ -89,22 +92,24 @@ function finder(root, place) {
     list.replaceChildren(h("li", {}, h("button", { class: "go", onclick: () => place.quit() }, "Close Seelen")));
     place.fit();
   }
+  const calm = (all, name) => studying ? all.filter((x) => !isAi(name(x))) : all;
   function build() {
     const q = plain(input.value.trim());
     const best = (all, name, most) => all.map((x) => [fits(name(x), q), x]).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, x]) => x);
     const win = (w) => ({ kind: "Open now", name: w.title || w.appName, more: w.appName === w.title ? "" : w.appName, go: () => place.toWindow(w.id) });
-    if (!q) return windows.slice(0, 7).map(win);
+    if (!q) return calm(windows, (w) => `${w.appName}`).slice(0, 7).map(win);
     const app = (a) => ({ kind: "Apps", name: a.name, go: () => place.toApp(a) });
     const site = (s) => ({ kind: "Sites", name: s.name, more: new URL(s.url).host.replace(/^www\./, ""), go: () => place.toSite(s.url) });
     const note = (n) => ({ kind: "Notes and files", name: n.name, more: n.line || n.folder, go: () => ask("POST", "/open", { rel: n.rel }) });
     const act = (a) => ({ kind: "Ondah", ...a });
     return [
-      ...best(windows, (w) => `${w.title} ${w.appName}`, 4).map(win),
-      ...best(apps, (a) => a.name, 4).map(app),
+      ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 4).map(win),
+      ...best(calm(apps, (a) => a.name), (a) => a.name, 4).map(app),
       ...best(sites.filter((s) => !studying || s.study), (s) => s.name, 3).map(site),
       ...notes.slice(0, 5).map(note),
       ...q.length > 1 ? best(actions(), (a) => `${a.name} ${a.words}`, 3).map(act) : [],
-      { kind: "Memo", name: input.value.trim(), more: "Save as a memo", go: () => place.memo(input.value.trim()) }
+      { kind: "Memo", name: input.value.trim(), more: "Save as a memo", go: () => place.memo(input.value.trim()) },
+      ...claude && q.length > 1 ? [{ kind: "Claude", name: input.value.trim(), more: "Give to Claude", go: () => ask("POST", "/memo", { id: newId(), parts: [{ text: input.value.trim(), place: "Claude" }] }) }] : []
     ];
   }
   function draw() {
@@ -160,7 +165,7 @@ function finder(root, place) {
     try {
       const got = await ask("GET", `/find?q=${encodeURIComponent(q)}`);
       if (mine !== asked) return;
-      ({ notes, sites } = got);
+      ({ notes, sites, claude } = got);
       studying = got.study;
     } catch {
       if (mine !== asked) return;
@@ -211,7 +216,9 @@ function finder(root, place) {
       draw();
       ask("GET", "/find?q=").then((g) => {
         sites = g.sites;
+        claude = g.claude;
         studying = g.study;
+        if (studying && !sure) draw();
       }).catch(() => {
       });
     }
@@ -5914,6 +5921,18 @@ var reach = {
   showHome: () => invoke2(SeelenCommand.ShowDesktop),
   quit: () => invoke2(SeelenCommand.AppExit),
   memo: (text) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/memo", customArgs: { text } } }),
+  /** Goes to the space called AI, made the first time, and opens T3 Code there. */
+  async ai(app, open) {
+    const [desk, monitors2] = await Promise.all([spaces(), invoke2(SeelenCommand.SystemGetMonitors)]);
+    const there = desk.flatMap((m) => m.all).find((w) => w.name === "AI");
+    if (there) await invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: there.id });
+    else {
+      const made = await invoke2(SeelenCommand.CreateWorkspace, { monitorId: primary(monitors2).id });
+      await invoke2(SeelenCommand.RenameWorkspace, { workspaceId: made, name: "AI" });
+    }
+    if (open) await reach.toWindow(open.id);
+    else if (app) await reach.toApp(app);
+  },
   /** Turns Seelen's own window manager on, and off again. */
   async tidy() {
     const settings = await settingsOf();
@@ -5940,6 +5959,7 @@ async function asPopup(start, { down = 0.28 } = {}) {
   await widget.ready({ show: false });
 }
 var turn = Promise.resolve();
+var spaces = async () => Object.entries((await invoke2(SeelenCommand.StateGetVirtualDesktops)).monitors).map(([id, m]) => ({ id, active: m.active_workspace ?? m.activeWorkspace, all: m.workspaces.flat() }));
 
 // screens/find-main.js
 asPopup((place) => finder(document.getElementById("ondah"), place), { down: 0.16 });

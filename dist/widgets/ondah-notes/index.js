@@ -52,11 +52,13 @@ async function ask(method, path, body) {
 
 // screens/notes.js
 function stickyNotes(root, place) {
-  let pins = [], open = "", problem = "", shown = "";
+  let pins = [], open = "", problem = "", shown = "", line = "", sent = 0;
   const isNew = () => open === "new";
   async function send(body) {
+    const mine = ++sent;
     try {
-      ({ pins } = await ask("POST", "/pins", body));
+      const got = await ask("POST", "/pins", body);
+      if (mine === sent) pins = got.pins;
       problem = "";
       return true;
     } catch (e) {
@@ -76,7 +78,7 @@ function stickyNotes(root, place) {
   }
   function turn2(what) {
     open = open === what ? "" : what;
-    problem = "";
+    problem = line = "";
     place.typing(Boolean(open));
     draw(true);
     root.querySelector(".note input, .note textarea")?.focus();
@@ -86,6 +88,7 @@ function stickyNotes(root, place) {
     if (!force && (view === shown || open)) return;
     shown = view;
     const card = pins.find((p) => p.rel === open);
+    const at = document.activeElement?.closest?.(".more") ? document.activeElement.selectionStart : -1;
     root.replaceChildren(
       h(
         "nav",
@@ -98,10 +101,17 @@ function stickyNotes(root, place) {
       ),
       ...card ? [note(card)] : isNew() ? [fresh()] : []
     );
+    if (at >= 0) {
+      const m = root.querySelector(".more");
+      m?.focus();
+      m?.setSelectionRange(at, at);
+    }
     place.fit();
   }
   function note(p) {
-    const more = h("input", { placeholder: "Add a line", "aria-label": "Add a line", autocomplete: "off" });
+    const more = h("input", { class: "more", value: line, oninput: () => {
+      line = more.value;
+    }, placeholder: "Add a line", "aria-label": "Add a line", autocomplete: "off" });
     return h(
       "section",
       { class: `note ${p.color}`, "aria-label": p.title },
@@ -109,7 +119,14 @@ function stickyNotes(root, place) {
       h("ul", {}, p.lines.map((l) => h("li", {}, l.done === void 0 ? h("p", {}, l.text) : h("button", { role: "checkbox", "aria-checked": String(l.done), onclick: () => send({ do: "tick", rel: p.rel, words: l.text, done: !l.done }) }, h("i", {}), h("span", {}, l.text))))),
       h("form", { onsubmit: async (e) => {
         e.preventDefault();
-        if (more.value.trim() && await send({ do: "add", rel: p.rel, words: more.value })) root.querySelector(".note input")?.focus();
+        const words = more.value;
+        if (!words.trim()) return;
+        line = more.value = "";
+        if (!await send({ do: "add", rel: p.rel, words }) && !line) {
+          line = words;
+          draw(true);
+        }
+        root.querySelector(".more")?.focus();
       } }, more),
       problem && h("p", { class: "wrong", role: "status" }, problem),
       h("div", { class: "ends" }, h("button", { onclick: async () => {
