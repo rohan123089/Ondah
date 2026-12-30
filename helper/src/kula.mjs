@@ -249,6 +249,15 @@ const oneLine = (s) => s.replace(/\n/g, " ⏎ ");
 export const spread = (s) => s.replace(/ ⏎ /g, "\n");
 const filedIn = (text, into) => (into || "filed_in" in split(text).fm ? { filed_in: yamlValue(into) } : {});
 
+/** The card with its words put right. Photos and recordings in it stay, and so does everything else about it. */
+export function cardReworded(text, words) {
+  const { fm, body } = split(text), said = words.replace(/\r\n/g, "\n").trim();
+  const files = body.split("\n").filter((l) => /^\s*!\[\[[^\]]+]]\s*$/.test(l) && !said.includes(l.trim()));
+  const out = `${text.slice(0, text.length - body.length)}\n${[said, ...files].join("\n")}\n`;
+  return "title" in fm ? setFields(out, { title: yamlValue(said.split("\n")[0].trim()) }) : out;
+}
+export const cardLabelled = (text, labels) => setFields(text, { labels: `[${labels.map(yamlValue).join(", ")}]` });
+
 /** The card after it was sent on. Its words are never touched. */
 export function cardSent(text, to, line, into = "", now = new Date()) {
   const entry = `  - { to: ${to}, as: ${KINDS[to] ?? "sent"}, ts: ${yamlValue(isoTime(now))}, by: ondah }`;
@@ -281,7 +290,7 @@ export function keepNote(rel, text) {
   if (fm.archived === "true" || fm.trashed === "true" || /^local/i.test(fm.privacy ?? "")) return null;
   const lines = body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const first = (lines.find((l) => !EMBED.test(l)) ?? "").replace(/^#+\s*/, "");
-  return { rel, name: ITEM.test(`${first} `) ? "" : first, list: fm.kind === "list" || lines.some((l) => ITEM.test(l)), rank: fm.rank ?? "" };
+  return { rel, name: ITEM.test(`${first} `) ? "" : first, list: fm.kind === "list" || lines.some((l) => ITEM.test(l)), rank: fm.rank ?? "", labels: parseList(fm.labels), words: body.slice(0, 4000) };
 }
 
 const asWords = (w) => { const l = w.trim().split("\n").map((x) => x.trimEnd()); return l.every((x) => !x) ? [] : l; };

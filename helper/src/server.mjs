@@ -5,7 +5,10 @@ import { addDays, isDay, isoDay } from "./kula.mjs";
 import { AGENTS, clear, parse, PLACES, todo } from "./memo.mjs";
 import { Problem, Vault } from "./vault.mjs";
 import { Calendars } from "./calendar.mjs";
+import fs from "node:fs/promises";
 import path from "node:path";
+import { Guesses } from "./guess.mjs";
+import { folder } from "./settings.mjs";
 import { Study } from "./study.mjs";
 import { Search } from "./search.mjs";
 import { Programs } from "./programs.mjs";
@@ -15,7 +18,7 @@ import { Tasks } from "./tasks.mjs";
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -37,14 +40,30 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       const v = notes();
       const [plan, waiting, look] = await Promise.all([v.plan(day), v.waiting(), calendars.look(settings.all.calendars, settings.all.examWord, now())]);
       const ideas = await v.ideas(day);
+      const { coming, names, ...shown } = look;
+      let guess = null;
+      // Only for a day without a plan. When a calendar couldn't be read, Home says that instead.
+      if (day === today && !plan.length && !study.shown.on && !look.problem) {
+        const todos = (await v.todos()).filter((t) => t.due).map((t) => ({ kind: "todo", title: t.title, day: t.due }));
+        const events = coming.map((e) => ({ ...e, kind: "event", time: e.allDay ? "" : e.start }));
+        guess = await guesses.today({ items: [...events, ...todos], calendars: names.map((name) => ({ name })), sawAll: names.length > 0, now: now(), clock });
+      }
       // Nothing about Claude is shown while you study.
       const jobs = study.shown.on ? [] : (await v.tasks()).map((t) => t.status);
       if (jobs.includes("waiting")) tasks.kick();
-      return { day, today, plan, ideas, waiting: waiting.length, ...look, jobs, sync: sync.shown, study: study.shown, canBlock: blocker.there, settings: settings.shown };
+      return { day, today, plan, ideas, waiting: waiting.length, ...shown, guess, jobs, sync: sync.shown, study: study.shown, canBlock: blocker.there, settings: settings.shown };
     },
     async "PUT /today"({ day, items, was }) {
       if (!isDay(day ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
       return { plan: await notes().setPlan(day, items, was) };
+    },
+    /** Yes puts it first in the plan. Anything else makes room for your own. */
+    async "POST /guess"({ key, answer }) {
+      if (typeof key !== "string" || !["yes", "else"].includes(answer)) throw new Problem("Ondah doesn't know that.", 400);
+      const today = isoDay(now());
+      const first = await guesses.answer(today, key, answer);
+      if (first === null) throw new Problem("There is a newer suggestion now.");
+      return { plan: first ? await notes().setPlan(today, [{ text: first, slot: "first" }], []) : await notes().plan(today) };
     },
 
     /** Text comes back sorted into parts to check, unless it is one clear thing. Parts are saved as they are. */
@@ -144,8 +163,19 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       return { sync: sync.shown };
     },
 
-    async "GET /inbox"() { return { cards: await notes().waiting() }; },
-    async "POST /inbox"({ card, place }) { await notes().sort(String(card), place, now()); return { cards: await notes().waiting() }; },
+    async "GET /inbox"() { return { ...(await notes().inbox(now())), ready: ready() }; },
+    async "POST /inbox"({ card, place, into, words, labels, undo }) {
+      const v = notes();
+      let did = {};
+      if (undo) await v.takeBack(String(undo));
+      else {
+        const r = await v.sort(String(card), place, { now: now(), ready: ready(), into: into ? String(into) : "", words: words ?? "", labels: Array.isArray(labels) ? labels : [] });
+        did = { undo: r.undo, ...(r.left ? { left: r.left } : {}), ...(place === "Calendar" ? { event: eventLink(todo(r.words, isoDay(now())), isoDay(now())) } : {}) };
+      }
+      if (place === "Claude" || undo) tasks.kick();
+      await tasks.check?.();
+      return { ...did, ...(await v.inbox(now())), ready: ready() };
+    },
 
     async "PUT /settings"(want) {
       delete want.notes; // Only the installer says where the notes are.
@@ -200,6 +230,8 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
   server.tasks = tasks;
   return server;
 }
+
+const clock = (t) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
 /** Opens a filled-in new event in Google Calendar. Nothing is added until you save it there. */
 export function eventLink(t, today) {

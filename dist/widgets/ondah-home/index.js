@@ -108,8 +108,113 @@ function leaveButton(leave) {
   return button;
 }
 
+// screens/inbox.js
+var PLACES = ["To-do", "Keep", "To read", "Calendar"];
+var DID = { "To-do": "Added to To-do", Keep: "Kept", "To read": "Added to To read", Calendar: "Opened in your calendar to save there", Claude: "Given to Claude", Inbox: "Back in your Inbox", Away: "Deleted" };
+async function inboxSheet({ show, head, panel, changed, failed }) {
+  let box;
+  try {
+    box = await ask("GET", "/inbox");
+  } catch (e) {
+    return failed(e.message);
+  }
+  const drafts = /* @__PURE__ */ new Map();
+  let keeping = "", chosen = [], held = "", place = "", undo = "", busy = false;
+  const did = h("p", { class: "did", role: "status" });
+  const body = h("div");
+  const say = (words2) => did.replaceChildren(h("span", {}, words2), undo ? h("button", { onclick: () => act({ undo }) }, "Undo") : "");
+  async function act(body_) {
+    if (busy) return;
+    busy = true;
+    const words2 = drafts.get(body_.card);
+    try {
+      const next = await ask("POST", "/inbox", { ...body_, ...words2 ? { words: words2 } : {} });
+      box = next;
+      undo = next.undo ?? "";
+      drafts.delete(body_.card);
+      if (next.event) window.open(next.event, "_blank", "noopener");
+      const note = body_.into && next.notes.find((n) => n.rel === body_.into)?.name;
+      say(body_.undo ? "Undone" : next.left ? `Deleted here. It stays in ${next.left}, because it was finished or changed since.` : note ? `Added to ${note}` : DID[body_.place]);
+      keeping = held = "";
+      changed();
+    } catch (e) {
+      undo = "";
+      say(e.message);
+    }
+    busy = false;
+    ease(draw);
+  }
+  const send = (card, where2, more = {}) => act({ card: card.rel, place: where2, ...more });
+  function where(card) {
+    const places = [...PLACES, ...box.ready].filter((p) => p !== card.to || p === "Keep");
+    return h(
+      "div",
+      { class: "where" },
+      places.map((p) => p === "Keep" ? h("button", { class: "plain", "aria-expanded": String(keeping === card.rel), onclick: () => {
+        keeping = keeping === card.rel ? "" : card.rel;
+        chosen = [];
+        draw();
+        panel.querySelector(".pick input")?.focus();
+      } }, "Keep") : h("button", { class: "plain", onclick: () => send(card, p) }, p)),
+      card.to && h("button", { class: "plain", onclick: () => send(card, "Inbox") }, "Back to New"),
+      h("button", { class: "quiet", onclick: () => send(card, "Away") }, "Delete")
+    );
+  }
+  function pick(card) {
+    const found = h("div");
+    const search = h("input", { class: "field", placeholder: "Find a note to add it to", "aria-label": "Find a note to add it to", autocomplete: "off", oninput: fill });
+    function fill() {
+      const q = search.value.trim().toLowerCase();
+      const hits = q ? box.notes.filter((n) => n.name.toLowerCase().includes(q)).sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q))).slice(0, 5) : [];
+      found.replaceChildren(...hits.map((n) => h("button", { onclick: () => send(card, "Keep", { into: n.rel }) }, n.name)), ...q && !hits.length ? [h("p", { class: "off" }, "No note by that name.")] : []);
+    }
+    const label = (l) => {
+      const b = h("button", { class: "plain", "aria-pressed": "false", onclick: () => {
+        chosen = chosen.includes(l) ? chosen.filter((x) => x !== l) : [...chosen, l];
+        b.setAttribute("aria-pressed", String(chosen.includes(l)));
+      } }, l);
+      return b;
+    };
+    return h("div", { class: "pick" }, search, found, card.to !== "Keep" || card.into ? h("div", { class: "row" }, h("button", { class: "go", onclick: () => send(card, "Keep", { labels: chosen }) }, "New note"), (card.labels ?? []).map(label)) : "");
+  }
+  function draw() {
+    const at = panel.scrollTop;
+    const fresh = box.cards.map((c) => h(
+      "div",
+      { class: "card" },
+      h("textarea", { rows: 1, "aria-label": "Words, change them here", value: drafts.get(c.rel) ?? c.words, oninput: (e) => drafts.set(c.rel, e.target.value) }),
+      where(c),
+      keeping === c.rel && pick(c)
+    ));
+    const groups = [.../* @__PURE__ */ new Set([...PLACES, ...box.sorted.map((c) => c.to)])].map((p) => [p, box.sorted.filter((c) => c.to === p)]).filter(([, all]) => all.length);
+    body.replaceChildren(
+      h("section", {}, fresh.length ? fresh : h("p", {}, "Nothing new. Memos that aren't clear wait here.")),
+      groups.length ? h("section", { class: "sorted" }, h("h3", {}, "Sorted this week"), groups.flatMap(([p, all]) => [
+        h("button", { class: "went all", "aria-expanded": String(place === p), onclick: () => {
+          place = place === p ? "" : p;
+          held = "";
+          draw();
+        } }, h("span", {}, p), h("small", {}, String(all.length))),
+        place === p && all.map((c) => [
+          h("button", { class: "went", "aria-expanded": String(held === c.rel), onclick: () => {
+            held = held === c.rel ? "" : c.rel;
+            keeping = "";
+            draw();
+          } }, h("span", {}, c.words.split("\n")[0] || "A file"), c.tag && h("small", {}, c.tag)),
+          held === c.rel && where(c),
+          held === c.rel && keeping === c.rel && pick(c)
+        ])
+      ].flat(3))) : ""
+    );
+    panel.scrollTop = at;
+  }
+  draw();
+  show(head("Inbox"), did, body);
+  panel.querySelector("button").focus();
+}
+
 // screens/memo-box.js
-var PLACES = ["To-do", "Calendar", "To read", "Keep"];
+var PLACES2 = ["To-do", "Calendar", "To read", "Keep"];
 var SAID = { "To-do": "Added to To-do", Calendar: "Opened in your calendar to save there", "To read": "Added to To read", Keep: "Kept", Claude: "Given to Claude" };
 var sending = null;
 function sendWaiting(told = () => {
@@ -214,7 +319,7 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
     said.hidden = true;
     check.hidden = false;
     const rows = parts.map((p, i) => {
-      const places = [...PLACES, ...ready];
+      const places = [...PLACES2, ...ready];
       const own = !places.includes(p.place);
       const pick = (place) => h("button", { type: "button", "aria-pressed": String(p.place === place && !p.into && !p.unsure), onclick: () => {
         parts[i] = { ...p, place, into: null, unsure: false, named: true };
@@ -371,7 +476,7 @@ function home(root, { poke: poke2 = () => {
   const now = h("main", { class: "now" });
   const day = h("aside", { class: "day", "aria-label": "Today" });
   const sites = h("nav", { class: "sites", "aria-label": "Your sites" });
-  const wait = h("button", { class: "wait", hidden: true, onclick: () => openInbox() });
+  const wait = h("button", { class: "wait inbox", hidden: true, onclick: () => openInbox() });
   const apart = h("button", { class: "quiet apart", hidden: true, onclick: () => openSettings("phone") });
   const jobs = h("button", { class: "wait jobs", hidden: true, onclick: () => openJobs() });
   const memo = memoBox({ onSaved: () => load() });
@@ -420,13 +525,14 @@ function home(root, { poke: poke2 = () => {
   const open = () => data.plan.filter(isOpen);
   const ownName = (i) => SLOTS.some(([s]) => s === i.slot) ? "" : i.slot;
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today]);
+    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today]);
     if (!force && (view === shownNow || now.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) return;
     shownNow = view;
     const parts = [h("p", { class: "hello" }, hello())];
     if (!data) parts.push(h("h1", { class: "long" }, off || "One moment"));
     else if (data.study?.on) parts.push(...studying());
     else if (planning) parts.push(...planner());
+    else if (!data.plan.length && data.guess && !off) parts.push(...suggested());
     else if (!data.plan.length) {
       planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true };
       parts.push(...planner());
@@ -458,6 +564,33 @@ function home(root, { poke: poke2 = () => {
       rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, ownName(i) || (n ? "Later" : "Then")), h("p", {}, i.text)))),
       plan
     ].filter(Boolean);
+  }
+  function suggested() {
+    const g = data.guess;
+    const own = () => {
+      planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true };
+      drawNow(true);
+      now.querySelector(".planner input")?.focus();
+    };
+    if (g.rest) return [h("h1", { class: "long" }, "Nothing you have to do today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: own }, "Plan something anyway"))];
+    const at = g.line.lastIndexOf(". ") + 1;
+    return [
+      h("h1", { class: "long" }, g.line.slice(0, at)),
+      h("p", { class: "ask" }, g.line.slice(at).trim(), g.free && h("span", {}, ` You're free until ${g.free}.`)),
+      h("div", { class: "acts" }, h("button", { class: "go", onclick: () => answer("yes") }, "Yes"), h("button", { onclick: () => answer("else", own) }, "Something else"))
+    ];
+  }
+  async function answer(what, then) {
+    const { key, kind } = data.guess;
+    try {
+      const { plan } = await ask("POST", "/guess", { key, answer: what });
+      data = { ...data, plan, guess: what === "yes" && kind === "rest" ? { rest: true } : null };
+    } catch (e) {
+      await load();
+      return note(e.message);
+    }
+    if (then) then();
+    else draw();
   }
   const left = () => data?.study?.paused ? data.study.left : (data?.study?.left ?? 0) - (Date.now() - studyAt);
   const timeUp = () => Boolean(data?.study?.on) && left() <= 0;
@@ -556,7 +689,7 @@ function home(root, { poke: poke2 = () => {
       p.at = n;
     }));
     const go = h("button", { type: "submit", class: "go" }, tomorrow ? "Set tomorrow" : "Set today");
-    const suggested = h("div", { class: "ideas" }, h("p", {}, "From your to-dos"), box);
+    const suggested2 = h("div", { class: "ideas" }, h("p", {}, "From your to-dos"), box);
     const form = h(
       "form",
       { class: "planner", onsubmit: async (e) => {
@@ -573,7 +706,7 @@ function home(root, { poke: poke2 = () => {
         if (tomorrow) note("Tomorrow is set.");
       } },
       SLOTS.map(([, label], n) => h("label", {}, h("span", {}, p.names?.[n] || label), inputs[n])),
-      suggested,
+      suggested2,
       h("div", { class: "acts" }, go, !p.first && h("button", { type: "button", class: "quiet", onclick: () => {
         planning = null;
         drawNow(true);
@@ -635,8 +768,9 @@ function home(root, { poke: poke2 = () => {
     drawNow();
     drawDay();
     drawSites();
-    wait.hidden = !data?.waiting;
-    wait.textContent = `${data?.waiting} waiting`;
+    wait.hidden = !data;
+    wait.textContent = data?.waiting ? `${data.waiting} in your Inbox` : "Inbox";
+    wait.classList.toggle("still", !data?.waiting);
     const n = (s) => (data?.jobs ?? []).filter((x) => x === s).length;
     const asks = n("needs-you"), over = n("finished") + n("failed"), busy = n("working") + n("waiting");
     jobs.hidden = !(asks || over || busy);
@@ -654,36 +788,7 @@ function home(root, { poke: poke2 = () => {
     before?.focus?.();
   }
   const head = (title) => h("div", { class: "head" }, h("h2", {}, title), h("button", { onclick: close }, "Close"));
-  async function openInbox() {
-    let cards;
-    try {
-      ({ cards } = await ask("GET", "/inbox"));
-    } catch (e) {
-      return note(e.message);
-    }
-    const list = h("section", {});
-    const wrong = h("p", { class: "wrong", role: "status" });
-    function fill() {
-      list.replaceChildren(...cards.length ? cards.map((c) => h("div", { class: "card" }, h("p", {}, c.words), h(
-        "div",
-        {},
-        ["To-do", "Keep", "To read", "Away"].map((place) => h("button", { class: place === "Away" ? "quiet" : "plain", onclick: async (e) => {
-          e.target.disabled = true;
-          try {
-            ({ cards } = await ask("POST", "/inbox", { card: c.rel, place }));
-            wrong.textContent = "";
-            load();
-          } catch (x) {
-            wrong.textContent = x.message;
-          }
-          ease(fill);
-        } }, place === "Away" ? "Put away" : place))
-      ))) : [h("p", {}, "Everything has a place.")]);
-    }
-    fill();
-    show(head("Waiting for a place"), wrong, list);
-    panel.querySelector("button").focus();
-  }
+  const openInbox = () => inboxSheet({ show, head, panel, changed: load, failed: note });
   let jobsOpen = 0;
   async function openJobs() {
     let got;

@@ -41,6 +41,9 @@ export function eventsIn(text, from, to) {
   return out.sort((a, b) => a.start - b.start);
 }
 
+/** What a calendar calls itself. */
+export const nameIn = (text) => /^X-WR-CALNAME[^:\r\n]*:(.*(?:\r?\n[ \t].*)*)/m.exec(text)?.[1].replace(/\r?\n[ \t]/g, "").replace(/\\([,;\\])/g, "$1").trim() ?? "";
+
 const show = (e) => ({ title: e.title, allDay: e.allDay, day: isoDay(e.start), start: `${pad(e.start.getHours())}:${pad(e.start.getMinutes())}`, end: `${pad(e.end.getHours())}:${pad(e.end.getMinutes())}`, from: +e.start, to: +e.end });
 
 export class Calendars {
@@ -62,20 +65,24 @@ export class Calendars {
     return kept;
   }
 
-  /** Today's events, and the next one with [word] in its name. */
+  /** Today's events, the next one with [word] in its name, and what is coming in two weeks, with the name of its calendar. */
   async look(links, word, now = new Date()) {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const events = new Map();
+    const names = [];
     let problem = "";
     for (const c of await Promise.all(links.map((l) => this.#text(l, now)))) {
       problem ||= c.problem;
       if (!c.text) continue;
-      try { for (const e of eventsIn(c.text, start, new Date(+start + 120 * DAY))) events.set(e.id, e); } catch { problem ||= "One calendar couldn't be read."; }
+      const source = nameIn(c.text);
+      names.push(source);
+      try { for (const e of eventsIn(c.text, start, new Date(+start + 120 * DAY))) events.set(e.id, { ...e, source }); } catch { problem ||= "One calendar couldn't be read."; }
     }
     const all = [...events.values()].sort((a, b) => a.start - b.start);
     const exam = word ? all.find((e) => e.end > now && new RegExp(`(?<![\\p{L}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?(?![\\p{L}])`, "iu").test(e.title)) : null;
     const examDay = exam && new Date(exam.start.getFullYear(), exam.start.getMonth(), exam.start.getDate());
-    return { events: all.filter((e) => e.start < end).map(show), exam: exam ? { ...show(exam), days: Math.round((examDay - start) / DAY) } : null, problem };
+    return { events: all.filter((e) => e.start < end).map(show), exam: exam ? { ...show(exam), days: Math.round((examDay - start) / DAY) } : null, problem,
+      coming: all.filter((e) => e.start < new Date(+start + 15 * DAY)).map((e) => ({ ...show(e), source: e.source })), names };
   }
 }

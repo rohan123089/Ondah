@@ -1,6 +1,7 @@
 // Home: what comes first, today's events, your sites and the Memo line.
 import { ask, clockLeft, ease, h, kept, Off } from "./tools.js";
 import { leaveButton } from "./leave.js";
+import { inboxSheet } from "./inbox.js";
 import { memoBox } from "./memo-box.js";
 import { prose } from "./prose.js";
 
@@ -25,7 +26,7 @@ export function home(root, { poke = () => {} } = {}) {
   const now = h("main", { class: "now" });
   const day = h("aside", { class: "day", "aria-label": "Today" });
   const sites = h("nav", { class: "sites", "aria-label": "Your sites" });
-  const wait = h("button", { class: "wait", hidden: true, onclick: () => openInbox() });
+  const wait = h("button", { class: "wait inbox", hidden: true, onclick: () => openInbox() });
   const apart = h("button", { class: "quiet apart", hidden: true, onclick: () => openSettings("phone") });
   const jobs = h("button", { class: "wait jobs", hidden: true, onclick: () => openJobs() });
   const memo = memoBox({ onSaved: () => load() });
@@ -67,7 +68,7 @@ export function home(root, { poke = () => {} } = {}) {
   const ownName = (i) => (SLOTS.some(([s]) => s === i.slot) ? "" : i.slot);
 
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today]);
+    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today]);
     // Never redraw under someone's hands.
     if (!force && (view === shownNow || (now.contains(document.activeElement) && document.activeElement.tagName === "INPUT"))) return;
     shownNow = view;
@@ -75,6 +76,7 @@ export function home(root, { poke = () => {} } = {}) {
     if (!data) parts.push(h("h1", { class: "long" }, off || "One moment"));
     else if (data.study?.on) parts.push(...studying());
     else if (planning) parts.push(...planner());
+    else if (!data.plan.length && data.guess && !off) parts.push(...suggested());
     else if (!data.plan.length) { planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true }; parts.push(...planner()); }
     else parts.push(...current());
     if (off && data) parts.push(h("p", { class: "off", role: "status" }, `${off === true ? "Your notes can't be reached right now." : off} This is from ${clockOf(new Date(seen))}. Memos still work and go through later.`));
@@ -97,6 +99,25 @@ export function home(root, { poke = () => {} } = {}) {
       plan,
     ].filter(Boolean);
   }
+
+  // ---- what today is probably for ----
+
+  function suggested() {
+    const g = data.guess;
+    const own = () => { planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true }; drawNow(true); now.querySelector(".planner input")?.focus(); };
+    if (g.rest) return [h("h1", { class: "long" }, "Nothing you have to do today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: own }, "Plan something anyway"))];
+    // Its question ends the line, so the buttons answer it.
+    const at = g.line.lastIndexOf(". ") + 1;
+    return [h("h1", { class: "long" }, g.line.slice(0, at)), h("p", { class: "ask" }, g.line.slice(at).trim(), g.free && h("span", {}, ` You're free until ${g.free}.`)),
+      h("div", { class: "acts" }, h("button", { class: "go", onclick: () => answer("yes") }, "Yes"), h("button", { onclick: () => answer("else", own) }, "Something else"))];
+  }
+  async function answer(what, then) {
+    const { key, kind } = data.guess;
+    try { const { plan } = await ask("POST", "/guess", { key, answer: what }); data = { ...data, plan, guess: what === "yes" && kind === "rest" ? { rest: true } : null }; }
+    catch (e) { await load(); return note(e.message); }
+    if (then) then(); else draw();
+  }
+
   // ---- studying ----
 
   const left = () => (data?.study?.paused ? data.study.left : (data?.study?.left ?? 0) - (Date.now() - studyAt));
@@ -240,8 +261,9 @@ export function home(root, { poke = () => {} } = {}) {
     drawNow();
     drawDay();
     drawSites();
-    wait.hidden = !data?.waiting;
-    wait.textContent = `${data?.waiting} waiting`;
+    wait.hidden = !data;
+    wait.textContent = data?.waiting ? `${data.waiting} in your Inbox` : "Inbox";
+    wait.classList.toggle("still", !data?.waiting);
     const n = (s) => (data?.jobs ?? []).filter((x) => x === s).length;
     const asks = n("needs-you"), over = n("finished") + n("failed"), busy = n("working") + n("waiting");
     jobs.hidden = !(asks || over || busy);
@@ -260,23 +282,7 @@ export function home(root, { poke = () => {} } = {}) {
   function close() { page.classList.remove("open"); before?.focus?.(); }
   const head = (title) => h("div", { class: "head" }, h("h2", {}, title), h("button", { onclick: close }, "Close"));
 
-  async function openInbox() {
-    let cards;
-    try { ({ cards } = await ask("GET", "/inbox")); } catch (e) { return note(e.message); }
-    const list = h("section", {});
-    const wrong = h("p", { class: "wrong", role: "status" });
-    function fill() {
-      list.replaceChildren(...(cards.length ? cards.map((c) => h("div", { class: "card" }, h("p", {}, c.words), h("div", {},
-        ["To-do", "Keep", "To read", "Away"].map((place) => h("button", { class: place === "Away" ? "quiet" : "plain", onclick: async (e) => {
-          e.target.disabled = true;
-          try { ({ cards } = await ask("POST", "/inbox", { card: c.rel, place })); wrong.textContent = ""; load(); } catch (x) { wrong.textContent = x.message; }
-          ease(fill);
-        } }, place === "Away" ? "Put away" : place))))) : [h("p", {}, "Everything has a place.")]));
-    }
-    fill();
-    show(head("Waiting for a place"), wrong, list);
-    panel.querySelector("button").focus();
-  }
+  const openInbox = () => inboxSheet({ show, head, panel, changed: load, failed: note });
 
   let jobsOpen = 0;
   async function openJobs() {

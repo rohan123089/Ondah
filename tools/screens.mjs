@@ -52,6 +52,8 @@ async function open(where, scheme = "light", size = { width: 1440, height: 900 }
 const shot = async (p, name) => { await p.waitForTimeout(450); if (out) await p.screenshot({ path: path.join(out, `${name}.png`) }); };
 
 const p = await open("/");
+await p.getByRole("button", { name: "Something else" }).waitFor(); await shot(p, "0-suggestion");
+await p.getByRole("button", { name: "Something else" }).click();
 await p.getByText("What comes first today?").waitFor();
 assert.equal(new URL(p.url()).hash, "", "the key leaves the address bar");
 await shot(p, "1-first-start");
@@ -127,12 +129,24 @@ await shot(p, "4-memo-check");
 const [cal] = await Promise.all([p.context().waitForEvent("page"), p.locator(".memo-check .go").click()]);
 assert.match(cal.url(), /calendar\.google\.com/); await cal.close();
 await p.getByText("4 things sorted").waitFor();
-await p.getByRole("button", { name: "2 waiting" }).click();
-await p.getByText("Waiting for a place").waitFor();
+await p.getByRole("button", { name: "2 in your Inbox" }).click();
+await p.getByRole("heading", { name: "Inbox" }).waitFor();
 await shot(p, "5-waiting");
-await p.locator(".card").first().getByRole("button", { name: "Keep" }).click();
-await p.waitForTimeout(300);
+const dots = p.locator(".card").filter({ has: p.locator("textarea") }).first();
+await dots.getByRole("textbox").fill("Dots breathing, buy a frame");
+await dots.getByRole("button", { name: "Keep" }).click();
+await p.getByPlaceholder("Find a note to add it to").fill("groc");
+await p.getByRole("button", { name: "Groceries" }).waitFor(); await shot(p, "5b-keep");
+await p.getByRole("button", { name: "Groceries" }).click(); await p.getByText("Added to Groceries").last().waitFor();
+assert.match(get("Keep/g.md"), /- \[ ] Dots breathing, buy a frame/);
 assert.equal(await p.locator(".card").count(), 1);
+await p.locator(".did").getByRole("button", { name: "Undo" }).click(); await p.getByText("Undone").waitFor();
+assert.doesNotMatch(get("Keep/g.md"), /Dots/); await p.waitForTimeout(400); assert.equal(await p.locator(".card").count(), 2);
+await p.locator(".card").first().getByRole("button", { name: "Delete" }).click(); await p.getByText("Deleted").waitFor(); await p.waitForTimeout(400);
+await p.getByRole("button", { name: /^To-do/ }).filter({ has: p.locator("small") }).click(); await p.waitForTimeout(300); await p.locator(".went:not(.all)").first().click(); await p.waitForTimeout(300); await shot(p, "5c-sorted");
+await p.getByRole("button", { name: "Back to New" }).click(); await p.getByText("Back in your Inbox").waitFor(); await p.waitForTimeout(400);
+assert.equal(await p.locator(".card").count(), 2);
+await p.locator(".did").getByRole("button", { name: "Undo" }).click(); await p.getByText("Undone").waitFor(); await p.waitForTimeout(400);
 await p.getByRole("button", { name: "Close" }).click();
 
 // The plan changed on the phone: nothing is overwritten.
@@ -154,6 +168,7 @@ await p.getByText("Your notes can't be reached right now.").waitFor({ state: "de
 assert.equal(get("Todo/To-do.md").match(/Buy batteries/g).length, 1);
 
 const night = await open("/", "dark");
+await night.getByRole("button", { name: /Inbox$/ }).click(); await night.getByRole("heading", { name: "Inbox" }).waitFor(); await shot(night, "5d-inbox-night"); await night.getByRole("button", { name: "Close" }).click();
 await night.getByRole("heading", { name: "Call home" }).waitFor(); await shot(night, "6-home-night");
 const small = await open("/", "light", { width: 1280, height: 640 });
 await small.getByRole("heading", { name: "Call home" }).waitFor(); await shot(small, "7-small-screen");

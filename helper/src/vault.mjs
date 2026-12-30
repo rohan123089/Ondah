@@ -5,9 +5,12 @@ import path from "node:path";
 import crypto from "node:crypto";
 import * as K from "./kula.mjs";
 import { message, tagged, todo, todoLine, toNote } from "./memo.mjs";
+import { known, spelled, suggest } from "./labels.mjs";
+import merge from "./kula-sync/merge3.cjs";
 
 /** Folders it may write in. Everything else is never touched. */
 const MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/"];
+const PLACES = ["To-do", "To read", "Keep", "Calendar"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Something the person can understand and act on. */
@@ -19,6 +22,9 @@ export class Vault {
   #root;
   #turn = Promise.resolve();
   #notes = new Map();
+  /** What the change being made did to each note, and the last few changes, so they can be taken back. */
+  #log = null;
+  #undo = new Map();
 
   constructor(root, device = "laptop") { this.#root = path.resolve(root); this.device = device; }
 
@@ -73,7 +79,8 @@ export class Vault {
       const now = await this.read(rel);
       const next = change(now);
       if (next === null) return false;
-      if (next === now || (await this.#put(rel, next, now))) return true;
+      if (next === now) return true;
+      if (await this.#put(rel, next, now)) { this.#log?.push({ rel, before: now, after: next }); return true; }
     }
     throw new Problem("That note keeps changing somewhere else. Try again in a moment.");
   }
@@ -81,7 +88,7 @@ export class Vault {
   async #create(rel, text) {
     for (let n = 1; n < 100; n++) {
       const to = n === 1 ? rel : rel.replace(/\.md$/, `-${n}.md`);
-      if ((await this.read(to)) === null && (await this.#put(to, text, null))) return to;
+      if ((await this.read(to)) === null && (await this.#put(to, text, null))) { this.#log?.push({ rel: to, before: null, after: text }); return to; }
     }
     throw new Problem("Couldn't make a new note.");
   }
@@ -185,22 +192,100 @@ export class Vault {
     if (card.to === "Keep" && !card.into) await this.#change(`Keep/${path.posix.basename(card.rel)}`, (t) => t && K.setFields(t, { archived: "true" }));
   }
 
-  /** Cards still waiting for a place, newest first. */
-  async waiting() {
-    const names = (await this.#list("Inbox")).sort().reverse().slice(0, 300);
+  // ---- the Inbox ----
+
+  async #cards(most = 300) {
+    const names = (await this.#list("Inbox")).sort().reverse().slice(0, most);
     const cards = await Promise.all(names.map(async (n) => K.readCard(`Inbox/${n}`, (await this.read(`Inbox/${n}`)) ?? "---\nstatus: archived\n---\n")));
-    return cards.filter((c) => c && !c.to).map(({ rel, words, created }) => ({ rel, words: words.slice(0, 600), created }));
+    return cards.filter(Boolean);
+  }
+  /** Cards still waiting for a place, newest first. */
+  async waiting() { return (await this.#cards()).filter((c) => !c.to).map(({ rel, words, created }) => ({ rel, words, created })); }
+
+  /** What needs a place, what went where in the last week, and the notes in Keep something can be added to. */
+  async inbox(now = new Date()) {
+    const today = K.isoDay(now), from = K.addDays(today, -7);
+    const [cards, notes, todos] = [await this.#cards(), await this.notes(), await this.todos()];
+    const open = new Set(todos.map((t) => t.title)), names = new Map(notes.map((n) => [n.rel, n.name]));
+    const tag = (c) => {
+      if (c.to === "Keep") return names.get(c.into) ?? "";
+      if (c.to !== "To-do" || !c.line) return "";
+      const t = K.parseTask(c.line.replace(/^- \[ ] /, ""));
+      return open.has(t.title) ? K.dayLabel(t.due, today) : "Done";
+    };
+    return {
+      cards: cards.filter((c) => !c.to).map((c) => ({ rel: c.rel, words: c.words, created: c.created, labels: suggest(c.words, notes) })),
+      sorted: cards.filter((c) => c.to && c.created.slice(0, 10) >= from).slice(0, 60).map((c) => ({ rel: c.rel, words: c.words.slice(0, 600), to: c.to, tag: tag(c) })),
+      notes: notes.filter((n) => n.name).map(({ rel, name }) => ({ rel, name })),
+    };
   }
 
-  /** Sends a waiting card on, or puts it away. */
-  sort(rel, place, now = new Date()) {
+  /**
+   * Sends a card to a place, also one that already went somewhere: it is taken out of there first. "Inbox" brings it back and
+   * "Away" deletes it. [words] are the card's own, put right. Everything it did can be taken back with the number it gives.
+   */
+  sort(rel, place, { now = new Date(), ready = [], into = "", words = "", labels = [] } = {}) {
     return this.#alone(async () => {
-      const card = await this.#card(rel);
-      if (card.to) throw new Problem("That already has a place.");
-      if (place === "Away") return void (await this.#change(rel, (t) => t && K.cardLetGo(t)));
-      if (!["To-do", "To read", "Keep"].includes(place)) throw new Problem("Pick To-do, To read or Keep.", 400);
-      const sent = await this.#sendOn(rel, place, card.words, K.isoDay(now));
-      await this.#change(rel, (t) => t && K.cardSent(t, sent.to, sent.line, sent.into, now));
+      let card = await this.#card(rel);
+      if (![...PLACES, "Inbox", "Away", ...ready].includes(place)) throw new Problem("Pick a place for it.", 400);
+      const note = into ? (await this.notes()).find((n) => n.rel === into) : null;
+      if (into && !note) throw new Problem("That note is no longer in Keep.");
+      if (card.to === place && (!into || card.into === into)) throw new Problem("It is already there.");
+      const log = (this.#log = []);
+      let left = "";
+      try {
+        if (card.to) {
+          // Deleting a card leaves what was finished or changed since. Moving it must not make a second one.
+          try { await this.#takeBack(card); } catch (e) { if (place !== "Away" || !(e instanceof Problem)) throw e; left = card.to; }
+          if (place !== "Away") await this.#change(rel, (t) => t && K.cardWaiting(t));
+        }
+        if (place === "Away") await this.#change(rel, (t) => t && K.cardLetGo(t));
+        else if (place !== "Inbox") {
+          const said = String(words).trim().slice(0, 20_000);
+          if (said && !card.to && said !== card.words) { await this.#change(rel, (t) => t && K.cardReworded(t, said)); card = await this.#card(rel); }
+          const names = known(await this.notes());
+          if (place === "Keep" && !note && labels.length) await this.#change(rel, (t) => t && K.cardLabelled(t, [...new Set(labels.slice(0, 8).map((l) => spelled(String(l).slice(0, 40), names)).filter(Boolean))]));
+          const sent = await this.#sendOn(rel, place, card.words, K.isoDay(now), note);
+          await this.#change(rel, (t) => t && K.cardSent(t, sent.to, sent.line, sent.into, now));
+        }
+      } catch (e) {
+        // Halfway is worse than not at all.
+        this.#log = null;
+        await this.#back(log).catch(console.error);
+        throw e;
+      } finally { this.#log = null; }
+      const id = crypto.randomUUID();
+      this.#undo.set(id, log);
+      if (this.#undo.size > 20) this.#undo.delete(this.#undo.keys().next().value);
+      return { undo: id, left, words: card.words };
+    });
+  }
+
+  /** Puts every note back as it was, keeping what others changed in it meanwhile. */
+  async #back(log) {
+    const next = [];
+    // First all of it is worked out, so either everything goes back or nothing does.
+    const texts = new Map();
+    for (const { rel, before, after } of [...log].reverse()) {
+      const now = texts.has(rel) ? texts.get(rel) : await this.read(rel);
+      let to = null;
+      if (now === null) to = null;
+      // A note that was made is put away, never deleted. A job may be under way by now, and is stopped.
+      else if (before === null) to = rel.startsWith(`${K.TASKS}/`) ? K.setFields(now, { status: "archived" }) : now !== after ? null : rel.startsWith("Keep/") ? K.setFields(now, { archived: "true" }) : now.slice(0, now.length - K.split(now).body.length);
+      else if (now === after) to = before;
+      else to = merge.merge3(after, before, now);
+      if (to === null) throw new Problem("Something changed there since, so it can't be undone.");
+      texts.set(rel, to);
+      if (!next.some((n) => n.rel === rel)) next.push({ rel, now: await this.read(rel) });
+    }
+    for (const { rel, now } of next) if (texts.get(rel) !== now && !(await this.#put(rel, texts.get(rel), now))) throw new Problem("Something changed there just now. Try once more.");
+  }
+  takeBack(id) {
+    return this.#alone(async () => {
+      const log = this.#undo.get(id);
+      if (!log) throw new Problem("That can't be undone any more.");
+      await this.#back(log);
+      this.#undo.delete(id);
     });
   }
 

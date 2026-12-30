@@ -16,9 +16,9 @@ var __commonJS = (cb, mod) => function __require2() {
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
-    for (let key of __getOwnPropNames(from))
-      if (!__hasOwnProp.call(to, key) && key !== except)
-        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    for (let key2 of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key2) && key2 !== except)
+        __defProp(to, key2, { get: () => from[key2], enumerable: !(desc = __getOwnPropDesc(from, key2)) || desc.enumerable });
   }
   return to;
 };
@@ -30,27 +30,6 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
   mod
 ));
-
-// helper/src/kula-sync/seal.cjs
-var require_seal = __commonJS({
-  "helper/src/kula-sync/seal.cjs"(exports, module) {
-    var crypto5 = __require("node:crypto");
-    function seal(key, data, aad = "") {
-      const iv = crypto5.randomBytes(12);
-      const c = crypto5.createCipheriv("aes-256-gcm", key, iv);
-      c.setAAD(Buffer.from(String(aad)));
-      const ct = Buffer.concat([c.update(data), c.final()]);
-      return Buffer.concat([iv, ct, c.getAuthTag()]);
-    }
-    function open(key, sealed, aad = "") {
-      const d = crypto5.createDecipheriv("aes-256-gcm", key, sealed.subarray(0, 12));
-      d.setAAD(Buffer.from(String(aad)));
-      d.setAuthTag(sealed.subarray(sealed.length - 16));
-      return Buffer.concat([d.update(sealed.subarray(12, sealed.length - 16)), d.final()]);
-    }
-    module.exports = { seal, open };
-  }
-});
 
 // helper/src/kula-sync/merge3.cjs
 var require_merge3 = __commonJS({
@@ -112,11 +91,32 @@ var require_merge3 = __commonJS({
   }
 });
 
+// helper/src/kula-sync/seal.cjs
+var require_seal = __commonJS({
+  "helper/src/kula-sync/seal.cjs"(exports, module) {
+    var crypto5 = __require("node:crypto");
+    function seal(key2, data, aad = "") {
+      const iv = crypto5.randomBytes(12);
+      const c = crypto5.createCipheriv("aes-256-gcm", key2, iv);
+      c.setAAD(Buffer.from(String(aad)));
+      const ct = Buffer.concat([c.update(data), c.final()]);
+      return Buffer.concat([iv, ct, c.getAuthTag()]);
+    }
+    function open(key2, sealed, aad = "") {
+      const d = crypto5.createDecipheriv("aes-256-gcm", key2, sealed.subarray(0, 12));
+      d.setAAD(Buffer.from(String(aad)));
+      d.setAuthTag(sealed.subarray(sealed.length - 16));
+      return Buffer.concat([d.update(sealed.subarray(12, sealed.length - 16)), d.final()]);
+    }
+    module.exports = { seal, open };
+  }
+});
+
 // helper/src/kula-sync/cardSync.cjs
 var require_cardSync = __commonJS({
   "helper/src/kula-sync/cardSync.cjs"(exports, module) {
     var crypto5 = __require("node:crypto");
-    var fs12 = __require("node:fs");
+    var fs13 = __require("node:fs");
     var path13 = __require("node:path");
     var { seal, open } = require_seal();
     var { merge3 } = require_merge3();
@@ -178,7 +178,7 @@ var require_cardSync = __commonJS({
       const walk = (dirAbs, relDir) => {
         let ents = [];
         try {
-          ents = fs12.readdirSync(dirAbs, { withFileTypes: true });
+          ents = fs13.readdirSync(dirAbs, { withFileTypes: true });
         } catch {
           return;
         }
@@ -192,7 +192,7 @@ var require_cardSync = __commonJS({
           const abs = path13.join(dirAbs, e.name);
           let st;
           try {
-            st = fs12.statSync(abs);
+            st = fs13.statSync(abs);
           } catch {
             continue;
           }
@@ -232,13 +232,13 @@ var require_cardSync = __commonJS({
       throw new Error("Eight devices already use this online copy.");
     }
     function writeAtomic(abs, buf, mtime) {
-      fs12.mkdirSync(path13.dirname(abs), { recursive: true });
+      fs13.mkdirSync(path13.dirname(abs), { recursive: true });
       const tmp = `${abs}.kula-sync-${process.pid}.tmp`;
-      fs12.writeFileSync(tmp, buf);
-      fs12.renameSync(tmp, abs);
+      fs13.writeFileSync(tmp, buf);
+      fs13.renameSync(tmp, abs);
       if (mtime) {
         try {
-          fs12.utimesSync(abs, mtime / 1e3, mtime / 1e3);
+          fs13.utimesSync(abs, mtime / 1e3, mtime / 1e3);
         } catch {
         }
       }
@@ -246,8 +246,8 @@ var require_cardSync = __commonJS({
     function stash(root, sub, rel, buf, now) {
       const stamp = new Date(now).toISOString().replace(/[:.]/g, "-");
       const abs = path13.join(root, "_Quarantine", sub, `${stamp}__${rel.replace(/\//g, "__")}`);
-      fs12.mkdirSync(path13.dirname(abs), { recursive: true });
-      fs12.writeFileSync(abs, buf);
+      fs13.mkdirSync(path13.dirname(abs), { recursive: true });
+      fs13.writeFileSync(abs, buf);
     }
     async function runCardSync({ root, client, keys, state, readable = [], now = Date.now() }) {
       const st = state;
@@ -264,7 +264,7 @@ var require_cardSync = __commonJS({
       const local = {};
       for (const [rel, f] of Object.entries(found2)) {
         const c = st.shaCache[rel];
-        const sha = c && c.mtime === f.mtime && c.size === f.size ? c.sha : sha256(fs12.readFileSync(f.abs));
+        const sha = c && c.mtime === f.mtime && c.size === f.size ? c.sha : sha256(fs13.readFileSync(f.abs));
         st.shaCache[rel] = { sha, mtime: f.mtime, size: f.size };
         local[rel] = { sha, mtime: f.mtime, size: f.size, abs: f.abs };
       }
@@ -289,7 +289,7 @@ var require_cardSync = __commonJS({
       const untouched = (rel) => {
         const L = local[rel];
         try {
-          return L ? sha256(fs12.readFileSync(L.abs)) === L.sha : !fs12.existsSync(path13.join(root, rel));
+          return L ? sha256(fs13.readFileSync(L.abs)) === L.sha : !fs13.existsSync(path13.join(root, rel));
         } catch {
           return false;
         }
@@ -301,13 +301,13 @@ var require_cardSync = __commonJS({
         const baseSha = ours.find((x) => x === R.sha || (R.hist || []).includes(x));
         const base = baseSha ? await fetchSha(baseSha).catch(() => null) : null;
         if (!base) return null;
-        const mineText = fs12.readFileSync(L.abs, "utf8"), theirText = theirs.toString("utf8");
+        const mineText = fs13.readFileSync(L.abs, "utf8"), theirText = theirs.toString("utf8");
         return L.sha < R.sha ? merge3(base.toString("utf8"), mineText, theirText) : merge3(base.toString("utf8"), theirText, mineText);
       };
       const put = (rel, buf, mtime) => {
         const abs = path13.join(root, rel);
         writeAtomic(abs, buf, mtime);
-        const stt = fs12.statSync(abs);
+        const stt = fs13.statSync(abs);
         local[rel] = { sha: sha256(buf), mtime: Math.round(stt.mtimeMs), size: buf.length, abs };
         st.shaCache[rel] = { sha: local[rel].sha, mtime: local[rel].mtime, size: buf.length };
         st.mine[rel] = local[rel].sha;
@@ -341,7 +341,7 @@ var require_cardSync = __commonJS({
         res.conflicts++;
         history[c.rel] = joinHist(c.remoteWins ? R.sha : L.sha, both);
         if (c.remoteWins) {
-          stash(root, "sync-conflicts", c.rel, fs12.readFileSync(L.abs), now);
+          stash(root, "sync-conflicts", c.rel, fs13.readFileSync(L.abs), now);
           put(c.rel, buf, R.mtime);
           res.changed.push(c.rel);
           stampOf[c.rel] = R.mtime;
@@ -352,8 +352,8 @@ var require_cardSync = __commonJS({
       }
       for (const rel of p.dropLocal) {
         if (!untouched(rel)) continue;
-        stash(root, "sync-deleted", rel, fs12.readFileSync(local[rel].abs), now);
-        fs12.unlinkSync(local[rel].abs);
+        stash(root, "sync-deleted", rel, fs13.readFileSync(local[rel].abs), now);
+        fs13.unlinkSync(local[rel].abs);
         delete local[rel];
         delete st.mine[rel];
         delete st.shaCache[rel];
@@ -396,7 +396,7 @@ var require_cardSync = __commonJS({
       for (const [rel, e] of Object.entries(files)) {
         if (e.gone || st.uploaded[e.sha]) continue;
         const id = fileId(keys, e.sha);
-        const buf = fs12.readFileSync(local[rel].abs);
+        const buf = fs13.readFileSync(local[rel].abs);
         if (sha256(buf) !== e.sha) {
           delete files[rel];
           continue;
@@ -417,15 +417,15 @@ var require_cardSync = __commonJS({
     }
     function loadState(file) {
       try {
-        return { ...empty(), ...JSON.parse(fs12.readFileSync(file, "utf8")) };
+        return { ...empty(), ...JSON.parse(fs13.readFileSync(file, "utf8")) };
       } catch {
         return empty();
       }
     }
     function saveState(file, st) {
-      fs12.mkdirSync(path13.dirname(file), { recursive: true });
-      fs12.writeFileSync(file + ".tmp", JSON.stringify(st));
-      fs12.renameSync(file + ".tmp", file);
+      fs13.mkdirSync(path13.dirname(file), { recursive: true });
+      fs13.writeFileSync(file + ".tmp", JSON.stringify(st));
+      fs13.renameSync(file + ".tmp", file);
     }
     module.exports = { plan, mergeRemote, inScope, scanLocal, runCardSync, loadState, saveState, ledgerId, fileId, fileKey, SLOTS: SLOTS2, ROOTS, MAX_BYTES };
   }
@@ -563,7 +563,7 @@ var require_keys = __commonJS({
 });
 
 // helper/src/main.mjs
-import fs11 from "node:fs";
+import fs12 from "node:fs";
 import path12 from "node:path";
 import { spawn as spawn3 } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -1367,16 +1367,16 @@ var Period = class _Period {
         'Invalid string value: "' + str + '" must contain a "/" char.'
       );
     }
-    let options = {
+    let options2 = {
       start: Time.fromDateTimeString(parts[0], prop)
     };
     let end = parts[1];
     if (Duration.isValueString(end)) {
-      options.duration = Duration.fromString(end);
+      options2.duration = Duration.fromString(end);
     } else {
-      options.end = Time.fromDateTimeString(end, prop);
+      options2.end = Time.fromDateTimeString(end, prop);
     }
-    return new _Period(options);
+    return new _Period(options2);
   }
   /**
    * Creates a new {@link ICAL.Period} instance from the given data object.
@@ -2066,9 +2066,9 @@ var Time = class _Time {
    */
   fromData(aData, aZone) {
     if (aData) {
-      for (let [key, value] of Object.entries(aData)) {
-        if (key === "icaltype") continue;
-        this[key] = value;
+      for (let [key2, value] of Object.entries(aData)) {
+        if (key2 === "icaltype") continue;
+        this[key2] = value;
       }
     }
     if (aZone) {
@@ -3657,10 +3657,10 @@ function trunc(number) {
   return number < 0 ? Math.ceil(number) : Math.floor(number);
 }
 function extend(source, target) {
-  for (let key in source) {
-    let descr = Object.getOwnPropertyDescriptor(source, key);
-    if (descr && !Object.getOwnPropertyDescriptor(target, key)) {
-      Object.defineProperty(target, key, descr);
+  for (let key2 in source) {
+    let descr = Object.getOwnPropertyDescriptor(source, key2);
+    if (descr && !Object.getOwnPropertyDescriptor(target, key2)) {
+      Object.defineProperty(target, key2, descr);
     }
   }
   return target;
@@ -3687,11 +3687,11 @@ var UtcOffset = class _UtcOffset {
    * @return {Duration}         The created utc-offset instance
    */
   static fromString(aString) {
-    let options = {};
-    options.factor = aString[0] === "+" ? 1 : -1;
-    options.hours = strictParseInt(aString.slice(1, 3));
-    options.minutes = strictParseInt(aString.slice(4, 6));
-    return new _UtcOffset(options);
+    let options2 = {};
+    options2.factor = aString[0] === "+" ? 1 : -1;
+    options2.hours = strictParseInt(aString.slice(1, 3));
+    options2.minutes = strictParseInt(aString.slice(4, 6));
+    return new _UtcOffset(options2);
   }
   /**
    * Creates a new {@link ICAL.UtcOffset} instance from the passed seconds
@@ -3756,8 +3756,8 @@ var UtcOffset = class _UtcOffset {
    */
   fromData(aData) {
     if (aData) {
-      for (let [key, value] of Object.entries(aData)) {
-        this[key] = value;
+      for (let [key2, value] of Object.entries(aData)) {
+        this[key2] = value;
       }
     }
     this._normalize();
@@ -3994,8 +3994,8 @@ var RecurIterator = class _RecurIterator {
    *        from a previously constructed iterator. Initialization will not be
    *        repeated.
    */
-  constructor(options) {
-    this.fromData(options);
+  constructor(options2) {
+    this.fromData(options2);
   }
   /**
    * True when iteration is finished.
@@ -4065,27 +4065,27 @@ var RecurIterator = class _RecurIterator {
    *        from a previously constructed iterator. Initialization will not be
    *        repeated.
    */
-  fromData(options) {
-    this.rule = formatClassType(options.rule, Recur);
+  fromData(options2) {
+    this.rule = formatClassType(options2.rule, Recur);
     if (!this.rule) {
       throw new Error("iterator requires a (ICAL.Recur) rule");
     }
-    this.dtstart = formatClassType(options.dtstart, Time);
+    this.dtstart = formatClassType(options2.dtstart, Time);
     if (!this.dtstart) {
       throw new Error("iterator requires a (ICAL.Time) dtstart");
     }
-    if (options.by_data) {
-      this.by_data = options.by_data;
+    if (options2.by_data) {
+      this.by_data = options2.by_data;
     } else {
       this.by_data = clone(this.rule.parts, true);
     }
-    if (options.occurrence_number)
-      this.occurrence_number = options.occurrence_number;
-    this.days = options.days || [];
-    if (options.last) {
-      this.last = formatClassType(options.last, Time);
+    if (options2.occurrence_number)
+      this.occurrence_number = options2.occurrence_number;
+    this.days = options2.days || [];
+    if (options2.last) {
+      this.last = formatClassType(options2.last, Time);
     }
-    this.by_indices = options.by_indices;
+    this.by_indices = options2.by_indices;
     if (!this.by_indices) {
       this.by_indices = {
         "BYSECOND": 0,
@@ -4097,7 +4097,7 @@ var RecurIterator = class _RecurIterator {
         "BYMONTHDAY": 0
       };
     }
-    this.initialized = options.initialized || false;
+    this.initialized = options2.initialized || false;
     if (!this.initialized) {
       try {
         this.init();
@@ -5393,16 +5393,16 @@ var Recur = class _Recur {
    * @param {Array.<Number>=} data.bysetpos             The positionals for the BYSETPOS part
    */
   fromData(data) {
-    for (let key in data) {
-      let uckey = key.toUpperCase();
+    for (let key2 in data) {
+      let uckey = key2.toUpperCase();
       if (uckey in partDesign) {
-        if (Array.isArray(data[key])) {
-          this.parts[uckey] = data[key];
+        if (Array.isArray(data[key2])) {
+          this.parts[uckey] = data[key2];
         } else {
-          this.parts[uckey] = [data[key]];
+          this.parts[uckey] = [data[key2]];
         }
       } else {
-        this[key] = data[key];
+        this[key2] = data[key2];
       }
     }
     if (this.interval && typeof this.interval != "number") {
@@ -7412,10 +7412,10 @@ var RecurExpansion = class {
    * @param {Component=} options.component
    *        Component for expansion, required if not resuming.
    */
-  constructor(options) {
+  constructor(options2) {
     this.ruleDates = [];
     this.exDates = [];
-    this.fromData(options);
+    this.fromData(options2);
   }
   /**
    * True when iteration is fully completed.
@@ -7493,35 +7493,35 @@ var RecurExpansion = class {
    * @param {Component=} options.component
    *        Component for expansion, required if not resuming.
    */
-  fromData(options) {
-    let start = formatClassType(options.dtstart, Time);
+  fromData(options2) {
+    let start = formatClassType(options2.dtstart, Time);
     if (!start) {
       throw new Error(".dtstart (ICAL.Time) must be given");
     } else {
       this.dtstart = start;
     }
-    if (options.component) {
-      this._init(options.component);
+    if (options2.component) {
+      this._init(options2.component);
     } else {
-      this.last = formatClassType(options.last, Time) || start.clone();
-      if (!options.ruleIterators) {
+      this.last = formatClassType(options2.last, Time) || start.clone();
+      if (!options2.ruleIterators) {
         throw new Error(".ruleIterators or .component must be given");
       }
-      this.ruleIterators = options.ruleIterators.map(function(item) {
+      this.ruleIterators = options2.ruleIterators.map(function(item) {
         return formatClassType(item, RecurIterator);
       });
-      this.ruleDateInc = options.ruleDateInc;
-      this.exDateInc = options.exDateInc;
-      if (options.ruleDates) {
-        this.ruleDates = options.ruleDates.map((item) => formatClassType(item, Time));
+      this.ruleDateInc = options2.ruleDateInc;
+      this.exDateInc = options2.exDateInc;
+      if (options2.ruleDates) {
+        this.ruleDates = options2.ruleDates.map((item) => formatClassType(item, Time));
         this.ruleDate = this.ruleDates[this.ruleDateInc];
       }
-      if (options.exDates) {
-        this.exDates = options.exDates.map((item) => formatClassType(item, Time));
+      if (options2.exDates) {
+        this.exDates = options2.exDates.map((item) => formatClassType(item, Time));
         this.exDate = this.exDates[this.exDateInc];
       }
-      if (typeof options.complete !== "undefined") {
-        this.complete = options.complete;
+      if (typeof options2.complete !== "undefined") {
+        this.complete = options2.complete;
       }
     }
   }
@@ -7742,9 +7742,9 @@ var Event = class _Event {
    *            specified exceptions will automatically be set in relation of
    *            component's parent
    */
-  constructor(component, options) {
+  constructor(component, options2) {
     if (!(component instanceof Component)) {
-      options = component;
+      options2 = component;
       component = null;
     }
     if (component) {
@@ -7755,11 +7755,11 @@ var Event = class _Event {
     this._rangeExceptionCache = /* @__PURE__ */ Object.create(null);
     this.exceptions = /* @__PURE__ */ Object.create(null);
     this.rangeExceptions = [];
-    if (options && options.strictExceptions) {
-      this.strictExceptions = options.strictExceptions;
+    if (options2 && options2.strictExceptions) {
+      this.strictExceptions = options2.strictExceptions;
     }
-    if (options && options.exceptions) {
-      options.exceptions.forEach(this.relateException, this);
+    if (options2 && options2.exceptions) {
+      options2.exceptions.forEach(this.relateException, this);
     } else if (this.component.parent && !this.isRecurrenceException()) {
       this.component.parent.getAllSubcomponents("vevent").forEach(function(event) {
         if (event.hasProperty("recurrence-id")) {
@@ -8171,12 +8171,12 @@ var ComponentParser = class {
    * @param {Boolean} options.parseEvent        Whether events should be parsed
    * @param {Boolean} options.parseTimezeone    Whether timezones should be parsed
    */
-  constructor(options) {
-    if (typeof options === "undefined") {
-      options = {};
+  constructor(options2) {
+    if (typeof options2 === "undefined") {
+      options2 = {};
     }
-    for (let [key, value] of Object.entries(options)) {
-      this[key] = value;
+    for (let [key2, value] of Object.entries(options2)) {
+      this[key2] = value;
     }
   }
   /**
@@ -8352,6 +8352,13 @@ function parseWhen(input, today) {
   if (!isDay(make(year))) return "";
   return make(year) < today ? isDay(make(year + 1)) ? make(year + 1) : "" : make(year);
 }
+function dayLabel(due, today) {
+  if (!due) return "";
+  if (due === today) return "Today";
+  if (due === addDays(today, 1)) return "Tomorrow";
+  if (due === addDays(today, -1)) return "Yesterday";
+  return dayDate(due).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
+}
 var FM = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 function unquote(raw) {
   const v = raw.trim();
@@ -8365,8 +8372,8 @@ function split(text) {
   if (!m) return { fm, body: text };
   for (const line of m[1].split(/\r?\n/)) {
     const i = line.indexOf(":");
-    const key = line.slice(0, Math.max(i, 0)).trim();
-    if (i > 0 && /^[A-Za-z_][\w-]*$/.test(key)) fm[key] = unquote(line.slice(i + 1));
+    const key2 = line.slice(0, Math.max(i, 0)).trim();
+    if (i > 0 && /^[A-Za-z_][\w-]*$/.test(key2)) fm[key2] = unquote(line.slice(i + 1));
   }
   return { fm, body: text.slice(m[0].length) };
 }
@@ -8469,8 +8476,8 @@ function unwrap(url) {
 }
 function linkKey(address) {
   const url = unwrap(address);
-  const known = /^https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/i.exec(url)?.[1] ?? /^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/i.exec(url)?.[1] ?? /^https?:\/\/(?:www\.|m\.)?tiktok\.com\/@[\w.-]+\/video\/(\d+)/i.exec(url)?.[1];
-  if (known) return known;
+  const known2 = /^https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/i.exec(url)?.[1] ?? /^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/i.exec(url)?.[1] ?? /^https?:\/\/(?:www\.|m\.)?tiktok\.com\/@[\w.-]+\/video\/(\d+)/i.exec(url)?.[1];
+  if (known2) return known2;
   let clean = url.replace(TRACKING, "");
   if (!clean.includes("?")) clean = clean.replace("&", "?");
   return clean.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
@@ -8558,6 +8565,15 @@ var KINDS = { "To-do": "task", Keep: "keep", "To read": "read-later", Calendar: 
 var oneLine = (s) => s.replace(/\n/g, " \u23CE ");
 var spread = (s) => s.replace(/ ⏎ /g, "\n");
 var filedIn = (text, into) => into || "filed_in" in split(text).fm ? { filed_in: yamlValue(into) } : {};
+function cardReworded(text, words) {
+  const { fm, body } = split(text), said = words.replace(/\r\n/g, "\n").trim();
+  const files = body.split("\n").filter((l) => /^\s*!\[\[[^\]]+]]\s*$/.test(l) && !said.includes(l.trim()));
+  const out = `${text.slice(0, text.length - body.length)}
+${[said, ...files].join("\n")}
+`;
+  return "title" in fm ? setFields(out, { title: yamlValue(said.split("\n")[0].trim()) }) : out;
+}
+var cardLabelled = (text, labels) => setFields(text, { labels: `[${labels.map(yamlValue).join(", ")}]` });
 function cardSent(text, to, line, into = "", now = /* @__PURE__ */ new Date()) {
   const entry = `  - { to: ${to}, as: ${KINDS[to] ?? "sent"}, ts: ${yamlValue(isoTime(now))}, by: ondah }`;
   return setFields(appendRouted(text, entry), { status: "routed", filed_line: yamlValue(oneLine(line)), ...filedIn(text, into) });
@@ -8588,7 +8604,7 @@ function keepNote(rel, text) {
   if (fm.archived === "true" || fm.trashed === "true" || /^local/i.test(fm.privacy ?? "")) return null;
   const lines = body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const first = (lines.find((l) => !EMBED.test(l)) ?? "").replace(/^#+\s*/, "");
-  return { rel, name: ITEM.test(`${first} `) ? "" : first, list: fm.kind === "list" || lines.some((l) => ITEM.test(l)), rank: fm.rank ?? "" };
+  return { rel, name: ITEM.test(`${first} `) ? "" : first, list: fm.kind === "list" || lines.some((l) => ITEM.test(l)), rank: fm.rank ?? "", labels: parseList(fm.labels), words: body.slice(0, 4e3) };
 }
 var asWords = (w) => {
   const l = w.trim().split("\n").map((x) => x.trimEnd());
@@ -8792,6 +8808,7 @@ function eventsIn(text, from, to) {
   }
   return out.sort((a, b) => a.start - b.start);
 }
+var nameIn = (text) => /^X-WR-CALNAME[^:\r\n]*:(.*(?:\r?\n[ \t].*)*)/m.exec(text)?.[1].replace(/\r?\n[ \t]/g, "").replace(/\\([,;\\])/g, "$1").trim() ?? "";
 var show = (e) => ({ title: e.title, allDay: e.allDay, day: isoDay(e.start), start: `${pad(e.start.getHours())}:${pad(e.start.getMinutes())}`, end: `${pad(e.end.getHours())}:${pad(e.end.getMinutes())}`, from: +e.start, to: +e.end });
 var Calendars = class {
   #kept = /* @__PURE__ */ new Map();
@@ -8815,17 +8832,20 @@ var Calendars = class {
     this.#kept.set(link, kept);
     return kept;
   }
-  /** Today's events, and the next one with [word] in its name. */
+  /** Today's events, the next one with [word] in its name, and what is coming in two weeks, with the name of its calendar. */
   async look(links, word, now = /* @__PURE__ */ new Date()) {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const events = /* @__PURE__ */ new Map();
+    const names = [];
     let problem2 = "";
     for (const c of await Promise.all(links.map((l) => this.#text(l, now)))) {
       problem2 ||= c.problem;
       if (!c.text) continue;
+      const source = nameIn(c.text);
+      names.push(source);
       try {
-        for (const e of eventsIn(c.text, start, new Date(+start + 120 * DAY))) events.set(e.id, e);
+        for (const e of eventsIn(c.text, start, new Date(+start + 120 * DAY))) events.set(e.id, { ...e, source });
       } catch {
         problem2 ||= "One calendar couldn't be read.";
       }
@@ -8833,7 +8853,13 @@ var Calendars = class {
     const all = [...events.values()].sort((a, b) => a.start - b.start);
     const exam = word ? all.find((e) => e.end > now && new RegExp(`(?<![\\p{L}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?(?![\\p{L}])`, "iu").test(e.title)) : null;
     const examDay = exam && new Date(exam.start.getFullYear(), exam.start.getMonth(), exam.start.getDate());
-    return { events: all.filter((e) => e.start < end).map(show), exam: exam ? { ...show(exam), days: Math.round((examDay - start) / DAY) } : null, problem: problem2 };
+    return {
+      events: all.filter((e) => e.start < end).map(show),
+      exam: exam ? { ...show(exam), days: Math.round((examDay - start) / DAY) } : null,
+      problem: problem2,
+      coming: all.filter((e) => e.start < new Date(+start + 15 * DAY)).map((e) => ({ ...show(e), source: e.source })),
+      names
+    };
   }
 };
 
@@ -8973,9 +8999,9 @@ function called(said) {
 function toNote(text, notes) {
   if (!notes.length) return null;
   const find = (said) => {
-    const key = called(said);
-    if (!key || ["todo", "todos"].includes(key.replace(/ /g, "")) && !/\b(?:keep|note)\b/i.test(said)) return null;
-    const same2 = notes.filter((n) => called(n.name) === key);
+    const key2 = called(said);
+    if (!key2 || ["todo", "todos"].includes(key2.replace(/ /g, "")) && !/\b(?:keep|note)\b/i.test(said)) return null;
+    const same2 = notes.filter((n) => called(n.name) === key2);
     return same2.length === 1 ? same2[0] : null;
   };
   const give = (note, what) => {
@@ -9073,8 +9099,69 @@ function tagged(text) {
   return { text: rest.replace(tag, "$1") || text.trim().replace(tag, "$1"), labels: labels.map((l) => cap(l.replace(/_/g, " "))) };
 }
 
+// helper/src/labels.mjs
+var SHARE = 0.6;
+var COMMON = new Set("the and for with that this from have has had was were are you your they them their will would could should can not but about into out then than when what where who how why all any some one two get got make need want just like also more new note notes list add put today tomorrow".split(" "));
+var MARKS = /* @__PURE__ */ new Set(["recipe", "place", "places", "article", "study", "idea", "liked", "let-go"]);
+var EVERYDAY = [
+  ["Shopping", /\b(?:buy|groceries|grocery|shop|shopping|costco|walmart|pick up (?:some|more))\b/i],
+  ["Clinic", /\b(?:clinic|patients?|preceptor|attending|rounds)\b/i],
+  ["Ideas", /\b(?:ideas?|what if|brainstorm|could build|app (?:for|that|to|where))\b/i],
+  ["Travel", /\b(?:flights?|hotel|airbnb|itinerary|packing|passport|layover|boarding)\b/i],
+  ["Money", /\b(?:rent|bills?|refund|invoice|budget|reimburse\w*|venmo)\b/i]
+];
+var stem = (w) => w.length > 4 && w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.length > 3 && !w.endsWith("ss") ? w.replace(/s$/, "") : w;
+var stems = (s) => new Set((s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter((w) => !COMMON.has(w) && !new RegExp("^\\p{N}+$", "u").test(w)).map(stem));
+var key = (label) => label.toLowerCase().split(/[ _-]/).filter(Boolean).map(stem).join(" ");
+function known(notes) {
+  const all = /* @__PURE__ */ new Map();
+  for (const l of notes.flatMap((n) => n.labels)) if (!MARKS.has(l)) {
+    const k = key(l);
+    all.set(k, [...all.get(k) ?? [], l]);
+  }
+  const most = (list) => {
+    const n = /* @__PURE__ */ new Map();
+    for (const l of list) n.set(l, (n.get(l) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1])[0][0];
+  };
+  return [...all.values()].sort((a, b) => b.length - a.length).map(most);
+}
+function suggest(words, notes, { have = [], most = 3 } = {}) {
+  const said = stems(words);
+  if (!said.size) return [];
+  const read = notes.map((n) => ({ words: stems(n.words), labels: new Set(n.labels.map(key)) }));
+  const names = known(notes), score = /* @__PURE__ */ new Map();
+  const count = new Map([...said].map((w) => [w, read.filter((n) => n.words.has(w))]));
+  for (const label of names) {
+    const k = key(label), own = stems(label);
+    if (own.size && [...own].every((w) => said.has(w))) score.set(label, 10);
+    let hits = 0, sum = 0;
+    for (const w of said) {
+      const all = count.get(w), its = all.filter((n) => n.labels.has(k)).length;
+      if (its > 0 && its >= all.length * SHARE) {
+        hits += its;
+        sum += its / all.length;
+      }
+    }
+    if (hits >= 2) score.set(label, (score.get(label) ?? 0) + sum);
+  }
+  for (const [name2, plain2] of EVERYDAY) {
+    if (!plain2.test(words)) continue;
+    const mine = names.find((l) => key(l) === key(name2));
+    score.set(mine ?? name2, (score.get(mine ?? name2) ?? 0) + (mine ? 2 : 0.5));
+  }
+  const on = new Set(have.map(key));
+  return [...score].filter(([l]) => !on.has(key(l))).sort((a, b) => b[1] - a[1]).slice(0, most).map(([l]) => l);
+}
+function spelled(label, names) {
+  const clean = label.replace(/[,[\]"#]/g, " ").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  return names.find((l) => key(l) === key(clean)) ?? clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
 // helper/src/vault.mjs
+var import_merge3 = __toESM(require_merge3(), 1);
 var MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/"];
+var PLACES2 = ["To-do", "To read", "Keep", "Calendar"];
 var wait = (ms) => new Promise((r) => setTimeout(r, ms));
 var Problem = class extends Error {
   constructor(words, status = 409) {
@@ -9086,6 +9173,9 @@ var Vault = class {
   #root;
   #turn = Promise.resolve();
   #notes = /* @__PURE__ */ new Map();
+  /** What the change being made did to each note, and the last few changes, so they can be taken back. */
+  #log = null;
+  #undo = /* @__PURE__ */ new Map();
   constructor(root, device = "laptop") {
     this.#root = path5.resolve(root);
     this.device = device;
@@ -9165,14 +9255,21 @@ var Vault = class {
       const now = await this.read(rel);
       const next = change(now);
       if (next === null) return false;
-      if (next === now || await this.#put(rel, next, now)) return true;
+      if (next === now) return true;
+      if (await this.#put(rel, next, now)) {
+        this.#log?.push({ rel, before: now, after: next });
+        return true;
+      }
     }
     throw new Problem("That note keeps changing somewhere else. Try again in a moment.");
   }
   async #create(rel, text) {
     for (let n = 1; n < 100; n++) {
       const to = n === 1 ? rel : rel.replace(/\.md$/, `-${n}.md`);
-      if (await this.read(to) === null && await this.#put(to, text, null)) return to;
+      if (await this.read(to) === null && await this.#put(to, text, null)) {
+        this.#log?.push({ rel: to, before: null, after: text });
+        return to;
+      }
     }
     throw new Problem("Couldn't make a new note.");
   }
@@ -9229,8 +9326,8 @@ var Vault = class {
       const today = isoDay(now);
       const keep = p.place === "Keep" && !p.into ? tagged(p.text) : { text: p.text, labels: [] };
       const card = await this.#create(cardPath(keep.text, this.device, now), cardText(keep.text, { source: "ondah-memo", labels: keep.labels, now }));
-      const known = ["To-do", "To read", "Keep", "Calendar", ...ready].includes(p.place);
-      if (p.unsure || !known) return { card, to: "" };
+      const known2 = ["To-do", "To read", "Keep", "Calendar", ...ready].includes(p.place);
+      if (p.unsure || !known2) return { card, to: "" };
       try {
         const sent = await this.#sendOn(card, p.place, keep.text, today, p.into);
         await this.#change(card, (t) => t && cardSent(t, sent.to, sent.line, sent.into, now));
@@ -9267,21 +9364,104 @@ var Vault = class {
     if (card.to === "Keep" && card.into && !await this.#change(card.into, (t) => t && noteWithout(t, spread(card.line)))) throw changed;
     if (card.to === "Keep" && !card.into) await this.#change(`Keep/${path5.posix.basename(card.rel)}`, (t) => t && setFields(t, { archived: "true" }));
   }
+  // ---- the Inbox ----
+  async #cards(most = 300) {
+    const names = (await this.#list("Inbox")).sort().reverse().slice(0, most);
+    const cards = await Promise.all(names.map(async (n) => readCard(`Inbox/${n}`, await this.read(`Inbox/${n}`) ?? "---\nstatus: archived\n---\n")));
+    return cards.filter(Boolean);
+  }
   /** Cards still waiting for a place, newest first. */
   async waiting() {
-    const names = (await this.#list("Inbox")).sort().reverse().slice(0, 300);
-    const cards = await Promise.all(names.map(async (n) => readCard(`Inbox/${n}`, await this.read(`Inbox/${n}`) ?? "---\nstatus: archived\n---\n")));
-    return cards.filter((c) => c && !c.to).map(({ rel, words, created }) => ({ rel, words: words.slice(0, 600), created }));
+    return (await this.#cards()).filter((c) => !c.to).map(({ rel, words, created }) => ({ rel, words, created }));
   }
-  /** Sends a waiting card on, or puts it away. */
-  sort(rel, place, now = /* @__PURE__ */ new Date()) {
+  /** What needs a place, what went where in the last week, and the notes in Keep something can be added to. */
+  async inbox(now = /* @__PURE__ */ new Date()) {
+    const today = isoDay(now), from = addDays(today, -7);
+    const [cards, notes, todos] = [await this.#cards(), await this.notes(), await this.todos()];
+    const open = new Set(todos.map((t) => t.title)), names = new Map(notes.map((n) => [n.rel, n.name]));
+    const tag = (c) => {
+      if (c.to === "Keep") return names.get(c.into) ?? "";
+      if (c.to !== "To-do" || !c.line) return "";
+      const t = parseTask(c.line.replace(/^- \[ ] /, ""));
+      return open.has(t.title) ? dayLabel(t.due, today) : "Done";
+    };
+    return {
+      cards: cards.filter((c) => !c.to).map((c) => ({ rel: c.rel, words: c.words, created: c.created, labels: suggest(c.words, notes) })),
+      sorted: cards.filter((c) => c.to && c.created.slice(0, 10) >= from).slice(0, 60).map((c) => ({ rel: c.rel, words: c.words.slice(0, 600), to: c.to, tag: tag(c) })),
+      notes: notes.filter((n) => n.name).map(({ rel, name: name2 }) => ({ rel, name: name2 }))
+    };
+  }
+  /**
+   * Sends a card to a place, also one that already went somewhere: it is taken out of there first. "Inbox" brings it back and
+   * "Away" deletes it. [words] are the card's own, put right. Everything it did can be taken back with the number it gives.
+   */
+  sort(rel, place, { now = /* @__PURE__ */ new Date(), ready = [], into = "", words = "", labels = [] } = {}) {
     return this.#alone(async () => {
-      const card = await this.#card(rel);
-      if (card.to) throw new Problem("That already has a place.");
-      if (place === "Away") return void await this.#change(rel, (t) => t && cardLetGo(t));
-      if (!["To-do", "To read", "Keep"].includes(place)) throw new Problem("Pick To-do, To read or Keep.", 400);
-      const sent = await this.#sendOn(rel, place, card.words, isoDay(now));
-      await this.#change(rel, (t) => t && cardSent(t, sent.to, sent.line, sent.into, now));
+      let card = await this.#card(rel);
+      if (![...PLACES2, "Inbox", "Away", ...ready].includes(place)) throw new Problem("Pick a place for it.", 400);
+      const note = into ? (await this.notes()).find((n) => n.rel === into) : null;
+      if (into && !note) throw new Problem("That note is no longer in Keep.");
+      if (card.to === place && (!into || card.into === into)) throw new Problem("It is already there.");
+      const log = this.#log = [];
+      let left = "";
+      try {
+        if (card.to) {
+          try {
+            await this.#takeBack(card);
+          } catch (e) {
+            if (place !== "Away" || !(e instanceof Problem)) throw e;
+            left = card.to;
+          }
+          if (place !== "Away") await this.#change(rel, (t) => t && cardWaiting(t));
+        }
+        if (place === "Away") await this.#change(rel, (t) => t && cardLetGo(t));
+        else if (place !== "Inbox") {
+          const said = String(words).trim().slice(0, 2e4);
+          if (said && !card.to && said !== card.words) {
+            await this.#change(rel, (t) => t && cardReworded(t, said));
+            card = await this.#card(rel);
+          }
+          const names = known(await this.notes());
+          if (place === "Keep" && !note && labels.length) await this.#change(rel, (t) => t && cardLabelled(t, [...new Set(labels.slice(0, 8).map((l) => spelled(String(l).slice(0, 40), names)).filter(Boolean))]));
+          const sent = await this.#sendOn(rel, place, card.words, isoDay(now), note);
+          await this.#change(rel, (t) => t && cardSent(t, sent.to, sent.line, sent.into, now));
+        }
+      } catch (e) {
+        this.#log = null;
+        await this.#back(log).catch(console.error);
+        throw e;
+      } finally {
+        this.#log = null;
+      }
+      const id = crypto.randomUUID();
+      this.#undo.set(id, log);
+      if (this.#undo.size > 20) this.#undo.delete(this.#undo.keys().next().value);
+      return { undo: id, left, words: card.words };
+    });
+  }
+  /** Puts every note back as it was, keeping what others changed in it meanwhile. */
+  async #back(log) {
+    const next = [];
+    const texts = /* @__PURE__ */ new Map();
+    for (const { rel, before, after } of [...log].reverse()) {
+      const now = texts.has(rel) ? texts.get(rel) : await this.read(rel);
+      let to = null;
+      if (now === null) to = null;
+      else if (before === null) to = rel.startsWith(`${TASKS}/`) ? setFields(now, { status: "archived" }) : now !== after ? null : rel.startsWith("Keep/") ? setFields(now, { archived: "true" }) : now.slice(0, now.length - split(now).body.length);
+      else if (now === after) to = before;
+      else to = import_merge3.default.merge3(after, before, now);
+      if (to === null) throw new Problem("Something changed there since, so it can't be undone.");
+      texts.set(rel, to);
+      if (!next.some((n) => n.rel === rel)) next.push({ rel, now: await this.read(rel) });
+    }
+    for (const { rel, now } of next) if (texts.get(rel) !== now && !await this.#put(rel, texts.get(rel), now)) throw new Problem("Something changed there just now. Try once more.");
+  }
+  takeBack(id) {
+    return this.#alone(async () => {
+      const log = this.#undo.get(id);
+      if (!log) throw new Problem("That can't be undone any more.");
+      await this.#back(log);
+      this.#undo.delete(id);
     });
   }
   // ---- jobs for Claude ----
@@ -9488,7 +9668,125 @@ function site({ name: name2 = "", url = "", study: study2 = false }) {
 // helper/src/server.mjs
 import http from "node:http";
 import crypto3 from "node:crypto";
+import fs10 from "node:fs/promises";
 import path10 from "node:path";
+
+// helper/src/guess.mjs
+var REST = "rest";
+var PRESSING = 75;
+var REST_WEIGHT = 68;
+var STALE_DAYS = 14;
+var SOON = 30 * 6e4;
+var LONG = 8 * 36e5;
+var EXAM = /\b(exams?|midterms?|finals|osces?|comlex|usmle|nbme|comat)\b/i;
+var QUIZ = /\bquiz(zes)?\b/i;
+var NOT_IT = /\b(eye|dental|vision|physical exam|placeholder|week|study|studying|prep|practice|lecture|review|results?|scores?|registration|register|fees?|sign[- ]?ups?|canceled|cancelled|no (exam|quiz|midterm)s?)\b/i;
+var ASSIGNMENT = /\bassignment\b/i;
+var EXAM_CALENDAR = /\b(assessments?|exams?|quizzes|tests)\b/i;
+var CANVAS = /\bcanvas\b/i;
+var MANY = /\b(osces|exams|quizzes|midterms|finals)$/i;
+var isExam = (t) => EXAM.test(t) && !NOT_IT.test(t);
+var isQuiz = (t) => QUIZ.test(t) && !isExam(t) && !NOT_IT.test(t);
+var assignmentName = (t) => t.trim().replace(/^assignment\s*-\s*/i, "").replace(/\s*\(Section\b.*\)/, "").replace(/\s{2,}/g, " ").trim();
+function sources(calendars) {
+  const names = (l) => l.map((c) => c.name.trim());
+  const mine = names(calendars.filter((c) => c.mine !== false));
+  const own = calendars.filter((c) => EXAM_CALENDAR.test(c.name));
+  const from = own.length ? names(own) : mine;
+  return { exams: from.length ? /* @__PURE__ */ new Set([...from, ...names(calendars.filter((c) => CANVAS.test(c.name)))]) : null, mine: mine.length ? new Set(mine) : null, hidden: own.length > 0 && own.every((c) => c.shown === false) };
+}
+var isMine = (i, from) => !from.mine || from.mine.has((i.source ?? "").trim());
+var hasExams = (i, from) => !from.exams || from.exams.has((i.source ?? "").trim());
+var fills = (i) => i.kind === "event" && !i.allDay && i.to > i.from && i.to - i.from <= LONG;
+var busy = (items, now) => items.some((i) => fills(i) && i.from <= +now + SOON && i.to > +now);
+var freeUntil = (items, now) => items.filter((i) => fills(i) && i.day === isoDay(now) && i.from > +now).sort((a, b) => a.from - b.from)[0]?.time ?? "";
+var NOON = (iso) => Date.parse(`${iso}T12:00:00Z`);
+var dayWords = (day2, today) => {
+  const l = dayLabel(day2, today);
+  return ["Today", "Tomorrow"].includes(l) ? l.toLowerCase() : l;
+};
+function options(all, now, { skipped = /* @__PURE__ */ new Set(), sawAll = true, from = { exams: null, mine: null, hidden: false }, clock: clock3 = (t) => t } = {}) {
+  const today = isoDay(now);
+  const away = (i) => Math.round((NOON(i.day) - NOON(today)) / 864e5);
+  const key2 = (kind, i) => `${kind}|${i.title.trim().toLowerCase()}|${i.day}`;
+  const ahead = (i) => i.allDay || i.from > +now;
+  const once = (list, by) => [...new Map(list.map((i) => [by(i), i]).reverse()).values()].reverse();
+  const assignments = once(all.filter((i) => i.kind === "event" && ASSIGNMENT.test(i.title) && (hasExams(i, from) || isMine(i, from)) && ahead(i)).map((i) => ({ ...i, title: assignmentName(i.title), kind: "todo", made: true })), (i) => `${i.title.toLowerCase()}|${i.day}`);
+  const tests = once(all.filter((i) => i.kind === "event" && !ASSIGNMENT.test(i.title) && hasExams(i, from) && (isExam(i.title) || isQuiz(i.title)) && ahead(i) && away(i) >= 0).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0), (i) => i.title.trim().toLowerCase());
+  const todos = [...all.filter((i) => i.kind === "todo" && i.day), ...assignments];
+  const out = [];
+  for (const t of tests) {
+    const d = away(t), quiz = isQuiz(t.title), title = t.title.trim(), be = MANY.test(title) ? "are" : "is";
+    if (quiz && d > 3) continue;
+    out.push({
+      key: key2("test", t),
+      kind: "test",
+      title,
+      weight: quiz ? d <= 1 ? 92 - d : 55 : d <= 3 ? 100 - d : d <= 7 ? 70 - d : 40 - d,
+      line: d === 0 ? `${title} ${be} today${t.time ? ` at ${clock3(t.time)}` : ""}. One last look?` : d === 1 ? `${title} ${be} tomorrow. Work on it?` : `${title} ${be} in ${d} days. Work on it?`
+    });
+  }
+  for (const t of todos) {
+    const d = away(t);
+    if (d > 3 || d < -STALE_DAYS) continue;
+    out.push({
+      key: key2("todo", t),
+      kind: "todo",
+      title: t.title,
+      weight: d === 0 ? 90 : d === 1 ? 75 : d > 1 ? 50 : d >= -3 ? 80 : 60,
+      line: d === 0 ? `${t.title} is due today. Start there?` : d === 1 ? `${t.title} is due tomorrow. Start on it?` : d > 1 ? `${t.title} is due in ${d} days. Start on it?` : d === -1 ? `${t.title} was due yesterday. Do it now?` : `${t.title} was due ${-d} days ago. Do it now?`
+    });
+  }
+  const evening = now.getHours() >= 18;
+  if (sawAll && !from.hidden && !out.some((o) => o.weight >= PRESSING) && (evening || !out.length)) {
+    const next = [...tests, ...todos.filter((t) => away(t) > 0)].sort((a, b) => a.day < b.day ? -1 : 1)[0];
+    const start = todos.some((t) => away(t) < 0) ? "Nothing is due today." : !next ? "Nothing is due in the next two weeks." : `Nothing is due until ${dayWords(next.day, today)}.`;
+    out.push({ key: REST, kind: REST, title: "Rest", line: `${start} ${evening ? "Take the evening off?" : "Take it easy today?"}`, weight: REST_WEIGHT });
+  }
+  return out.map((o) => skipped.has(o.key) && o.weight < PRESSING ? { ...o, weight: o.weight - 100 } : o).sort((a, b) => b.weight - a.weight);
+}
+function choose(all, offered) {
+  const best = all[0];
+  const before = all.find((o) => o.key === offered);
+  return !best ? null : !before ? best : best.weight >= PRESSING && before.weight < PRESSING ? best : before;
+}
+var Guesses = class {
+  #days = null;
+  constructor(file, fs13) {
+    this.file = file;
+    this.fs = fs13;
+  }
+  async #all() {
+    return this.#days ??= await this.fs.readFile(this.file, "utf8").then(JSON.parse).catch(() => ({}));
+  }
+  async #put(day2, value) {
+    const all = await this.#all();
+    this.#days = Object.fromEntries(Object.entries({ ...all, [day2]: value }).filter(([d]) => d >= addDays(day2, -3)));
+    await this.fs.writeFile(this.file, JSON.stringify(this.#days)).catch(console.error);
+  }
+  /** One suggestion, or null. [items] are events and to-dos, [calendars] their names. */
+  async today({ items, calendars, sawAll, now, clock: clock3 }) {
+    const day2 = isoDay(now), said = (await this.#all())[day2] ?? {};
+    if (said.answer === "yes" && said.key === REST) return { rest: true };
+    if (said.answer || now.getHours() >= 20 || now.getHours() < 5) return null;
+    const from = sources(calendars), mine = items.filter((i) => isMine(i, from));
+    if (busy(mine, now)) return null;
+    const all = await this.#all();
+    const skipped = new Set([1, 2].map((n) => all[addDays(day2, -n)]).filter((d) => d?.answer === "else").map((d) => d.key));
+    const pick = choose(options(items, now, { skipped, sawAll, from, clock: clock3 }), said.key);
+    if (!pick) return null;
+    if (pick.key !== said.key) await this.#put(day2, { key: pick.key, kind: pick.kind, title: pick.title });
+    const free = freeUntil(mine, now);
+    return { key: pick.key, kind: pick.kind, title: pick.title, line: pick.line, free: free && clock3(free) };
+  }
+  /** The words that go first in the plan, or "" for a rest or a no. Null when that is no longer the suggestion. */
+  async answer(day2, key2, answer2) {
+    const said = (await this.#all())[day2];
+    if (said?.key !== key2) return null;
+    await this.#put(day2, { ...said, answer: answer2 });
+    return answer2 !== "yes" || said.kind === REST ? "" : said.kind === "test" ? `Get ready for ${said.title}` : said.title;
+  }
+};
 
 // helper/src/study.mjs
 import fs7 from "node:fs/promises";
@@ -9499,10 +9797,10 @@ var Study = class {
   #file = path7.join(folder(), "study.json");
   #now = null;
   #turn = Promise.resolve();
-  constructor(settings2, blocker2, clock2 = () => /* @__PURE__ */ new Date()) {
+  constructor(settings2, blocker2, clock3 = () => /* @__PURE__ */ new Date()) {
     this.settings = settings2;
     this.blocker = blocker2;
-    this.clock = clock2;
+    this.clock = clock3;
   }
   /** After a restart nothing may stay blocked by mistake. */
   async load() {
@@ -9774,7 +10072,7 @@ var Tasks = class {
 // helper/src/server.mjs
 var OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 var LIMIT = 2e5;
-function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
+function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), guesses = new Guesses(path10.join(folder(), "suggested.json"), fs10), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
 } }, stop = () => {
 } } = {}) {
   let vault = null;
@@ -9798,13 +10096,28 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       const v = notes();
       const [plan, waiting, look] = await Promise.all([v.plan(day2), v.waiting(), calendars.look(settings2.all.calendars, settings2.all.examWord, now())]);
       const ideas = await v.ideas(day2);
+      const { coming, names, ...shown } = look;
+      let guess = null;
+      if (day2 === today && !plan.length && !study2.shown.on && !look.problem) {
+        const todos = (await v.todos()).filter((t) => t.due).map((t) => ({ kind: "todo", title: t.title, day: t.due }));
+        const events = coming.map((e) => ({ ...e, kind: "event", time: e.allDay ? "" : e.start }));
+        guess = await guesses.today({ items: [...events, ...todos], calendars: names.map((name2) => ({ name: name2 })), sawAll: names.length > 0, now: now(), clock: clock2 });
+      }
       const jobs = study2.shown.on ? [] : (await v.tasks()).map((t) => t.status);
       if (jobs.includes("waiting")) tasks.kick();
-      return { day: day2, today, plan, ideas, waiting: waiting.length, ...look, jobs, sync: sync2.shown, study: study2.shown, canBlock: blocker2.there, settings: settings2.shown };
+      return { day: day2, today, plan, ideas, waiting: waiting.length, ...shown, guess, jobs, sync: sync2.shown, study: study2.shown, canBlock: blocker2.there, settings: settings2.shown };
     },
     async "PUT /today"({ day: day2, items, was }) {
       if (!isDay(day2 ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
       return { plan: await notes().setPlan(day2, items, was) };
+    },
+    /** Yes puts it first in the plan. Anything else makes room for your own. */
+    async "POST /guess"({ key: key3, answer: answer2 }) {
+      if (typeof key3 !== "string" || !["yes", "else"].includes(answer2)) throw new Problem("Ondah doesn't know that.", 400);
+      const today = isoDay(now());
+      const first = await guesses.answer(today, key3, answer2);
+      if (first === null) throw new Problem("There is a newer suggestion now.");
+      return { plan: first ? await notes().setPlan(today, [{ text: first, slot: "first" }], []) : await notes().plan(today) };
     },
     /** Text comes back sorted into parts to check, unless it is one clear thing. Parts are saved as they are. */
     async "POST /memo"({ id, text, parts, late }) {
@@ -9822,9 +10135,9 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
         }
       }
       if (!Array.isArray(parts) || parts.length > 40) throw new Problem("That memo is too long.", 400);
-      const known = [...PLACES, ...AGENTS];
+      const known2 = [...PLACES, ...AGENTS];
       const clean = parts.filter((p) => String(p?.text ?? "").trim());
-      if (!clean.length || clean.some((p) => !known.includes(p.place))) throw new Problem("That memo can't be saved.", 400);
+      if (!clean.length || clean.some((p) => !known2.includes(p.place))) throw new Problem("That memo can't be saved.", 400);
       const names = clean.some((p) => p.into) ? await v.notes() : [];
       const work = (async () => {
         const filed = [];
@@ -9911,11 +10224,19 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       return { sync: sync2.shown };
     },
     async "GET /inbox"() {
-      return { cards: await notes().waiting() };
+      return { ...await notes().inbox(now()), ready: ready() };
     },
-    async "POST /inbox"({ card, place }) {
-      await notes().sort(String(card), place, now());
-      return { cards: await notes().waiting() };
+    async "POST /inbox"({ card, place, into, words, labels, undo }) {
+      const v = notes();
+      let did = {};
+      if (undo) await v.takeBack(String(undo));
+      else {
+        const r = await v.sort(String(card), place, { now: now(), ready: ready(), into: into ? String(into) : "", words: words ?? "", labels: Array.isArray(labels) ? labels : [] });
+        did = { undo: r.undo, ...r.left ? { left: r.left } : {}, ...place === "Calendar" ? { event: eventLink(todo(r.words, isoDay(now())), isoDay(now())) } : {} };
+      }
+      if (place === "Claude" || undo) tasks.kick();
+      await tasks.check?.();
+      return { ...did, ...await v.inbox(now()), ready: ready() };
     },
     async "PUT /settings"(want) {
       delete want.notes;
@@ -9923,10 +10244,10 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       return { settings: settings2.shown };
     }
   };
-  const key = Buffer.from(settings2.all.key);
+  const key2 = Buffer.from(settings2.all.key);
   const knows = (given) => {
     const g = Buffer.from(String(given ?? ""));
-    return g.length === key.length && crypto3.timingSafeEqual(g, key);
+    return g.length === key2.length && crypto3.timingSafeEqual(g, key2);
   };
   const server2 = http.createServer(async (req, res) => {
     const send = (status, body, type = "application/json; charset=utf-8") => {
@@ -9978,8 +10299,12 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
   server2.tasks = tasks;
   return server2;
 }
+var clock2 = (t) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
 function eventLink(t, today) {
-  const at = (day3, clock2) => `${day3.replaceAll("-", "")}T${clock2.replace(":", "")}00`;
+  const at = (day3, clock3) => `${day3.replaceAll("-", "")}T${clock3.replace(":", "")}00`;
   const [h, m] = (t.at || "12:00").split(":").map(Number);
   const start = new Date(2e3, 0, 1, h, m + 60);
   const late = start.getDate() !== 1;
@@ -9992,13 +10317,13 @@ function eventLink(t, today) {
 var import_cardSync = __toESM(require_cardSync(), 1);
 var import_client = __toESM(require_client(), 1);
 var import_keys = __toESM(require_keys(), 1);
-import fs10 from "node:fs";
+import fs11 from "node:fs";
 import path11 from "node:path";
 import os4 from "node:os";
 import crypto4 from "node:crypto";
 import { execFile as execFile3 } from "node:child_process";
 var EVERY2 = 6e4;
-var SOON = 700;
+var SOON2 = 700;
 function readCode(text) {
   const lines = String(text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const at = lines.findIndex((l) => l.toLowerCase() === "kula-cloud-v1");
@@ -10036,7 +10361,7 @@ function kulaState(home = process.env.APPDATA || path11.join(os4.homedir(), ".co
   for (const name2 of ["Kula", "chrome_like_offline_pdf_editor_with_ocr"]) {
     const file = path11.join(home, name2, "cloud-vault", "card-sync.json");
     try {
-      return { state: JSON.parse(fs10.readFileSync(file, "utf8")), at: Math.round(fs10.statSync(file).mtimeMs) };
+      return { state: JSON.parse(fs11.readFileSync(file, "utf8")), at: Math.round(fs11.statSync(file).mtimeMs) };
     } catch {
     }
   }
@@ -10084,7 +10409,7 @@ var Sync = class {
   async load() {
     let saved;
     try {
-      saved = JSON.parse(fs10.readFileSync(this.#file, "utf8"));
+      saved = JSON.parse(fs11.readFileSync(this.#file, "utf8"));
     } catch {
       return this;
     }
@@ -10121,9 +10446,9 @@ var Sync = class {
     const sealed = await this.locker.seal(text);
     await this.stop();
     const old = import_cardSync.default.loadState(this.#state), k = kula2?.state;
-    const known = k?.root ? { mine: k.mine ?? {}, seen: k.seen ?? {}, ledger: k.ledger ?? {} } : { mine: {}, seen: {}, ledger: {} };
-    import_cardSync.default.saveState(this.#state, { ...known, v: 2, uuid: old.uuid ?? crypto4.randomUUID(), slot: -1, uploaded: {}, shaCache: {}, root: this.#root });
-    fs10.writeFileSync(this.#file, JSON.stringify({ code: sealed }), { mode: 384 });
+    const known2 = k?.root ? { mine: k.mine ?? {}, seen: k.seen ?? {}, ledger: k.ledger ?? {} } : { mine: {}, seen: {}, ledger: {} };
+    import_cardSync.default.saveState(this.#state, { ...known2, v: 2, uuid: old.uuid ?? crypto4.randomUUID(), slot: -1, uploaded: {}, shaCache: {}, root: this.#root });
+    fs11.writeFileSync(this.#file, JSON.stringify({ code: sealed }), { mode: 384 });
     this.#code = code;
     this.#ok = 0;
     this.#error = "";
@@ -10136,7 +10461,7 @@ var Sync = class {
     this.#code = null;
     this.#error = "";
     this.#ok = 0;
-    fs10.rmSync(this.#file, { force: true });
+    fs11.rmSync(this.#file, { force: true });
   }
   #start() {
     this.#stopped = false;
@@ -10160,7 +10485,7 @@ var Sync = class {
   #watch() {
     for (const r of import_cardSync.default.ROOTS) {
       try {
-        const w = fs10.watch(path11.join(this.#root, r), { recursive: true }, (_, f) => {
+        const w = fs11.watch(path11.join(this.#root, r), { recursive: true }, (_, f) => {
           if (!f || import_cardSync.default.inScope(`${r}/${String(f).replaceAll("\\", "/")}`)) this.soon();
         });
         w.on("error", () => {
@@ -10177,7 +10502,7 @@ var Sync = class {
   soon() {
     if (!this.#code) return;
     clearTimeout(this.#soon);
-    this.#soon = setTimeout(() => this.now(), SOON);
+    this.#soon = setTimeout(() => this.now(), SOON2);
     this.#soon.unref?.();
   }
   now() {
@@ -10201,7 +10526,7 @@ var Sync = class {
         });
       }) };
       try {
-        if (!fs10.existsSync(root)) throw new Error("Stopping: your notes folder can't be found.");
+        if (!fs11.existsSync(root)) throw new Error("Stopping: your notes folder can't be found.");
         if (state.root && !same(state.root, root)) Object.assign(state, { mine: {}, seen: {}, ledger: {}, shaCache: {} });
         state.root = root;
         before = { mine: { ...state.mine }, seen: { ...state.seen } };
@@ -10209,8 +10534,8 @@ var Sync = class {
         this.#ok = Date.now();
         this.#error = "";
         try {
-          const s = JSON.parse(fs10.readFileSync(this.#file, "utf8"));
-          if (this.#ok - (s.ok ?? 0) > 10 * 6e4) fs10.writeFileSync(this.#file, JSON.stringify({ ...s, ok: this.#ok }), { mode: 384 });
+          const s = JSON.parse(fs11.readFileSync(this.#file, "utf8"));
+          if (this.#ok - (s.ok ?? 0) > 10 * 6e4) fs11.writeFileSync(this.#file, JSON.stringify({ ...s, ok: this.#ok }), { mode: 384 });
         } catch {
         }
       } catch (e) {
@@ -10235,10 +10560,10 @@ var here = path12.dirname(fileURLToPath(import.meta.url));
 var settings = await new Settings().load();
 function findNotes() {
   const synced = kulaState()?.state?.root;
-  if (synced && fs11.existsSync(synced)) return synced;
-  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs11.existsSync(path12.join(dir, f))).length >= 2;
+  if (synced && fs12.existsSync(synced)) return synced;
+  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs12.existsSync(path12.join(dir, f))).length >= 2;
   try {
-    const list = JSON.parse(fs11.readFileSync(path12.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
+    const list = JSON.parse(fs12.readFileSync(path12.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
     const found2 = Object.values(list.vaults ?? {}).map((v) => v.path).filter((p) => p && isOurs(p));
     return found2.length === 1 ? found2[0] : "";
   } catch {
@@ -10248,7 +10573,7 @@ function findNotes() {
 if (process.argv[2] === "--setup") {
   const given = process.argv[3] ?? "";
   const notes = given || settings.all.notes || findNotes();
-  if (notes && !(fs11.existsSync(notes) && fs11.statSync(notes).isDirectory())) {
+  if (notes && !(fs12.existsSync(notes) && fs12.statSync(notes).isDirectory())) {
     console.error(`There is no folder at ${notes}`);
     process.exit(2);
   }
@@ -10273,7 +10598,7 @@ var blocker = new Blocker();
 var study = await new Study(settings, blocker).load();
 var claude = new Claude({ folder: path12.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
 var sync = await new Sync(settings).load();
-var page = (name2) => fs11.readFileSync(path12.join(here, "pages", `${name2}.html`), "utf8");
+var page = (name2) => fs12.readFileSync(path12.join(here, "pages", `${name2}.html`), "utf8");
 var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);

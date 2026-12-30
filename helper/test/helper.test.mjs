@@ -68,7 +68,7 @@ test("what isn't clear, or is for an assistant that isn't set up, waits in the I
   await v.file({ text: "Dots breathing", place: "Keep", unsure: true }, { now });
   await v.file({ text: "Ask Claude to plan the page", place: "Claude" }, { now });
   assert.deepEqual((await v.waiting()).map((c) => c.words).sort(), ["Ask Claude to plan the page", "Dots breathing"]);
-  await v.sort((await v.waiting())[0].rel, "To-do", now);
+  await v.sort((await v.waiting())[0].rel, "To-do", { now });
   assert.equal((await v.waiting()).length, 1);
   assert.ok(!fs.existsSync(path.join(dir, "Keep")));
 });

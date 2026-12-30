@@ -61,6 +61,10 @@ There is no bar on top, and nothing takes room from your windows.
 
 ## Home and Memo
 
+- **What today is for:** when there is no plan yet, Home suggests one thing: a near exam, something due, or rest. **Yes** puts it
+  first in the day's plan, **Something else** lets you write your own. It asks once a day and stays quiet at night and during events.
+- **Inbox:** correct the words of a new memo and pick its place. Under **Sorted this week** you can move a memo, bring it back or
+  delete it. **Undo** takes back the last step, and never overwrites something your phone changed since.
 - **Your sites:** press **Change** beside them to add, rename, reorder or remove one.
 - **Your calendar:** in the same place, paste a calendar's private link. Ondah only reads from it.
 - **Memo:** press Ctrl+Alt+Space anywhere, type, press Enter. If another app already uses that
