@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const THEME = "@ondah/paper", BASE = "@default/theme";
-const WIDGETS = ["home", "memo", "study", "notes", "find", "windows"].map((w) => `@ondah/${w}`);
+const WIDGETS = ["home", "memo", "study", "notes", "find", "windows", "edge"].map((w) => `@ondah/${w}`);
+const BARS = { "@seelen/fancy-toolbar": { enabled: false }, "@seelen/weg": { enabled: true, hideMode: "Always" } };
 const read = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")); } catch (e) { if (e.code === "ENOENT") return null; throw e; } };
 function write(f, value) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(`${f}.new`, JSON.stringify(value, null, 2)); fs.renameSync(`${f}.new`, f); }
 
@@ -19,6 +20,11 @@ if (what === "on") {
   s.activeThemes = [BASE, THEME];
   s.seasonEvents = false;
   s.byWidget ??= {};
+  // Ondah has no bar on top and a dock of its own. Seelen's dock stays on, unseen and taking no space, so that Windows keeps its
+  // taskbar away. What was set before is remembered once, also when an older Ondah was already here.
+  const memo = read(memory) ?? {};
+  if (!memo.bars) write(memory, { ...memo, bars: Object.fromEntries(Object.entries(BARS).map(([w, set]) => [w, Object.fromEntries(Object.keys(set).map((k) => [k, s.byWidget[w]?.[k] ?? null]))])) });
+  for (const [w, set] of Object.entries(BARS)) s.byWidget[w] = { ...s.byWidget[w], ...set };
   for (const w of WIDGETS) s.byWidget[w] = { ...s.byWidget[w], enabled: true };
   write(file, s);
 } else if (what === "off") {
@@ -26,6 +32,10 @@ if (what === "on") {
   const before = (() => { try { return read(memory); } catch { return null; } })();
   s.activeThemes = before?.activeThemes?.length ? before.activeThemes : (s.activeThemes ?? [BASE]).filter((t) => t !== THEME);
   if (before) s.seasonEvents = before.seasonEvents;
+  for (const [w, was] of Object.entries(before?.bars ?? {})) for (const [k, v] of Object.entries(was)) {
+    if (!s.byWidget?.[w]) continue;
+    if (v === null) delete s.byWidget[w][k]; else s.byWidget[w][k] = v;
+  }
   for (const w of WIDGETS) delete s.byWidget?.[w];
   write(file, s);
   fs.rmSync(memory, { force: true });

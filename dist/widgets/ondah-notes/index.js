@@ -97,7 +97,7 @@ function stickyNotes(root, place) {
           const left = p.lines.filter((l) => l.done === false).length;
           return h("button", { class: `tab ${p.color}`, "aria-expanded": String(open === p.rel), onclick: () => turn2(p.rel) }, h("span", {}, p.title), left > 0 && h("small", {}, String(left)));
         }),
-        pins.length < 3 && h("button", { class: "tab new", "aria-label": "New sticky note", "aria-expanded": String(isNew()), onclick: () => turn2("new") }, "+")
+        (pins.length > 0 || place.alone) && pins.length < 3 && h("button", { class: "tab new", "aria-label": "New sticky note", "aria-expanded": String(isNew()), onclick: () => turn2("new") }, "+")
       ),
       ...card ? [note(card)] : isNew() ? [fresh()] : []
     );
@@ -107,6 +107,8 @@ function stickyNotes(root, place) {
       m?.setSelectionRange(at, at);
     }
     place.fit();
+    if (pins.length || open || place.alone) place.show();
+    else place.hide();
   }
   function note(p) {
     const more = h("input", { class: "more", value: line, oninput: () => {
@@ -190,7 +192,7 @@ function stickyNotes(root, place) {
     if (document.visibilityState === "visible") load();
   }, 3e4);
   draw(true);
-  load().then(() => place.show());
+  load();
   return { load, ask() {
     if (!open && pins.length < 3) turn2("new");
   } };
@@ -5891,8 +5893,8 @@ async function onTop(start, { at }) {
   async function put() {
     const { rect: r, scaleFactor, scale_factor } = primary(await invoke2(SeelenCommand.SystemGetMonitors));
     const scale = scaleFactor ?? scale_factor ?? 1;
-    const wide2 = at === "center" ? [(r.left + r.right) / 2, "Center"] : [r.left + 120 * scale, "Start"];
-    await widget.adjustAndSetPosition(Math.round(wide2[0]), Math.round(r.top + 30 * scale), wide2[1], "Start");
+    if (at === "corner") await widget.adjustAndSetPosition(Math.round(r.right - 40 * scale), Math.round(r.bottom), "End", "End");
+    else await widget.adjustAndSetPosition(Math.round(r.left + 120 * scale), Math.round(r.top), "Start", "Start");
   }
   const place = {
     poke,
@@ -5909,6 +5911,10 @@ async function onTop(start, { at }) {
       settle();
     },
     async typing(on) {
+      if (on) {
+        wanted = true;
+        await settle();
+      }
       await widget.window.setFocusable(on).catch(console.error);
       if (on) await widget.focus();
     }
@@ -5916,11 +5922,11 @@ async function onTop(start, { at }) {
   const screen = start(place);
   let wide = 0;
   new ResizeObserver(() => {
-    if (at === "center" && root.offsetWidth !== wide) {
+    if (at === "corner" && root.offsetWidth !== wide) {
       wide = root.offsetWidth;
       setTimeout(() => {
         if (there) put();
-      }, 80);
+      }, 20);
     }
   }).observe(root);
   widget.onTrigger(() => {

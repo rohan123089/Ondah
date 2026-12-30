@@ -12,9 +12,9 @@ fs.mkdirSync(at("dist/helper/pages"), { recursive: true });
 await build({ entryPoints: [at("helper/src/main.mjs")], outfile: at("dist/helper/helper.mjs"), bundle: true, platform: "node", format: "esm", target: "node20", banner: { js: 'import { createRequire as ondahRequire } from "node:module"; const require = ondahRequire(import.meta.url);' }, legalComments: "eof" });
 
 const fonts = read("theme/shared/_fonts.scss").replace(/^\/\/.*\n/, "");
-for (const name of ["home", "memo", "study", "notes", "find", "windows"]) {
+for (const name of ["home", "memo", "study", "notes", "find", "windows", "edge"]) {
   const css = `${fonts}\n${read("screens/base.css")}\n${read("screens", `${name}.css`)}`;
-  for (const where of name === "find" || name === "windows" ? ["seelen"] : ["seelen", "browser"]) {
+  for (const where of ["find", "windows", "edge"].includes(name) ? ["seelen"] : ["seelen", "browser"]) {
     const { outputFiles } = await build({
       entryPoints: [at("screens", `${name}-main.js`)], bundle: true, write: false, format: "esm", target: "chrome120", minify: where === "browser", legalComments: "eof",
       alias: { "seelen-place": at("screens", `place-${where}.js`) }, define: { IN_SEELEN: String(where === "seelen") },

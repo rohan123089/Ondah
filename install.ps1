@@ -10,7 +10,7 @@ $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $app = Join-Path $env:LOCALAPPDATA 'Ondah'
 $helper = Join-Path $app 'helper.mjs'
 
-$widgets = 'ondah-home', 'ondah-memo', 'ondah-study', 'ondah-notes', 'ondah-find', 'ondah-windows'
+$widgets = 'ondah-home', 'ondah-memo', 'ondah-study', 'ondah-notes', 'ondah-find', 'ondah-windows', 'ondah-edge'
 
 function Stop-Helper {
     # Only the helper this script started, found by its own file.
@@ -107,5 +107,5 @@ if (-not $up) { Write-Host "The helper did not start. To see why, run: node `"$h
 
 Write-Host "Ondah is on, with the notes in $($setup.notes)."
 if ($Quiet) { exit 0 }
-Write-Host 'Restart Seelen UI. In its settings, turn on the Ondah theme, then the widgets Ondah Home, Memo, Study, Sticky notes, Find and All windows.'
+Write-Host 'Restart Seelen UI. In its settings, turn on the Ondah theme, then the widgets Ondah Home, Memo, Study, Sticky notes, Find, All windows, and Dock and ink drop. Turn off the toolbar, and set the dock to hide always.'
 Write-Host "To see Home in a browser instead, run: node `"$helper`" --open"

@@ -1,8 +1,11 @@
 body { background: transparent; overflow: hidden; }
-#ondah { width: max-content; padding: 4px 16px 16px; }
-.bar { display: flex; align-items: center; gap: 2px; height: 42px; padding: 0 5px 0 16px; background: light-dark(#1f1b16, #3d352b); color: #f1eadb; border-radius: 8px; box-shadow: 0 6px 12px rgb(0 0 0 / 0.22); font-size: 14px; }
+#ondah { width: max-content; padding: 16px 6px 9px 16px; }
+.bar { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 4px; background: light-dark(#1f1b16, #3d352b); color: #f1eadb; border-radius: 8px; box-shadow: 0 6px 12px rgb(0 0 0 / 0.22); font-size: 14px; }
 .bar .task { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar b { min-width: 58px; margin: 0 8px 0 14px; font: 400 21px/1 var(--serif); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.bar b { min-width: 48px; margin: 0 6px; font: 400 18px/1 var(--serif); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+/* At rest only the clock. The rest opens when you point at it, and by itself when time is up. */
+.bar:not(:hover, :focus-within, .over) > :not(b) { display: none; }
+.bar:is(:hover, :focus-within, .over) { height: 42px; padding: 0 5px 0 16px; }
 .bar.still b, .bar.still .task { opacity: 0.6; }
 .bar button { min-height: 32px; padding: 0 11px; }
 .bar button:hover { background: rgb(241 234 219 / 0.13); }

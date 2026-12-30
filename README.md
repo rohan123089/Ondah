@@ -16,8 +16,8 @@ Seelen's own styles. None were taken on a real laptop yet.
 
 | Folder | What it is | Used from |
 |---|---|---|
-| `theme/` | The look of the top bar, dock, app menu, Alt+Tab, all windows and small panels | Stage 2 |
-| `screens/`, `widgets/` | Home, Memo, the study bar, sticky notes, Find, All windows and Claude's answers | Stages 3 to 6 |
+| `theme/` | The look of the app menu, Alt+Tab, all windows and small panels | Stage 2 |
+| `screens/`, `widgets/` | Home, Memo, the dock and ink drop, the study clock, sticky notes, Find, All windows and Claude's answers | Stages 3 to 6 |
 | `helper/` | The only part that touches your notes. Reachable from this laptop only | Stage 3 |
 | `dist/` | Home, Memo and the helper, built and ready to install | Stage 3 |
 | `chrome-theme/` | A dark ink band for Chrome and a paper new tab page | Stage 2 |
@@ -29,6 +29,7 @@ Seelen's own styles. None were taken on a real laptop yet.
 ## Put it on
 
 Open **Ondah-Setup.exe**. It has everything inside: Seelen UI, Ondah and the Node it runs on.
+Focuser, Handy and T3 Code are choices in Setup. T3 Code comes from the internet, the others are inside.
 
 1. Windows may say it protected your PC, because the file isn't signed. Choose **More info**, then **Run anyway**.
 2. Setup copies your `Inbox`, `Todo`, `Keep` and `Read` folders to `Ondah backup` in your user folder, installs
@@ -45,6 +46,18 @@ Two extras are still by hand: the [thin dark bar on every window](docs/title-bar
 Day and night follow the Windows light and dark setting.
 
 To make the Setup file yourself, see `setup/build.sh`. From this folder without Setup, `install.ps1` still works.
+
+## The dock and the ink drop
+
+There is no bar on top, and nothing takes room from your windows.
+
+- **The dock** is your apps by name. Point at the short line at the bottom of the screen. A dot means open, the orange line is
+  the app in front. Right-click a name to keep it, take it out, close it or quit it completely.
+- **The ink drop** in the bottom right corner spreads into the time, battery, Wi-Fi, Bluetooth, sound, brightness and messages.
+  It turns orange when the battery is low. **Hide the drop** hides it and the short line; the corner and the edge still answer.
+  Ctrl+Alt+Q opens it from the keyboard.
+- Both follow the mouse to your other screen, and step aside for anything that fills the screen.
+- Seelen's own dock stays on without showing. Windows brings its taskbar back when that dock is off.
 
 ## Home and Memo
 

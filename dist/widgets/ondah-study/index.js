@@ -94,7 +94,7 @@ function studyBar(root, place) {
     view = next;
     root.replaceChildren(...s.on ? [h(
       "section",
-      { class: `bar${s.paused ? " still" : ""}`, "aria-label": "Studying" },
+      { class: `bar${s.paused ? " still" : ""}${up ? " over" : ""}`, "aria-label": "Studying" },
       h("span", { class: "task", title: s.problem || s.task }, s.task),
       clock,
       h("button", { onclick: () => place.openMemo() }, "Memo"),
@@ -5845,8 +5845,8 @@ async function onTop(start, { at }) {
   async function put() {
     const { rect: r, scaleFactor, scale_factor } = primary(await invoke2(SeelenCommand.SystemGetMonitors));
     const scale = scaleFactor ?? scale_factor ?? 1;
-    const wide2 = at === "center" ? [(r.left + r.right) / 2, "Center"] : [r.left + 120 * scale, "Start"];
-    await widget.adjustAndSetPosition(Math.round(wide2[0]), Math.round(r.top + 30 * scale), wide2[1], "Start");
+    if (at === "corner") await widget.adjustAndSetPosition(Math.round(r.right - 40 * scale), Math.round(r.bottom), "End", "End");
+    else await widget.adjustAndSetPosition(Math.round(r.left + 120 * scale), Math.round(r.top), "Start", "Start");
   }
   const place = {
     poke,
@@ -5863,6 +5863,10 @@ async function onTop(start, { at }) {
       settle();
     },
     async typing(on) {
+      if (on) {
+        wanted = true;
+        await settle();
+      }
       await widget.window.setFocusable(on).catch(console.error);
       if (on) await widget.focus();
     }
@@ -5870,11 +5874,11 @@ async function onTop(start, { at }) {
   const screen = start(place);
   let wide = 0;
   new ResizeObserver(() => {
-    if (at === "center" && root.offsetWidth !== wide) {
+    if (at === "corner" && root.offsetWidth !== wide) {
       wide = root.offsetWidth;
       setTimeout(() => {
         if (there) put();
-      }, 80);
+      }, 20);
     }
   }).observe(root);
   widget.onTrigger(() => {
@@ -5931,4 +5935,4 @@ async function leave() {
 }
 
 // screens/study-main.js
-onTop((place) => studyBar(document.getElementById("ondah"), place), { at: "center" });
+onTop((place) => studyBar(document.getElementById("ondah"), place), { at: "corner" });

@@ -1,0 +1,16 @@
+id: "@ondah/edge"
+metadata:
+  displayName: Ondah Dock and ink drop
+  description: Your apps by name along the bottom, and an ink drop in the corner with the time, battery, Wi-Fi and sound.
+  appTargetVersion: [2, 8, 13]
+icon: PiDrop
+preset: Overlay
+instances: Single
+shortcuts:
+  - id: ondah-edge
+    command: ["widget", "trigger", "${self.id}"]
+    label: Time, battery, Wi-Fi and sound
+    defaultKeys: ["Ctrl", "Alt", "Q"]
+html: !include index.html
+js: !include index.js
+css: !include index.css

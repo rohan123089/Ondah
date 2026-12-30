@@ -74,7 +74,7 @@ input, textarea { width: 100%; user-select: text; }
 }
 
 body { background: var(--paper); overflow: hidden; }
-/* Room for Seelen's bar above and dock below. */
+/* Room for the dock below. */
 .home { height: 100vh; display: grid; grid-template: "now day" minmax(0, 1fr) "sites sites" auto "memo memo" auto / minmax(0, 1fr) minmax(240px, 304px); column-gap: clamp(32px, 6vw, 96px); padding: clamp(56px, 10vh, 104px) clamp(32px, 6.6vw, 96px) 104px; }
 
 .now { grid-area: now; overflow-y: auto; min-height: 0; padding-right: 8px; view-transition-name: now; }

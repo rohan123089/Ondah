@@ -1,4 +1,4 @@
-// The small bar on top of everything while you study.
+// The study clock beside the ink drop. Pointing at it brings its buttons.
 import { ask, clockLeft, h } from "./tools.js";
 import { leaveButton } from "./leave.js";
 
@@ -12,7 +12,7 @@ export function studyBar(root, place) {
     const next = JSON.stringify([s.on, s.task, s.paused, s.problem, up]);
     if (next === view) return;
     view = next;
-    root.replaceChildren(...(s.on ? [h("section", { class: `bar${s.paused ? " still" : ""}`, "aria-label": "Studying" },
+    root.replaceChildren(...(s.on ? [h("section", { class: `bar${s.paused ? " still" : ""}${up ? " over" : ""}`, "aria-label": "Studying" },
       h("span", { class: "task", title: s.problem || s.task }, s.task), clock,
       h("button", { onclick: () => place.openMemo() }, "Memo"),
       up ? h("button", { onclick: () => act("more") }, "10 more") : s.paused ? h("button", { onclick: () => act("resume") }, "Go on") : h("button", { onclick: () => act("pause") }, "Pause"),

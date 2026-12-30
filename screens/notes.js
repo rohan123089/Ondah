@@ -1,4 +1,4 @@
-// Sticky notes: up to three tabs at the top of the screen. They are cards in Keep.
+// Sticky notes: up to three tabs at the top of the screen, and nothing there while you have none. They are cards in Keep.
 import { ask, h } from "./tools.js";
 
 export function stickyNotes(root, place) {
@@ -33,10 +33,11 @@ export function stickyNotes(root, place) {
     root.replaceChildren(
       h("nav", { class: "tabs", "aria-label": "Sticky notes" },
         pins.map((p) => { const left = p.lines.filter((l) => l.done === false).length; return h("button", { class: `tab ${p.color}`, "aria-expanded": String(open === p.rel), onclick: () => turn(p.rel) }, h("span", {}, p.title), left > 0 && h("small", {}, String(left))); }),
-        pins.length < 3 && h("button", { class: "tab new", "aria-label": "New sticky note", "aria-expanded": String(isNew()), onclick: () => turn("new") }, "+")),
+        (pins.length > 0 || place.alone) && pins.length < 3 && h("button", { class: "tab new", "aria-label": "New sticky note", "aria-expanded": String(isNew()), onclick: () => turn("new") }, "+")),
       ...(card ? [note(card)] : isNew() ? [fresh()] : []));
     if (at >= 0) { const m = root.querySelector(".more"); m?.focus(); m?.setSelectionRange(at, at); }
     place.fit();
+    if (pins.length || open || place.alone) place.show(); else place.hide();
   }
 
   function note(p) {
@@ -72,7 +73,7 @@ export function stickyNotes(root, place) {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && open) turn(open); });
   setInterval(() => { if (document.visibilityState === "visible") load(); }, 30_000);
   draw(true);
-  load().then(() => place.show());
+  load();
   /** Asked for from Find. */
   return { load, ask() { if (!open && pins.length < 3) turn("new"); } };
 }

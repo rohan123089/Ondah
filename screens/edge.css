@@ -1,0 +1,48 @@
+html, body { background: transparent; overflow: hidden; user-select: none; }
+#ondah { position: fixed; inset: 0; pointer-events: none; transition: opacity 200ms ease-out; }
+#ondah.full { opacity: 0; visibility: hidden; }
+#ondah > * { pointer-events: auto; }
+:root { --under: light-dark(#e9dfcc, #3f382e); --glide: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* The drop. Its thin rim keeps it visible on dark and on light windows. */
+.drop { position: absolute; right: 12px; bottom: 12px; width: 16px; min-height: 0; height: 16px; padding: 0; border-radius: 54% 46% 49% 51% / 47% 53% 48% 52%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--paper); transition: transform 200ms var(--glide), opacity 120ms ease-out, background-color 200ms; }
+.drop::before { content: ""; position: absolute; inset: -12px; }
+.drop:hover { background: var(--ink); transform: scale(1.35); }
+.low .drop, .low .drop:hover { background: var(--accent); }
+.bare .drop { opacity: 0; }
+.spread .drop { opacity: 0; transform: scale(2.4); pointer-events: none; }
+
+/* What it spreads into: a circle that grows out of the drop. */
+.panel { position: absolute; right: 0; bottom: 0; width: 316px; padding: 22px 24px 14px; background: var(--under); border-radius: 8px 0 0 0; clip-path: circle(0 at calc(100% - 20px) calc(100% - 20px)); visibility: hidden; transition: clip-path 280ms var(--glide), visibility 0s 280ms; }
+.spread .panel { clip-path: circle(150% at calc(100% - 20px) calc(100% - 20px)); visibility: visible; transition: clip-path 380ms var(--glide); }
+.time { display: block; margin: 0 -8px 0 auto; padding: 0 8px; min-height: 0; }
+.time b { font: 400 54px/1 var(--serif); font-variant-numeric: lining-nums; }
+.day { margin: 2px 0 14px; text-align: right; color: var(--quiet); font-size: 14px; }
+.row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 0; min-height: 38px; font-size: 15px; }
+.row > span:first-child, .row > button:first-child { color: var(--quiet); }
+.row button { min-height: 32px; padding: 0 8px; margin-left: -8px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.row > button { justify-self: start; max-width: 100%; }
+.two { display: flex; justify-content: space-between; }
+.two button:last-child { margin: 0 -8px 0 0; color: var(--quiet); }
+.low .now { color: var(--accent); font-weight: 600; }
+input[type="range"] { appearance: none; height: 28px; background: none; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--quiet); }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -7px; border-radius: 54% 46% 49% 51%; background: var(--ink); }
+.ends { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 12px -10px 0; border-top: 1px solid light-dark(rgb(31 27 22 / 0.16), rgb(241 234 219 / 0.16)); padding-top: 8px; }
+.ends button { text-align: left; min-height: 34px; padding: 0 10px; font-size: 14px; font-weight: 500; }
+.ends button:last-child { font-weight: 400; color: var(--quiet); }
+
+/* The dock: names, not pictures. */
+.line { position: absolute; left: 50%; bottom: 0; width: 112px; min-height: 0; height: 16px; margin-left: -56px; padding: 0; border-radius: 0; transition: opacity 120ms ease-out; }
+.line:hover { background: none; }
+.line i { display: block; width: 72px; height: 4px; margin: 5px auto 0; border-radius: 2px; background: var(--quiet); box-shadow: 0 0 0 1px var(--paper); }
+.up .line, .bare .line { opacity: 0; pointer-events: none; }
+.dock { position: absolute; left: 50%; bottom: 12px; display: flex; align-items: center; gap: 2px; max-width: calc(100vw - 120px); padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 28px light-dark(rgb(31 27 22 / 0.18), rgb(0 0 0 / 0.5)); transform: translate(-50%, calc(100% + 48px)); visibility: hidden; transition: transform 280ms var(--glide), visibility 0s 280ms; }
+.up .dock { transform: translate(-50%, 0); visibility: visible; transition: transform 280ms var(--glide); }
+.dock::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; }
+.dock button { position: relative; flex: 0 1 auto; min-width: 44px; padding: 0 13px 3px; border-radius: 6px; font-size: 15px; font-weight: 500; }
+.dock span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.dock hr { flex: none; width: 1px; height: 22px; margin: 0 6px; border: 0; background: var(--line); }
+.dock .open::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+.dock .front::after { width: 18px; height: 3px; margin-left: -9px; background: var(--accent); }
+.dock .calls { background: var(--butter); }

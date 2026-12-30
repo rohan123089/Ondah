@@ -1,0 +1,131 @@
+// The bottom edge: your apps by name, and one ink drop in the corner. Both stay out of the way until you point at them.
+import { h, kept } from "./tools.js";
+import { click, dockApps } from "./dock-apps.js";
+
+const OPEN_AFTER = 220, CLOSE_AFTER = 320;
+const minutes = (s) => { const m = Math.round(s / 60); return m >= 90 ? `${Math.round(m / 60)} hours left` : `${m} minutes left`; };
+
+export function edge(root, place) {
+  let s = { items: null, windows: [], focused: "", only: null, batteries: [], plugged: true, output: null, brightness: null, wifi: null, cable: false, online: true, radio: null, headset: "", mode: "All", waiting: 0, full: false };
+  let panelUp = false, dockUp = false, held = false, byKeys = false, bare = kept.get("edge-bare", false), dockShown = "";
+  const timers = {};
+
+  /* ---- The corner ---- */
+  const drop = h("button", { class: "drop", "aria-label": "Time, battery, Wi-Fi and sound", "aria-expanded": "false", tabindex: "-1", onclick: () => setPanel(!panelUp) });
+  const time = h("b"), day = h("p", { class: "day" });
+  const go = (id) => () => { setPanel(false); place.popup(id); };
+  const row = (label, ...inside) => h("div", { class: "row" }, h("span", {}, label), ...inside);
+  const wifi = h("button", { onclick: go("@seelen/network-popup") });
+  const blue = h("button", { onclick: go("@seelen/bluetooth-popup") });
+  const slider = (label, change) => h("input", { type: "range", min: 0, max: 100, step: 1, "aria-label": label, oninput: (e) => change(Number(e.target.value)) });
+  const sound = slider("Sound", (v) => place.volume(v / 100)), light = slider("Brightness", (v) => place.brightness(v));
+  const mute = h("button", { onclick: () => place.mute() });
+  const lightRow = row("Brightness", light);
+  const battery = h("span", { class: "now" });
+  const batteryRow = row("Battery", battery);
+  const quiet = h("button", { onclick: () => place.quiet(s.mode === "All") });
+  const waiting = h("button", { onclick: go("@seelen/notifications") });
+  const hide = h("button", { onclick: () => { bare = !bare; kept.set("edge-bare", bare); draw(); } });
+  const panel = h("section", { class: "panel", "aria-label": "Time, battery, Wi-Fi and sound", inert: true },
+    h("button", { class: "time", "aria-label": "Calendar", onclick: go("@seelen/calendar-popup") }, time), day,
+    batteryRow, row("Wi-Fi", wifi), row("Bluetooth", blue), h("div", { class: "row" }, mute, sound), lightRow,
+    row("Messages", h("span", { class: "two" }, quiet, waiting)),
+    h("div", { class: "ends" }, h("button", { onclick: () => { setPanel(false); place.note(); } }, "Sticky note"), h("button", { onclick: go("@seelen/system-tray") }, "Hidden apps"),
+      h("button", { onclick: () => { setPanel(false); place.sleep(); } }, "Sleep"), h("button", { onclick: go("@seelen/power-menu") }, "Turn off"), hide));
+
+  /* ---- The dock ---- */
+  const line = h("button", { class: "line", "aria-label": "Show your apps", tabindex: "-1", onclick: () => setDock(!dockUp) }, h("i"));
+  const dock = h("nav", { class: "dock", "aria-label": "Your apps", inert: true });
+  root.replaceChildren(line, dock, panel, drop);
+
+  function drawDock() {
+    const apps = s.items ? dockApps(s.items, s.windows, s.only) : [];
+    const look = JSON.stringify([apps.map((a) => [a.key, a.name, a.item.pinned, a.windows.map((w) => [w.id, w.title, w.attention])]), s.focused]);
+    if (look === dockShown) return;
+    dockShown = look;
+    dock.replaceChildren(h("button", { onclick: () => { setDock(false); place.home(); } }, "Home"), h("button", { onclick: () => { setDock(false); place.find(); } }, "Find"),
+      apps.length > 0 && h("hr"), ...apps.map((a) => {
+        const front = a.windows.some((w) => w.id === s.focused), calls = a.windows.some((w) => w.attention && w.attention !== "None");
+        const of = a.windows.length > 1 ? `${a.windows.length} windows` : a.windows[0]?.title;
+        return h("button", { class: [a.windows.length && "open", front && "front", calls && "calls"].filter(Boolean).join(" "), title: of, "aria-label": `${a.name}${a.windows.length ? ", open" : ""}`,
+          onclick: () => { const what = click(a, s.focused); if (what.run) place.run(a); else place.toWindow(what.id, what.wasFocused); if (a.windows.length < 2) setDock(false); },
+          onauxclick: (e) => { if (e.button === 1 && a.windows[0]) place.close(a.windows[0].id); },
+          oncontextmenu: (e) => { e.preventDefault(); place.menu(a); } }, h("span", {}, a.name));
+      }));
+  }
+
+  function draw() {
+    root.classList.toggle("bare", bare);
+    root.classList.toggle("full", s.full);
+    const b = s.batteries[0], left = b ? Math.round(b.percentage) : 100, low = Boolean(b) && !s.plugged && left <= 20;
+    root.classList.toggle("low", low);
+    batteryRow.hidden = !b;
+    battery.textContent = !b ? "" : low ? `${left}%, plug in soon` : s.plugged ? (left >= 99 ? "Full, plugged in" : `${left}%, charging`) : `${left}%${b.timeToEmpty > 0 && b.timeToEmpty < 172_800 ? `, ${minutes(b.timeToEmpty)}` : ""}`;
+    wifi.textContent = s.wifi === false ? "Off" : s.cable ? "Using the cable" : s.online ? "Connected" : "Not connected";
+    blue.textContent = s.radio === null ? "Open" : s.radio ? s.headset || "On" : "Off";
+    mute.textContent = s.output?.muted ? "Muted" : "Sound";
+    mute.setAttribute("aria-label", s.output?.muted ? "Turn sound back on" : "Mute");
+    sound.disabled = !s.output;
+    if (!held && s.output) sound.value = Math.round(s.output.volume * 100);
+    lightRow.hidden = s.brightness === null;
+    if (!held && s.brightness !== null) light.value = s.brightness;
+    quiet.textContent = s.mode === "All" ? "On" : "Only important";
+    waiting.textContent = s.waiting ? `${s.waiting} waiting` : "See all";
+    hide.textContent = bare ? "Show the drop" : "Hide the drop";
+    drawDock();
+  }
+  function tick() {
+    const now = new Date();
+    time.textContent = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/, "");
+    day.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  }
+
+  function setPanel(on) {
+    clearTimeout(timers.panel); timers.panel = 0;
+    if (on === panelUp) return;
+    panelUp = on;
+    if (on) { setDock(false); tick(); timers.tick = setInterval(tick, 1000); } else { clearInterval(timers.tick); if (byKeys) { byKeys = false; place.typing(false); } }
+    root.classList.toggle("spread", on);
+    panel.inert = !on;
+    drop.setAttribute("aria-expanded", String(on));
+  }
+  function setDock(on) {
+    clearTimeout(timers.dock); timers.dock = 0;
+    if (on === dockUp) return;
+    dockUp = on;
+    if (on) setPanel(false);
+    root.classList.toggle("up", on);
+    dock.inert = !on;
+  }
+  // Only what stays put opens or closes it, so passing by does nothing.
+  function later(name, want, is, set) {
+    if (want === is) { clearTimeout(timers[name]); timers[name] = 0; }
+    else if (!timers[name]) timers[name] = setTimeout(() => { timers[name] = 0; set(want); }, want ? OPEN_AFTER : CLOSE_AFTER);
+  }
+  const inside = (el, x, y, more = 0) => { const r = el.getBoundingClientRect(); return x >= r.left - more && x <= r.right + more && y >= r.top - more && y <= r.bottom + more; };
+
+  /** Where the mouse is, seen from this window. Says whether it is on something of ours. */
+  function mouse(x, y) {
+    if (held) return true;
+    const W = innerWidth, H = innerHeight, near = bare ? 5 : 40;
+    const here = x >= 0 && x <= W && y >= 0 && y <= H + 1;
+    if (s.full) { setPanel(false); setDock(false); return false; }
+    if (!byKeys) later("panel", here && (panelUp ? inside(panel, x, y, 20) : x >= W - near && y >= H - near), panelUp, setPanel);
+    const d = dock.getBoundingClientRect();
+    later("dock", here && !panelUp && (dockUp ? x >= d.left - 24 && x <= d.right + 24 && y >= H - d.height - 40 : (y >= H - 3 && x > W * 0.2 && x < W * 0.8) || (!bare && inside(line, x, y))), dockUp, setDock);
+    const at = here && document.elementFromPoint(x, Math.min(y, H - 1));
+    return Boolean(at && at !== root && root.contains(at));
+  }
+
+  root.addEventListener("pointerdown", (e) => { if (e.target.type === "range") held = true; });
+  for (const e of ["pointerup", "pointercancel"]) addEventListener(e, () => { held = false; });
+  addEventListener("contextmenu", (e) => e.preventDefault());
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { setPanel(false); setDock(false); } });
+  draw(); tick();
+  return {
+    mouse,
+    set(next) { s = { ...s, ...next }; if (s.full) { setPanel(false); setDock(false); } draw(); },
+    /** From its shortcut, so the keyboard goes along. */
+    async keys() { if (panelUp) return setPanel(false); if (s.full) return; byKeys = true; setPanel(true); await place.typing(true); panel.querySelector("button")?.focus(); },
+  };
+}

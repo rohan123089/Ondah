@@ -62,8 +62,8 @@ async function pictures(b) {
 const browser = await chromium.launch();
 const previews = await pictures(browser);
 const problems = [];
-async function open(id, scheme = "light", allowed = true) {
-  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, timezoneId: "America/Chicago" });
+async function open(id, scheme = "light", allowed = true, extra = {}) {
+  const c = await browser.newContext({ viewport: extra.size ?? { width: 1440, height: 900 }, colorScheme: scheme, timezoneId: "America/Chicago" });
   // Inside apps, Microsoft allows this without asking. A plain browser has to be told.
   if (allowed) await c.grantPermissions(["local-network-access"]);
   const p = await c.newPage();
@@ -71,10 +71,13 @@ async function open(id, scheme = "light", allowed = true) {
   p.on("pageerror", (e) => problems.push(`${id}: ${e.stack}`));
   p.on("console", (m) => m.type() === "error" && allowed && problems.push(`${id}: ${m.text()}`));
   await p.exposeFunction("told", (cmd, args) => { calls.push([cmd, args]); });
-  await p.routeWebSocket(/events/, (ws) => ws.onMessage((m) => { const s = JSON.parse(m); if (s.type === "subscribe") ws.send(JSON.stringify({ type: "ack", event: s.event })); }));
+  let wire;
+  await p.routeWebSocket(/events/, (ws) => { wire = ws; ws.onMessage((m) => { const s = JSON.parse(m); if (s.type === "subscribe") ws.send(JSON.stringify({ type: "ack", event: s.event })); }); });
+  const push = (event, payload) => wire.send(JSON.stringify({ type: "event", event, payload }));
   // The same address Seelen gives its widgets on Windows.
   await c.route("http://tauri.localhost/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><head><style>${css}</style></head><body></body></html>` }));
-  await p.addInitScript(({ widget, themes, monitors, appWindows, previews }) => {
+  await p.addInitScript(({ widget, themes, monitors, appWindows, previews, wegItems }) => {
+    window.wegItems = wegItems;
     const label = btoa(widget.id).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
     const cbs = new Map(); let n = 1, visible = false;
     window.fire = (event, payload) => { for (const [e, cb] of window.listening ?? []) if (e === event) cbs.get(cb)?.({ event, id: cb, payload }); };
@@ -86,7 +89,11 @@ async function open(id, scheme = "light", allowed = true) {
       get_virtual_desktops: () => known.state_get_virtual_desktops(), create_workspace: () => "made", rename_workspace: () => null, switch_workspace: () => null, get_notifications_mode: () => "All", set_notifications_mode: () => null, trigger_widget: () => null, "plugin:window|set_content_protected": () => null,
       get_user_app_windows: () => appWindows, get_user_app_windows_previews: () => previews, weg_toggle_window_state: () => null, weg_close_app: () => null, open_file: () => null, show_desktop: () => null, app_exit: () => null, state_write_settings: () => null,
       get_start_menu_items: () => [{ path: "C:/x/Spotify.lnk", umid: null, display_name: "Spotify" }, { path: "", umid: "Calc!App", display_name: "Calculator" }, { path: "C:/x/T3.lnk", umid: null, display_name: "T3 Code (Beta)" }, { path: "C:/x/u.lnk", umid: null, display_name: "Uninstall Thing" }],
-      get_mouse_position: () => [700, 400], get_self_token: () => ({ token: "t", endpoint: "ws://127.0.0.1:1/events" }),
+      get_mouse_position: () => [700, 400],
+      get_weg_items: () => window.wegItems, state_get_weg_items: () => window.wegItems, state_write_weg_items: () => null, get_focused_app: () => ({ id: "canvas", monitor: "a" }), get_batteries: () => [{ percentage: 82, state: "discharging", timeToEmpty: 14400 }], get_power_status: () => ({ acLineStatus: 0 }),
+      get_media_devices: () => [[], [{ id: "spk", name: "Speakers", isDefaultMultimedia: true, volume: 0.4, muted: false, sessions: [] }]], get_network_adapters: () => [{ name: "Wi-Fi", type: "IEEE80211", status: "Up", isDefault: true, isPhysical: true }], get_network_internet_connection: () => true,
+      get_radios: () => [{ id: "w", name: "Wi-Fi", kind: "WiFi", isEnabled: true }, { id: "b", name: "Bluetooth", kind: "Bluetooth", isEnabled: true }], get_bluetooth_devices: () => [{ id: "h", name: "FiiO EH11", connected: true }], get_notifications: () => [{ id: 1 }, { id: 2 }],
+      set_volume_level: () => null, set_monitor_brightness: () => null, media_toggle_mute: () => null, run: () => null, suspend: () => null, trigger_context_menu: () => null, weg_kill_app: () => null, "plugin:window|set_ignore_cursor_events": () => null, "plugin:event|emit": () => null, get_self_token: () => ({ token: "t", endpoint: "ws://127.0.0.1:1/events" }),
       set_self_position: () => null, set_current_widget_status: () => null, request_focus: () => null,
       "plugin:window|outer_size": () => ({ width: 1440, height: 900 }), "plugin:window|inner_size": () => ({ width: 1440, height: 900 }), "plugin:window|outer_position": () => ({ x: 0, y: 0 }), "plugin:window|scale_factor": () => 1,
       "plugin:window|is_visible": () => visible, "plugin:window|show": () => { visible = true; return null; }, "plugin:window|hide": () => { visible = false; return null; },
@@ -99,10 +106,10 @@ async function open(id, scheme = "light", allowed = true) {
       async invoke(cmd, args) { window.told(cmd, JSON.parse(JSON.stringify(args ?? {}))); if (!(cmd in known)) { console.error(`Seelen was asked for ${cmd}`); throw new Error(cmd); } return known[cmd](args); },
     };
     window.__SLU_WIDGET = widget;
-  }, { widget: widgets.find((w) => w.id === id), themes, monitors, appWindows, previews });
+  }, { widget: widgets.find((w) => w.id === id), themes, monitors, appWindows: extra.appWindows ?? appWindows, previews, wegItems: extra.wegItems });
   await p.goto("http://tauri.localhost/vanilla/third_party/index.html");
   await p.addScriptTag({ type: "module", content: js });
-  return { p, calls, asked: (cmd) => calls.filter(([c]) => c === cmd) };
+  return { p, calls, push, asked: (cmd) => calls.filter(([c]) => c === cmd) };
 }
 
 const home = await open("@ondah/home");
@@ -150,13 +157,14 @@ await home.p.getByRole("button", { name: "Start" }).click();
 await home.p.getByRole("button", { name: "Pause" }).waitFor();
 assert.deepEqual(home.asked("trigger_widget")[0][1].payload, { id: "@ondah/study" }, "Home tells the bar");
 const bar = await open("@ondah/study");
+await bar.p.locator(".bar b").waitFor(); await bar.p.waitForTimeout(300); await bar.p.screenshot({ path: path.join(out, "study-rest.png") }); await bar.p.locator(".bar").hover();
 await bar.p.getByRole("button", { name: "Done" }).waitFor();
 await bar.p.waitForTimeout(700);
 assert.ok(bar.asked("plugin:window|show").length && bar.asked("plugin:window|set_content_protected")[0][1].value);
 assert.equal(bar.asked("set_notifications_mode")[0][1].mode, "PriorityOnly");
 assert.equal(bar.asked("create_workspace").length, 1);
 assert.deepEqual(bar.asked("rename_workspace")[0][1], { workspaceId: "made", name: "Study" });
-{ const { left, right } = bar.asked("set_self_position").at(-1)[1].rect; assert.ok(Math.abs((left + right) / 2 - 720) < 2, "the bar is in the middle"); }
+{ const { left, right, bottom } = bar.asked("set_self_position").at(-1)[1].rect; assert.ok(right > 1380 && right <= 1410 && bottom === 900 && left < right, "the clock sits beside the drop"); }
 console.log("bar places itself at", JSON.stringify(bar.asked("set_self_position").at(-1)[1].rect));
 await bar.p.screenshot({ path: path.join(out, "seelen-bar.png") });
 await bar.p.getByRole("button", { name: "Done" }).click();
@@ -168,7 +176,10 @@ assert.equal(await bar.p.evaluate(() => localStorage.getItem("ondah-before")), "
 assert.match(fs.readFileSync(path.join(dir, "Todo/To-do.md"), "utf8"), /- \[x] Hypertension/);
 // Sticky notes only take the keyboard while one is open.
 const notes = await open("@ondah/notes");
-await notes.p.getByRole("button", { name: "New sticky note" }).click();
+await notes.p.waitForTimeout(500);
+assert.equal(notes.asked("plugin:window|show").length, 0, "nothing at the top while there are no notes");
+await notes.p.evaluate(() => window.fire("widget::triggered", { id: "@ondah/notes", source: "Click" }));
+await notes.p.getByRole("textbox", { name: "New sticky note" }).waitFor();
 await notes.p.waitForTimeout(400);
 assert.equal(notes.asked("plugin:window|set_focusable").at(-1)[1].value, true);
 await notes.p.keyboard.press("Escape");
@@ -250,9 +261,76 @@ await find.p.getByRole("button", { name: "Yes" }).click();
 await find.p.getByText("Still running: Windhawk").waitFor();
 await find.p.getByRole("button", { name: "Close Seelen" }).click(); await find.p.waitForTimeout(1500);
 assert.equal(find.asked("app_exit").length, 1); assert.ok(stopped);
+// The dock and the ink drop.
+const kept = (id, displayName, exe, pinned = true) => ({ type: "AppOrFile", id, displayName, umid: null, path: `C:\\${exe}`, pinned, preventPinning: false, relaunch: null });
+const wegItems = { isReorderDisabled: false, left: [{ type: "Plugin", id: "p", plugin: "@seelen/start" }], center: [kept("1", "Google Chrome", "chrome.exe"), kept("2", "Kula", "kula.exe"), kept("3", "Anki", "anki.exe"), kept("4", "File Explorer", "explorer.exe")], right: [{ type: "Media", id: "m" }] };
+const exe = { canvas: "chrome.exe", lecture: "chrome.exe", kula: "kula.exe", spotify: "spotify.exe", claude: "claude.exe", notepad: "notepad.exe" };
+const edgeWindows = appWindows.map((w) => ({ ...w, umid: null, process: { path: `C:\\${exe[w.id]}` }, isIconic: false, isFullscreen: false, attention: "None" }));
+for (const scheme of ["light", "dark"]) {
+  const e = await open("@ondah/edge", scheme, true, { wegItems, appWindows: edgeWindows, size: { width: 1440, height: 520 } });
+  const at = async (x, y, ms = 500) => { e.push("global-mouse-move", [x, y + 380]); await e.p.mouse.move(x, y); await e.p.waitForTimeout(ms); };
+  const through = () => e.asked("plugin:window|set_ignore_cursor_events").at(-1)[1].value;
+  await e.p.addStyleTag({ content: `html{background:${scheme === "light" ? "#fff" : "#101114"} !important}` });
+  await e.p.waitForTimeout(700);
+  assert.deepEqual(e.asked("set_self_position").at(-1)[1].rect, { left: 0, top: 380, right: 1440, bottom: 900 }, "it lies along the bottom");
+  assert.equal(through(), true, "clicks go through it");
+  assert.equal(e.asked("register_app_bar").length, 0, "it takes no space");
+  await e.p.screenshot({ path: path.join(out, `edge-rest-${scheme}.png`) });
+  await at(700, 200); assert.equal(await e.p.locator(".up, .spread").count(), 0, "nothing opens by itself");
+  await at(720, 519, 80); await at(720, 300, 500); assert.equal(await e.p.locator(".up").count(), 0, "passing by does nothing");
+  await at(720, 519, 750); assert.equal(await e.p.locator(".up").count(), 1, "the dock comes up");
+  assert.deepEqual(await e.p.locator(".dock button").allInnerTexts(), ["Home", "Find", "Chrome", "Kula", "Anki", "Files", "Claude", "Notepad", "Spotify"]);
+  await e.p.screenshot({ path: path.join(out, `edge-dock-${scheme}.png`) });
+  const spot = await e.p.getByRole("button", { name: "Kula, open" }).boundingBox();
+  await at(spot.x + 20, spot.y + 10, 200); assert.equal(through(), false, "the dock can be clicked");
+  await e.p.mouse.click(spot.x + 20, spot.y + 10);
+  assert.deepEqual(e.asked("weg_toggle_window_state")[0][1], { id: "kula", wasFocused: false });
+  await e.p.waitForTimeout(400); assert.equal(await e.p.locator(".up").count(), 0, "it goes away after a choice");
+  await at(720, 200); await at(720, 519, 750);
+  await e.p.getByRole("button", { name: "Anki" }).click(); await e.p.waitForTimeout(100);
+  assert.equal(e.asked("run")[0][1].program, "C:\\anki.exe");
+  await at(720, 200); await at(720, 519, 750);
+  await e.p.getByRole("button", { name: "Spotify, open" }).click({ button: "right" }); await e.p.waitForTimeout(100);
+  assert.deepEqual(e.asked("trigger_context_menu")[0][1].menu.items.map((i) => i.label ?? "-"), ["Open Spotify again", "Keep in the dock", "-", "Close", "Quit, nothing left running"]);
+  await e.p.evaluate(() => window.fire("ondah::dock", { key: "keep" })); await e.p.waitForTimeout(200);
+  assert.equal(e.asked("state_write_weg_items")[0][1].items.center.at(-1).displayName, "Spotify");
+  assert.equal(e.asked("plugin:event|emit")[0][1].event, "hidden::sync-dock-items");
+  assert.equal(e.asked("plugin:event|emit")[0][1].payload.state.items.length, 9);
+  // The drop.
+  await at(1420, 500, 900); assert.equal(await e.p.locator(".spread").count(), 1, "the drop spreads");
+  for (const words of ["82%, 4 hours left", "Connected", "FiiO EH11", "2 waiting"]) await e.p.getByText(words).waitFor();
+  await e.p.screenshot({ path: path.join(out, `edge-panel-${scheme}.png`) });
+  const bar = await e.p.getByRole("slider", { name: "Sound" }).boundingBox();
+  await at(bar.x + 20, bar.y + 12, 100); assert.equal(through(), false);
+  await e.p.mouse.down(); await e.p.mouse.move(bar.x + bar.width / 2, bar.y + 12, { steps: 9 }); await at(bar.x + bar.width / 2, 100, 600);
+  assert.equal(await e.p.locator(".spread").count(), 1, "it stays while you drag"); await e.p.mouse.up();
+  assert.ok(e.asked("set_volume_level").length && e.asked("set_volume_level").length < 9); assert.ok(Math.abs(e.asked("set_volume_level").at(-1)[1].level - 0.5) < 0.06);
+  await e.p.getByRole("button", { name: "Connected" }).click(); await e.p.waitForTimeout(100);
+  assert.deepEqual(e.asked("trigger_widget").at(-1)[1].payload, { id: "@seelen/network-popup", monitorId: null, desiredPosition: { x: 1428, y: 888 }, alignX: "End", alignY: "End" });
+  await at(700, 100, 700); assert.equal(await e.p.locator(".spread").count(), 0); assert.equal(through(), true);
+  e.push("batteries-status", [{ percentage: 12, state: "discharging", timeToEmpty: null }]); await e.p.waitForTimeout(400);
+  assert.equal(await e.p.locator("#ondah.low").count(), 1);
+  await e.p.screenshot({ path: path.join(out, `edge-low-${scheme}.png`), clip: { x: 1140, y: 340, width: 300, height: 180 } });
+  // From the keyboard, then away with Escape.
+  await fire(e); await e.p.waitForTimeout(500); assert.equal(e.asked("plugin:window|set_focusable").at(-1)[1].value, true);
+  assert.ok(await e.p.evaluate(() => document.querySelector(".panel").contains(document.activeElement)));
+  await e.p.keyboard.press("Escape"); await e.p.waitForTimeout(400); assert.equal(await e.p.locator(".spread").count(), 0); assert.equal(e.asked("plugin:window|set_focusable").at(-1)[1].value, false);
+  // Hidden for good, it still answers in the corner itself.
+  await at(1420, 500, 700); await e.p.getByRole("button", { name: "Hide the drop" }).click(); await at(700, 100, 700);
+  assert.equal(await e.p.locator(".drop").evaluate((x) => getComputedStyle(x).opacity), "0");
+  await at(1415, 495, 700); assert.equal(await e.p.locator(".spread").count(), 0); await at(1439, 519, 700); assert.equal(await e.p.locator(".spread").count(), 1);
+  await e.p.getByRole("button", { name: "Show the drop" }).click(); await at(700, 100, 700);
+  // While you study, only what is in that space.
+  e.push("virtual-desktops::changed", { monitors: { a: { active_workspace: "s", workspaces: [[{ id: "s", name: "Study", windows: ["kula", "lecture"] }]] } } });
+  await at(720, 519, 750); assert.deepEqual(await e.p.locator(".dock button").allInnerTexts(), ["Home", "Find", "Chrome", "Kula"]);
+  // A full screen gets all of it.
+  e.push("user::windows-changed", edgeWindows.map((w) => ({ ...w, isFullscreen: w.id === "kula" }))); await e.p.waitForTimeout(500);
+  assert.equal(await e.p.locator("#ondah").evaluate((x) => getComputedStyle(x).visibility), "hidden"); assert.equal(await e.p.locator(".up").count(), 0);
+  await at(1420, 500, 700); assert.equal(await e.p.locator(".spread").count(), 0);
+}
 const night = await open("@ondah/home", "dark");
 await night.p.waitForTimeout(1200); await night.p.screenshot({ path: path.join(out, "seelen-home-night.png") });
 await browser.close(); server.close();
 assert.deepEqual(problems, []);
-console.log("ok: all six widgets run inside Seelen's loader");
+console.log("ok: all seven widgets run inside Seelen's loader");
 process.exit(0);

@@ -1,5 +1,7 @@
 // How the screens sit inside Seelen.
 import { invoke, SeelenCommand, SeelenEvent, subscribe, Widget } from "@seelen-ui/lib";
+import { emit } from "@tauri-apps/api/event";
+import { keep } from "./dock-apps.js";
 import { ask } from "./tools.js";
 
 const primary = (all) => all.find((m) => m.is_primary ?? m.isPrimary) ?? all[0];
@@ -94,22 +96,22 @@ export async function onTop(start, { at }) {
     if (wanted && !full && !there) { there = true; await put(); await widget.show(); }
     else if ((!wanted || full) && there) { there = false; await widget.hide(); }
   }
-  /** Just under Seelen's bar, on the main screen. */
+  /** Notes hang from the top edge. The study clock sits at the bottom, beside the ink drop. */
   async function put() {
     const { rect: r, scaleFactor, scale_factor } = primary(await invoke(SeelenCommand.SystemGetMonitors));
     const scale = scaleFactor ?? scale_factor ?? 1;
-    const wide = at === "center" ? [(r.left + r.right) / 2, "Center"] : [r.left + 120 * scale, "Start"];
-    await widget.adjustAndSetPosition(Math.round(wide[0]), Math.round(r.top + 30 * scale), wide[1], "Start");
+    if (at === "corner") await widget.adjustAndSetPosition(Math.round(r.right - 40 * scale), Math.round(r.bottom), "End", "End");
+    else await widget.adjustAndSetPosition(Math.round(r.left + 120 * scale), Math.round(r.top), "Start", "Start");
   }
   const place = {
     poke, fit() {}, openMemo: () => poke("memo"), study,
     show() { wanted = true; settle(); }, hide() { wanted = false; settle(); },
-    async typing(on) { await widget.window.setFocusable(on).catch(console.error); if (on) await widget.focus(); },
+    async typing(on) { if (on) { wanted = true; await settle(); } await widget.window.setFocusable(on).catch(console.error); if (on) await widget.focus(); },
   };
   const screen = start(place);
-  // Its own width decides where the middle is.
+  // It grows to the left, away from the corner.
   let wide = 0;
-  new ResizeObserver(() => { if (at === "center" && root.offsetWidth !== wide) { wide = root.offsetWidth; setTimeout(() => { if (there) put(); }, 80); } }).observe(root);
+  new ResizeObserver(() => { if (at === "corner" && root.offsetWidth !== wide) { wide = root.offsetWidth; setTimeout(() => { if (there) put(); }, 20); } }).observe(root);
   widget.onTrigger(() => { screen.load(); screen.ask?.(); });
   await widget.ready({ show: false });
   subscribe(SeelenEvent.GlobalFocusChanged, ({ payload }) => { full = Boolean(payload.isFullscreened ?? payload.is_fullscreened); settle(); }).catch(console.error);
@@ -192,4 +194,121 @@ export async function asScreen(start) {
   await widget.ready({ show: false });
   const fresh = () => { if (there) { clearTimeout(soon); soon = setTimeout(() => there && screen.fresh(), 120); } };
   for (const e of [SeelenEvent.UserAppWindowsChanged, SeelenEvent.UserAppWindowsPreviewsChanged, SeelenEvent.VirtualDesktopsChanged]) subscribe(e, fresh).catch(console.error);
+}
+
+/**
+ * The dock and the ink drop share one see-through window along the bottom of the screen the mouse is on. Clicks go through it
+ * everywhere but on the dock and the drop themselves, and it reserves no space.
+ */
+export async function alongTheBottom(start) {
+  const TALL = 520;
+  const widget = Widget.self;
+  await widget.init({ saveAndRestoreLastRect: false });
+  await widget.window.setFocusable(false).catch(console.error);
+  let monitors = await invoke(SeelenCommand.SystemGetMonitors), on = primary(monitors), rect, through = null, windows = [], items = null, menuFor = null, sent = 0;
+  const pass = async (yes) => { if (yes !== through) { through = yes; await widget.window.setIgnoreCursorEvents(yes).catch(console.error); } };
+  async function put() {
+    const r = on.rect, scale = on.scaleFactor ?? on.scale_factor ?? 1;
+    rect = { left: r.left, right: r.right, bottom: r.bottom, top: Math.max(r.top, r.bottom - Math.round(TALL * scale)) };
+    await widget.setPosition(rect);
+  }
+  const say = (cmd, args) => invoke(cmd, args).catch((e) => { console.error(e); return null; });
+  let output = null;
+  const place = {
+    toWindow: (id, wasFocused) => say(SeelenCommand.WegToggleWindowState, { id, wasFocused }),
+    close: (id) => say(SeelenCommand.WegCloseApp, { id }),
+    run: ({ item }) => say(SeelenCommand.Run, item.relaunch ? { program: item.relaunch.command, args: item.relaunch.args, workingDir: item.relaunch.workingDir, elevated: false }
+      : { program: item.umid ? `shell:AppsFolder\\${item.umid}` : item.path, args: null, workingDir: null, elevated: false }),
+    home: () => say(SeelenCommand.ShowDesktop), find: () => poke("find"), note: () => poke("notes"), sleep: () => say(SeelenCommand.Suspend),
+    popup(id) { const gap = Math.round(12 * (on.scaleFactor ?? on.scale_factor ?? 1)); return say(SeelenCommand.TriggerWidget, { payload: { id, monitorId: null, desiredPosition: { x: on.rect.right - gap, y: on.rect.bottom - gap }, alignX: "End", alignY: "End" } }); },
+    quiet: (yes) => say(SeelenCommand.SetNotificationsMode, { mode: yes ? "PriorityOnly" : "All" }),
+    mute: () => output && say(SeelenCommand.MediaToggleMute, { deviceId: output.id, sessionId: null }),
+    // A slider sends many values. The laptop gets at most ten a second, and always the last one.
+    volume: slowly((level) => output && say(SeelenCommand.SetVolumeLevel, { deviceId: output.id, sessionId: null, level })),
+    brightness: slowly((value) => say(SeelenCommand.SetMonitorBrightness, { id: on.id, brightness: value })),
+    async typing(yes) { await widget.window.setFocusable(yes).catch(console.error); if (yes) await widget.focus(); },
+    /** Seelen's own right-click menu, with our choices in it. */
+    menu(app) {
+      menuFor = app;
+      const n = app.windows.length, item = (key, label, icon, danger) => ({ type: "Item", key, label, icon, danger, callbackEvent: "ondah::dock" });
+      say(SeelenCommand.TriggerContextMenu, { forwardTo: null, menu: { identifier: crypto.randomUUID(), alignX: "Center", alignY: "End", items: [
+        item("run", n ? `Open ${app.name} again` : `Open ${app.name}`, "IoOpenOutline"),
+        ...(app.item.preventPinning ? [] : [app.item.pinned ? item("drop", "Take out of the dock", "RiUnpinLine") : item("keep", "Keep in the dock", "RiPushpinLine")]),
+        ...(n ? [{ type: "Separator" }, item("close", n > 1 ? `Close all ${n} windows` : "Close", "BiWindowClose"), item("quit", "Quit, nothing left running", "MdOutlineDangerous", true)] : []),
+      ] } });
+    },
+  };
+  const screen = start(place);
+
+  await widget.webview.listen("ondah::dock", async ({ payload: { key } }) => {
+    const app = menuFor;
+    if (!app) return;
+    if (key === "run") return place.run(app);
+    if (key === "close") return void app.windows.forEach((w) => place.close(w.id));
+    if (key === "quit") return void app.windows.forEach((w) => say(SeelenCommand.WegKillApp, { id: w.id }));
+    const next = keep(await invoke(SeelenCommand.StateGetWegItems), app, key === "keep", crypto.randomUUID());
+    try { await invoke(SeelenCommand.StateWriteWegItems, { items: next }); } catch (e) { return console.error(e); }
+    items = next; screen.set({ items });
+    // Seelen's own dock keeps the same list in its head, and would write its old one back.
+    const cut = (n) => ({ id: `hardcoded-separator-${n}`, type: "Separator" });
+    await emit("hidden::sync-dock-items", { source: "ondah", state: { isReorderDisabled: next.isReorderDisabled, items: [...next.left, cut(1), ...next.center, cut(2), ...next.right] } }).catch(console.error);
+  });
+
+  const isFull = () => { const top = windows.filter((w) => w.monitor === on.id && !w.isIconic).sort((a, b) => b.lastForegroundAt - a.lastForegroundAt)[0]; return Boolean(top?.isFullscreen); };
+  const own = () => { const m = monitors.find((x) => x.id === on.id); return m?.brightness ?? null; };
+  const adapters = (all) => { const it = all.find((a) => a.isDefault); return { cable: Boolean(it) && it.type !== "IEEE80211" && it.status !== "Down" && it.isPhysical !== false }; };
+  const radios = (all) => ({ wifi: all.find((r) => r.kind === "WiFi")?.isEnabled ?? null, radio: all.find((r) => r.kind === "Bluetooth")?.isEnabled ?? null });
+  const sound = ([, outs]) => { output = outs.find((o) => o.isDefaultMultimedia) ?? null; return { output }; };
+  const study = (desk) => { const m = desk.monitors[on.id], here = m?.workspaces.flat().find((w) => w.id === (m.active_workspace ?? m.activeWorkspace)); return { only: here?.name === "Study" ? new Set(here.windows) : null }; };
+  const opened = (all) => { windows = all; return { windows, full: isFull() }; };
+  let desk = null;
+  // What it shows: asked for once, then kept fresh by Seelen itself. One part failing leaves the rest working.
+  const parts = [
+    [SeelenCommand.GetUserAppWindows, SeelenEvent.UserAppWindowsChanged, opened],
+    [SeelenCommand.StateGetVirtualDesktops, SeelenEvent.VirtualDesktopsChanged, (d) => { desk = d; return study(d); }],
+    [SeelenCommand.StateGetWegItems, SeelenEvent.WegItemsChanged, (i) => { items = i; return { items }; }],
+    [SeelenCommand.GetFocusedApp, SeelenEvent.GlobalFocusChanged, (f) => ({ focused: f.id })],
+    [SeelenCommand.GetBatteries, SeelenEvent.BatteriesStatus, (batteries) => ({ batteries })],
+    [SeelenCommand.GetPowerStatus, SeelenEvent.PowerStatus, (p) => ({ plugged: p.acLineStatus === 1 })],
+    [SeelenCommand.GetMediaDevices, SeelenEvent.MediaDevices, sound],
+    [SeelenCommand.GetNetworkAdapters, SeelenEvent.NetworkAdapters, adapters],
+    [SeelenCommand.GetNetworkInternetConnection, SeelenEvent.NetworkInternetConnection, (online) => ({ online })],
+    [SeelenCommand.GetRadios, SeelenEvent.RadiosChanged, radios],
+    [SeelenCommand.GetBluetoothDevices, SeelenEvent.BluetoothDevicesChanged, (all) => ({ headset: all.filter((d) => d.connected).map((d) => d.name)[0] ?? "" })],
+    [SeelenCommand.GetNotificationsMode, SeelenEvent.NotificationsModeChanged, (mode) => ({ mode })],
+    [SeelenCommand.GetNotifications, SeelenEvent.Notifications, (all) => ({ waiting: all.length })],
+  ];
+  for (const [ask, changed, read] of parts) {
+    // An answer that comes after a newer change is old, so it is dropped.
+    let newer = false;
+    const take = (value) => { try { screen.set(read(value)); } catch (e) { console.error(changed, e); } };
+    subscribe(changed, ({ payload }) => { newer = true; take(payload); }).catch(console.error);
+    invoke(ask).then((v) => { if (!newer) take(v); }).catch((e) => console.error(ask, e));
+  }
+  screen.set({ brightness: own() });
+  await put();
+  await pass(true);
+  await widget.ready();
+
+  subscribe(SeelenEvent.SystemMonitorsChanged, async ({ payload }) => { monitors = payload; on = monitors.find((m) => m.id === on.id) ?? primary(monitors); screen.set({ brightness: own(), full: isFull() }); await put(); }).catch(console.error);
+  async function mouse([x, y]) {
+    const n = ++sent;
+    const { left, right, top, bottom } = on.rect;
+    if (x < left || x >= right || y < top || y >= bottom) {
+      const next = monitors.find(({ rect: r }) => x >= r.left && x < r.right && y >= r.top && y < r.bottom);
+      if (next && next.id !== on.id) { on = next; screen.set({ brightness: own(), full: isFull(), ...(desk ? study(desk) : {}) }); await put(); if (n !== sent) return; }
+    }
+    const ratio = globalThis.devicePixelRatio || 1;
+    await pass(!screen.mouse((x - rect.left) / ratio, (y - rect.top) / ratio));
+  }
+  subscribe(SeelenEvent.GlobalMouseMove, ({ payload }) => mouse(payload)).catch(console.error);
+  widget.onTrigger(() => screen.keys());
+}
+
+function slowly(act, gap = 100) {
+  let next, timer = 0, last = 0;
+  return (value) => {
+    next = value;
+    if (!timer) timer = setTimeout(() => { timer = 0; last = Date.now(); act(next); }, Math.max(0, gap - (Date.now() - last)));
+  };
 }

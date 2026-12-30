@@ -10260,7 +10260,7 @@ if (process.argv[2] === "--claude-notes") {
   process.exit(0);
 }
 if (process.argv[2] === "--spare-browsers") {
-  await new Blocker().spareBrowsers();
+  await new Blocker().spareBrowsers().catch(() => process.exit(1));
   process.exit(0);
 }
 if (process.argv[2] === "--unblock") {
