@@ -41,6 +41,9 @@ if (process.argv[2] === "--setup") {
 // Claude Code starts this for a job. See claude-notes.mjs.
 if (process.argv[2] === "--claude-notes") { await talk(settings.all.notes); process.exit(0); }
 
+// Setup asks this as soon as Focuser is installed, before anything can be blocked.
+if (process.argv[2] === "--spare-browsers") { await new Blocker().spareBrowsers(); process.exit(0); }
+
 // Used when Ondah is taken off, so no site stays blocked.
 if (process.argv[2] === "--unblock") { const problem = await new Blocker().off(); if (problem) console.error(problem); process.exit(problem ? 1 : 0); }
 

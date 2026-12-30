@@ -1,7 +1,7 @@
 # What Ondah Setup and its shortcuts do. Everything is under your own account; only installing Seelen UI asks Windows for permission.
-#   setup.ps1 -Do install [-Notes folder]     setup.ps1 -Do on | off | stop | uninstall [-Seelen]
+#   setup.ps1 -Do install [-Notes folder]     setup.ps1 -Do extras -Extras focuser,handy,t3     setup.ps1 -Do on | off | stop | uninstall [-Seelen]
 # Exit codes: 0 done, 3 the notes folder isn't known, 5 Seelen wasn't installed, 1 anything else.
-param([Parameter(Mandatory)][ValidateSet('install', 'on', 'off', 'stop', 'uninstall')][string]$Do, [string]$Notes = '', [switch]$Seelen)
+param([Parameter(Mandatory)][ValidateSet('install', 'extras', 'on', 'off', 'stop', 'uninstall')][string]$Do, [string]$Notes = '', [switch]$Seelen, [string]$Extras = '')
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $node = Join-Path $here 'node.exe'
@@ -102,12 +102,65 @@ function Copy-Notes($from) {
     if ($some) { Say "Copied your notes to $to" }
 }
 
+# The three apps by others. None of them stops Setup: each says how it went.
+function Add-Focuser {
+    $was = Find-Focuser
+    if (-not $was) {
+        Say 'Installing Focuser. Windows may ask for permission'
+        Start-Process (Join-Path $here 'focuser-setup.exe') -ArgumentList '/S', '/CURRENTUSER' -Wait
+    }
+    $cli = Find-Focuser
+    if (-not $cli) { throw 'it was not installed' }
+    # Before it runs for the first time, so it never closes a browser that has no extension.
+    & $node (Join-Path $here 'dist\helper\helper.mjs') '--spare-browsers'
+    if ($LASTEXITCODE) { throw 'its settings could not be changed, so it was not started' }
+    if (-not $was) {
+        Start-Process (Join-Path (Split-Path $cli) 'focuser-ui.exe') -ArgumentList '--autostart'
+        Start-Process 'https://chromewebstore.google.com/detail/jpnhbpbcmagoonmaleppldmcnaibkbmj'
+        Say 'Focuser is here. Add its extension on the page that opened in your browser'
+    } else { Say 'Focuser was already here' }
+}
+function Find-Focuser {
+    foreach ($dir in "$env:LOCALAPPDATA\Focuser", "$env:LOCALAPPDATA\Programs\Focuser", "$env:ProgramFiles\Focuser") {
+        $f = Join-Path $dir 'focuser-cli.exe'
+        if (Test-Path -LiteralPath $f) { return $f }
+    }
+}
+function Add-Handy {
+    foreach ($dir in "$env:LOCALAPPDATA\Handy", "$env:ProgramFiles\Handy") { if (Test-Path -LiteralPath (Join-Path $dir 'handy.exe')) { Say 'Handy was already here'; return } }
+    Say 'Installing Handy'
+    $p = Start-Process (Join-Path $here 'handy-setup.exe') -ArgumentList '/S' -Wait -PassThru
+    if ($p.ExitCode) { throw "it stopped with code $($p.ExitCode)" }
+    Say 'Handy is here. Open it once to choose a voice model'
+}
+function Add-T3 {
+    $winget = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source
+    if (-not $winget) { throw 'this Windows has no winget. Get it from https://t3.codes/download' }
+    # Its usage reports are off before it first starts.
+    [Environment]::SetEnvironmentVariable('T3CODE_TELEMETRY_ENABLED', 'false', 'User')
+    & $winget list --id T3Tools.T3Code --exact --accept-source-agreements --disable-interactivity | Out-Null
+    if (-not $LASTEXITCODE) { Say 'T3 Code was already here'; return }
+    Say 'Getting T3 Code from the internet. This can take a few minutes'
+    & $winget install --id T3Tools.T3Code --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-Null
+    if ($LASTEXITCODE) { throw ('winget stopped with code 0x{0:X8}' -f $LASTEXITCODE) }
+    Say 'T3 Code is here. Type AI space in Find to open it'
+}
+
 try {
     $at = Find-Seelen
     switch ($Do) {
         'stop' { Stop-Helper }
         'off' { Stop-Seelen $at }
         'on' { if ($at) { Start-Seelen $at } }
+        'extras' {
+            $missed = 0
+            foreach ($name in $Extras.Split(',', [StringSplitOptions]::RemoveEmptyEntries)) {
+                $title = @{ focuser = 'Focuser'; handy = 'Handy'; t3 = 'T3 Code' }[$name]
+                try { switch ($name) { 'focuser' { Add-Focuser } 'handy' { Add-Handy } 't3' { Add-T3 } } }
+                catch { $missed++; Say "$title is not here: $($_.Exception.Message)" }
+            }
+            exit $missed
+        }
         'install' {
             Say 'Looking for your notes'
             $ask = @((Join-Path $here 'dist\helper\helper.mjs'), '--setup')

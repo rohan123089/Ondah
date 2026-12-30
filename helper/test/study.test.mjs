@@ -61,7 +61,11 @@ test("Focuser gets a list with only the study sites allowed", { skip: !cli }, as
   assert.equal(await b.off(), "");
   assert.equal(await b.on([]), "");
   assert.equal(lists().length, 0, "nothing allowed means nothing blocked");
+  const closes = () => execFileSync(cli, [...b.extra, "setting", "get", "block_unsupported_browsers"]).toString().trim();
   assert.equal(await b.on(["canvas.edu", "uworld.com"]), "");
+  assert.equal(closes(), "false", "no browser is ever closed because of Ondah");
+  execFileSync(cli, [...b.extra, "setting", "set", "block_unsupported_browsers", "true"]);
+  await b.spareBrowsers(); assert.equal(closes(), "true", "unless you chose it yourself");
   console.log(check("youtube.com"), check("canvas.edu"), check("www.uworld.com"));
   assert.notEqual(check("youtube.com").replace("youtube.com", ""), check("canvas.edu").replace("canvas.edu", ""));
   assert.equal(await b.on(["canvas.edu"]), "");

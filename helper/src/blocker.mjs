@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const LIST = "Ondah study";
+const CLOSES = "block_unsupported_browsers";
 /** Signing in to an allowed site goes through these. */
 const SIGN_IN = ["accounts.google.com", "login.microsoftonline.com", "127.0.0.1", "localhost"];
 const run = promisify(execFile);
@@ -27,10 +28,20 @@ export class Blocker {
   }
   async #list() { return (await this.#ask("list", "ls")).find((l) => l.name === LIST); }
 
+  /**
+   * Left alone, Focuser closes any browser without its extension while something is blocked, with every tab in it. Ondah turns that
+   * off first. If you turn it on in Focuser yourself afterwards, it stays on.
+   */
+  async spareBrowsers() {
+    const got = await this.#ask("setting", "get", CLOSES);
+    if (!JSON.stringify(got ?? "").match(/true|false/)) await this.#ask("setting", "set", CLOSES, "false");
+  }
+
   /** Blocks every site but these. Says what went wrong, or nothing. It never blocks when no site is allowed. */
   async on(hosts) {
     if (!this.there || !hosts.length) return "";
     try {
+      await this.spareBrowsers();
       let list = await this.#list();
       if (!list) {
         // A new list starts turned on. It is turned off until it is complete.
