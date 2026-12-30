@@ -69,7 +69,7 @@ Get-Process seelen-ui, slu-service -ErrorAction SilentlyContinue | Stop-Process 
 Start-Sleep 3
 Shot '2-seelen-stopped'
 $file = Join-Path $data 'settings.json'
-node -e "const fs=require('fs'),f=process.argv[1];let s={};try{s=JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''))}catch{};s.activeThemes=['@default/theme','@ondah/paper'];s.seasonEvents=false;s.byWidget??={};for(const w of ['@ondah/home','@ondah/memo','@ondah/study','@ondah/notes'])s.byWidget[w]={...s.byWidget[w],enabled:true};fs.writeFileSync(f,JSON.stringify(s,null,2))" $file
+node -e "const fs=require('fs'),f=process.argv[1];let s={};try{s=JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''))}catch{};s.activeThemes=['@default/theme','@ondah/paper'];s.seasonEvents=false;s.byWidget??={};for(const w of ['@ondah/home','@ondah/memo','@ondah/study','@ondah/notes','@ondah/find','@ondah/windows'])s.byWidget[w]={...s.byWidget[w],enabled:true};fs.writeFileSync(f,JSON.stringify(s,null,2))" $file
 Start-Process $exe.FullName -ArgumentList '--silent'
 Start-Sleep 30
 (New-Object -ComObject Shell.Application).MinimizeAll()
@@ -118,6 +118,17 @@ Type '{ESC}'
 [Win]::keybd_event(0x12,0,0,[UIntPtr]::Zero); [Win]::keybd_event(9,0,0,[UIntPtr]::Zero); [Win]::keybd_event(9,0,2,[UIntPtr]::Zero); Start-Sleep 1
 Shot '13-alt-tab'
 [Win]::keybd_event(0x12,0,2,[UIntPtr]::Zero)
+
+# ---- Find and our own overview ----
+Keys @(0x12, 0x20)
+Start-Sleep 2
+Type 'note'
+Shot '13b-find'
+Type '{ESC}{ESC}'
+& $slu widget trigger '@ondah/windows'
+Start-Sleep 3
+Shot '13c-all-windows-ours'
+Type '{ESC}'
 
 # ---- night ----
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme 0
