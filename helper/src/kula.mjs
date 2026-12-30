@@ -377,7 +377,8 @@ export function newScreenCard(words, rank, now) {
 
 // ---- jobs for Claude ----
 
-export const taskPath = (words, now) => cardPath(words, "ask", now).replace("Inbox/", "Claude/Tasks/");
+export const TASKS = "Read/Claude/Tasks";
+export const taskPath = (words, now) => cardPath(words, "ask", now).replace("Inbox/", "Read/Claude/Tasks/");
 export const resultPath = (task) => task.replace("Claude/Tasks/", "Claude/Results/");
 export const taskText = (words, now) => `---\ntype: claude-task\nstatus: waiting\ncreated: ${isoTime(now)}\ntries: 0\nsource: ondah\n---\n${words.replace(/\r\n/g, "\n").trim()}\n`;
 export const resultText = (task, words, now) => `---\ntype: claude-result\ntask: "[[${task.replace(/\.md$/, "")}]]"\ncreated: ${isoTime(now)}\n---\n${words}\n`;
@@ -397,14 +398,15 @@ export const taskAnswered = (text, words) => `${text.trimEnd()}${SAID}${words}\n
 // ---- the day plan ----
 
 export const SLOTS = ["first", "then", "later"];
-export const planPath = (day) => `Plan/${day}.md`;
-const PLAN = /^- \[([ xX])\] (.*?)\s*\[slot::\s*(first|then|later)\s*\]\s*(?:✅\s*\d{4}-\d{2}-\d{2})?\s*$/u;
+// Kept inside Todo because Kula syncs only Keep, Inbox, Todo and Read. Its lines aren't check boxes, or Kula would list them as to-dos too.
+export const planPath = (day) => `Todo/Plan/${day}.md`;
+const PLAN = /^- \*\*(First|Then|Later)( ✓)?\*\* (.*?)\s*$/u;
 
-export const readPlan = (text) => (text ?? "").split(/\r?\n/).map((l) => PLAN.exec(l)).filter(Boolean).map((m) => ({ text: m[2].trim(), slot: m[3], done: m[1] !== " " }));
+export const readPlan = (text) => (text ?? "").split(/\r?\n/).map((l) => PLAN.exec(l)).filter(Boolean).map((m) => ({ text: m[3].trim(), slot: m[1].toLowerCase(), done: Boolean(m[2]) }));
 
 /** Writes the plan's lines. Anything else in the note stays where it is. */
 export function writePlan(text, day, items) {
-  const lines = items.map((i) => `- [${i.done ? "x" : " "}] ${oneSpace(i.text)} [slot:: ${i.slot}]`);
+  const lines = items.map((i) => `- **${i.slot[0].toUpperCase()}${i.slot.slice(1)}${i.done ? " ✓" : ""}** ${oneSpace(i.text)}`);
   if (text === null) return `---\ntype: day-plan\ndate: ${day}\n---\n${lines.join("\n")}\n`;
   const old = text.replace(/\r\n/g, "\n").split("\n");
   const at = old.findIndex((l) => PLAN.test(l));

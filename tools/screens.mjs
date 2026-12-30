@@ -29,10 +29,11 @@ const claude = { there: false, async run(job) {
   if (/video/i.test(job)) throw new Error("You reached a limit in Claude. Try again later. It resets 5pm.");
   return { done: true, words: "Both lower blood pressure, but they **start at different places**.\n\n| | Lisinopril | Losartan |\n|---|---|---|\n| Blocks | The enzyme | The receptor |\n| Dry cough | Common | Rare |\n\n- Neither is used in pregnancy\n- Check potassium with both\n\nFrom [[Classes/Hypertension]]. <img src=x onerror=alert(1)>" };
 } };
+const sync = { shown: { on: false, last: +new Date() - 5 * 86_400_000 }, soon() {}, async pair(code) { if (!code.startsWith("kula-cloud-v1")) throw Object.assign(new (await import("../helper/src/vault.mjs")).Problem("That isn't a Kula code. Copy all of it, from the first line to the last.", 400)); this.shown = { on: true, last: Date.now() }; }, async now() {}, async unpair() { this.shown = { on: false, last: 0 }; } };
 const settings = await new Settings().load();
 await settings.change({ notes: dir, name: "Rohan" });
 const pages = Object.fromEntries([["/", "home"], ["/see/memo", "memo"], ["/see/study", "study"], ["/see/notes", "notes"]].map(([at, n]) => [at, fs.readFileSync(new URL(`../dist/helper/pages/${n}.html`, import.meta.url), "utf8")]));
-const server = serve(settings, { pages, calendars: new Calendars(async () => new Response(ics)), now: () => now, blocker, claude });
+const server = serve(settings, { pages, calendars: new Calendars(async () => new Response(ics)), now: () => now, blocker, claude, sync });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -61,7 +62,7 @@ await p.getByRole("button", { name: "20 cardiology questions" }).click();
 await p.getByLabel("Later", { exact: true }).fill("Plan the January meeting");
 await p.getByRole("button", { name: "Set today" }).click();
 await p.getByRole("heading", { name: "Hypertension lecture and notes" }).waitFor();
-assert.match(get("Plan/2026-12-30.md"), /- \[ ] 20 cardiology questions \[slot:: then]/);
+assert.match(get("Todo/Plan/2026-12-30.md"), /- \*\*Then\*\* 20 cardiology questions/);
 
 // Sites and a calendar are added, renamed, moved and removed on Home.
 await p.getByRole("button", { name: "Add the sites you open every day" }).click();
@@ -135,7 +136,7 @@ assert.equal(await p.locator(".card").count(), 1);
 await p.getByRole("button", { name: "Close" }).click();
 
 // The plan changed on the phone: nothing is overwritten.
-put("Plan/2026-12-30.md", get("Plan/2026-12-30.md").replace("Plan the January meeting", "Call home"));
+put("Todo/Plan/2026-12-30.md", get("Todo/Plan/2026-12-30.md").replace("Plan the January meeting", "Call home"));
 await p.getByRole("button", { name: "Done" }).click();
 await p.getByRole("heading", { name: "Call home" }).waitFor();
 
@@ -212,6 +213,15 @@ await c.getByRole("textbox", { name: "Your answer" }).fill("No, weekdays only");
 await c.getByText("Has a question", { exact: true }).waitFor({ state: "detached" });
 await c.getByText("Finished", { exact: true }).nth(1).waitFor({ timeout: 10_000 });
 await c.getByRole("button", { name: "Put away" }).first().click();
+// The phone: Home says when it has drifted, and the code from Kula puts it right.
+await c.keyboard.press("Escape");
+await c.getByRole("button", { name: /Your phone last matched on/ }).waitFor(); await c.waitForTimeout(400); await shot(c, "15-phone-apart");
+await c.getByRole("button", { name: /Your phone last matched on/ }).click();
+await c.getByLabel("Code from Kula").fill("hello"); await c.getByRole("button", { name: "Connect" }).click();
+await c.getByText("That isn't a Kula code.").waitFor();
+await c.getByLabel("Code from Kula").fill("kula-cloud-v1\nKULA-X\nhttps://x\ny"); await c.getByRole("button", { name: "Connect" }).click();
+await c.getByText("In step. Last checked just now.").waitFor(); await c.waitForTimeout(300); await shot(c, "16-phone");
+assert.equal(await c.locator(".apart").isVisible(), false);
 await browser.close(); server.close();
 assert.deepEqual(problems, []);
 console.log("ok: Home and Memo do what they should");

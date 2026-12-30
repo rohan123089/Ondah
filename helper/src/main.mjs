@@ -10,6 +10,7 @@ import { talk } from "./claude-notes.mjs";
 import { folder, Settings } from "./settings.mjs";
 import { serve } from "./server.mjs";
 import { Study } from "./study.mjs";
+import { kulaState, Sync } from "./sync.mjs";
 import { Blocker } from "./blocker.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -17,6 +18,9 @@ const settings = await new Settings().load();
 
 /** Kula's folder is an Obsidian vault, and Obsidian keeps a list of those. */
 function findNotes() {
+  // The folder Kula syncs with your phone is the right one.
+  const synced = kulaState()?.state?.root;
+  if (synced && fs.existsSync(synced)) return synced;
   const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs.existsSync(path.join(dir, f))).length >= 2;
   try {
     const list = JSON.parse(fs.readFileSync(path.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
@@ -43,8 +47,9 @@ if (process.argv[2] === "--unblock") { const problem = await new Blocker().off()
 const blocker = new Blocker();
 const study = await new Study(settings, blocker).load();
 const claude = new Claude({ folder: path.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
+const sync = await new Sync(settings).load();
 const page = (name) => fs.readFileSync(path.join(here, "pages", `${name}.html`), "utf8");
-const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, stop: () => process.exit(0) });
+const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);

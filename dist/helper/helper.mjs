@@ -1,6 +1,570 @@
+import { createRequire as ondahRequire } from "node:module"; const require = ondahRequire(import.meta.url);
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require : typeof Proxy !== "undefined" ? new Proxy(x, {
+  get: (a, b) => (typeof require !== "undefined" ? require : a)[b]
+}) : x)(function(x) {
+  if (typeof require !== "undefined") return require.apply(this, arguments);
+  throw Error('Dynamic require of "' + x + '" is not supported');
+});
+var __commonJS = (cb, mod) => function __require2() {
+  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
+// helper/src/kula-sync/seal.cjs
+var require_seal = __commonJS({
+  "helper/src/kula-sync/seal.cjs"(exports, module) {
+    var crypto5 = __require("node:crypto");
+    function seal(key, data, aad = "") {
+      const iv = crypto5.randomBytes(12);
+      const c = crypto5.createCipheriv("aes-256-gcm", key, iv);
+      c.setAAD(Buffer.from(String(aad)));
+      const ct = Buffer.concat([c.update(data), c.final()]);
+      return Buffer.concat([iv, ct, c.getAuthTag()]);
+    }
+    function open(key, sealed, aad = "") {
+      const d = crypto5.createDecipheriv("aes-256-gcm", key, sealed.subarray(0, 12));
+      d.setAAD(Buffer.from(String(aad)));
+      d.setAuthTag(sealed.subarray(sealed.length - 16));
+      return Buffer.concat([d.update(sealed.subarray(12, sealed.length - 16)), d.final()]);
+    }
+    module.exports = { seal, open };
+  }
+});
+
+// helper/src/kula-sync/merge3.cjs
+var require_merge3 = __commonJS({
+  "helper/src/kula-sync/merge3.cjs"(exports, module) {
+    var MAX_CELLS = 4e6;
+    function matches(base, other) {
+      let s = 0;
+      while (s < base.length && s < other.length && base[s] === other[s]) s++;
+      let e = 0;
+      while (e < base.length - s && e < other.length - s && base[base.length - 1 - e] === other[other.length - 1 - e]) e++;
+      const n = base.length - s - e, m = other.length - s - e;
+      if ((n + 1) * (m + 1) > MAX_CELLS) return null;
+      const w = m + 1, t = new Int32Array((n + 1) * w);
+      for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+        t[i * w + j] = base[s + i] === other[s + j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+      }
+      const out = [];
+      for (let i = 0; i < s; i++) out.push([i, i]);
+      for (let i = 0, j = 0; i < n && j < m; ) {
+        if (base[s + i] === other[s + j]) {
+          out.push([s + i, s + j]);
+          i++;
+          j++;
+        } else if (t[(i + 1) * w + j] >= t[i * w + j + 1]) i++;
+        else j++;
+      }
+      for (let k = e; k > 0; k--) out.push([base.length - k, other.length - k]);
+      return out;
+    }
+    var same2 = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
+    function merge3(base, a, b) {
+      if (a === b) return a;
+      if (a === base) return b;
+      if (b === base) return a;
+      const O = base.split("\n"), A = a.split("\n"), B = b.split("\n");
+      const ma = matches(O, A), mb = matches(O, B);
+      if (!ma || !mb) return null;
+      const inA = new Map(ma), inB = new Map(mb);
+      const out = [];
+      let o = 0, i = 0, j = 0;
+      for (let k = 0; k <= O.length; k++) {
+        const end = k === O.length;
+        if (!end && !(inA.has(k) && inB.has(k))) continue;
+        const ia = end ? A.length : inA.get(k), jb = end ? B.length : inB.get(k);
+        const co = O.slice(o, k), ca = A.slice(i, ia), cb = B.slice(j, jb);
+        if (same2(ca, cb)) out.push(...ca);
+        else if (same2(ca, co)) out.push(...cb);
+        else if (same2(cb, co)) out.push(...ca);
+        else if (!co.length) out.push(...ca, ...cb);
+        else return null;
+        if (!end) out.push(O[k]);
+        o = k + 1;
+        i = ia + 1;
+        j = jb + 1;
+      }
+      return out.join("\n");
+    }
+    module.exports = { merge3 };
+  }
+});
+
+// helper/src/kula-sync/cardSync.cjs
+var require_cardSync = __commonJS({
+  "helper/src/kula-sync/cardSync.cjs"(exports, module) {
+    var crypto5 = __require("node:crypto");
+    var fs12 = __require("node:fs");
+    var path13 = __require("node:path");
+    var { seal, open } = require_seal();
+    var { merge3 } = require_merge3();
+    var SLOTS2 = 8;
+    var ROOTS = ["Keep", "Inbox", "Todo", "Read"];
+    var HIST_MAX = 12;
+    var THIN_MS = 10 * 60 * 1e3;
+    var MAX_BYTES = 3 * 1024 * 1024;
+    var EXT = /\.(md|png|jpe?g|webp|gif)$/i;
+    var TOMBSTONE_MS = 30 * 24 * 3600 * 1e3;
+    var SALT = Buffer.from("kula-cardsync/v1");
+    var hex32 = (keys, label) => crypto5.createHmac("sha256", keys.files).update(label).digest("hex").slice(0, 32);
+    var ledgerId = (keys, slot) => hex32(keys, "cardsync-ledger:" + slot);
+    var fileId = (keys, sha) => hex32(keys, "cardsync-file:" + sha);
+    var fileKey = (keys, id) => Buffer.from(crypto5.hkdfSync("sha256", keys.files, SALT, id, 32));
+    var sha256 = (buf) => crypto5.createHash("sha256").update(buf).digest("hex");
+    function inScope(rel) {
+      const parts = rel.split("/");
+      if (parts.length < 2 || !ROOTS.includes(parts[0]) || !EXT.test(rel)) return false;
+      if (parts.some((x) => x.startsWith(".") || x.startsWith("~"))) return false;
+      if (/\.sync-conflict-|\.kula-sync-|\.tmp$/i.test(rel)) return false;
+      return true;
+    }
+    function plan({ local, mine, seen, remote }) {
+      const out = { download: [], conflict: [], dropLocal: [], settle: {} };
+      for (const rel of Object.keys(remote).sort()) {
+        const L = local[rel], R = remote[rel];
+        const knewOurs = !L || !R.hist || L.sha === seen[rel] || L.sha === R.sha || R.hist.includes(L.sha);
+        if (R.gone) {
+          if (L && L.sha === mine[rel] && knewOurs) out.dropLocal.push(rel);
+          continue;
+        }
+        if (L && L.sha === R.sha) {
+          out.settle[rel] = R.sha;
+          continue;
+        }
+        if (seen[rel] === R.sha) continue;
+        if (!L || L.sha === mine[rel] && knewOurs) {
+          out.download.push(rel);
+          continue;
+        }
+        const remoteWins = R.mtime > L.mtime || R.mtime === L.mtime && R.sha > L.sha;
+        out.conflict.push({ rel, remoteWins });
+      }
+      return out;
+    }
+    function mergeRemote(ledgers) {
+      const merged = {};
+      for (const led of ledgers) {
+        for (const [rel, e] of Object.entries(led.files || {})) {
+          const cur = merged[rel];
+          if (!cur || e.mtime > cur.mtime || e.mtime === cur.mtime && !e.gone && cur.gone) merged[rel] = e;
+        }
+      }
+      return merged;
+    }
+    function scanLocal(root) {
+      const out = {};
+      const walk = (dirAbs, relDir) => {
+        let ents = [];
+        try {
+          ents = fs12.readdirSync(dirAbs, { withFileTypes: true });
+        } catch {
+          return;
+        }
+        for (const e of ents) {
+          const rel = relDir ? `${relDir}/${e.name}` : e.name;
+          if (e.isDirectory()) {
+            walk(path13.join(dirAbs, e.name), rel);
+            continue;
+          }
+          if (!e.isFile() || !inScope(rel)) continue;
+          const abs = path13.join(dirAbs, e.name);
+          let st;
+          try {
+            st = fs12.statSync(abs);
+          } catch {
+            continue;
+          }
+          if (st.size > MAX_BYTES) continue;
+          out[rel] = { abs, size: st.size, mtime: Math.round(st.mtimeMs) };
+        }
+      };
+      for (const r of ROOTS) walk(path13.join(root, r), r);
+      return out;
+    }
+    var joinHist = (cur, ...lists) => [...new Set(lists.flat().filter((x) => x && x !== cur))].slice(0, HIST_MAX);
+    var isText = (rel) => /\.md$/i.test(rel);
+    var empty = () => ({ v: 2, uuid: crypto5.randomUUID(), slot: -1, mine: {}, seen: {}, ledger: {}, uploaded: {}, shaCache: {} });
+    function readLedger(keys, slot, buf) {
+      const j = JSON.parse(open(keys.files, buf, "cardsync-ledger:" + slot).toString("utf8"));
+      return { uuid: j.uuid, updated: j.updated || 0, files: j.files || {} };
+    }
+    async function fetchLedger(client, keys, slot) {
+      const buf = await client.getBlobOrNull(ledgerId(keys, slot));
+      return buf ? readLedger(keys, slot, buf) : null;
+    }
+    async function claimSlot(client, keys, st) {
+      if (st.slot >= 0) {
+        const mine = await fetchLedger(client, keys, st.slot).catch(() => null);
+        if (!mine || mine.uuid === st.uuid) return st.slot;
+        st.slot = -1;
+      }
+      const start = parseInt(sha256(Buffer.from(st.uuid)).slice(0, 8), 16) % SLOTS2;
+      for (let i = 0; i < SLOTS2; i++) {
+        const slot = (start + i) % SLOTS2;
+        const led = await fetchLedger(client, keys, slot);
+        if (!led || led.uuid === st.uuid) {
+          st.slot = slot;
+          return slot;
+        }
+      }
+      throw new Error("Eight devices already use this online copy.");
+    }
+    function writeAtomic(abs, buf, mtime) {
+      fs12.mkdirSync(path13.dirname(abs), { recursive: true });
+      const tmp = `${abs}.kula-sync-${process.pid}.tmp`;
+      fs12.writeFileSync(tmp, buf);
+      fs12.renameSync(tmp, abs);
+      if (mtime) {
+        try {
+          fs12.utimesSync(abs, mtime / 1e3, mtime / 1e3);
+        } catch {
+        }
+      }
+    }
+    function stash(root, sub, rel, buf, now) {
+      const stamp = new Date(now).toISOString().replace(/[:.]/g, "-");
+      const abs = path13.join(root, "_Quarantine", sub, `${stamp}__${rel.replace(/\//g, "__")}`);
+      fs12.mkdirSync(path13.dirname(abs), { recursive: true });
+      fs12.writeFileSync(abs, buf);
+    }
+    async function runCardSync({ root, client, keys, state, readable = [], now = Date.now() }) {
+      const st = state;
+      const res = { uploaded: 0, downloaded: 0, conflicts: 0, merged: 0, removed: 0, published: false, changed: [], gone: [] };
+      const slot = await claimSlot(client, keys, st);
+      const ledgers = [];
+      for (let s = 0; s < SLOTS2; s++) {
+        if (s === slot) continue;
+        const led = await fetchLedger(client, keys, s).catch(() => null);
+        if (led) ledgers.push(led);
+      }
+      const remote = mergeRemote(ledgers);
+      const found2 = scanLocal(root);
+      const local = {};
+      for (const [rel, f] of Object.entries(found2)) {
+        const c = st.shaCache[rel];
+        const sha = c && c.mtime === f.mtime && c.size === f.size ? c.sha : sha256(fs12.readFileSync(f.abs));
+        st.shaCache[rel] = { sha, mtime: f.mtime, size: f.size };
+        local[rel] = { sha, mtime: f.mtime, size: f.size, abs: f.abs };
+      }
+      const had = Object.values(st.ledger || {}).filter((e) => !e.gone).length, have = Object.keys(found2).length;
+      if (had >= 10 && have < had * 0.5) {
+        st.thinSince ||= now;
+        if (!have || now - st.thinSince < THIN_MS) throw new Error(`Stopping: ${had - have} of ${had} cards are missing from this device. Check that the vault folder is still there.`);
+      } else st.thinSince = 0;
+      for (const rel of Object.keys(st.shaCache)) if (!found2[rel]) delete st.shaCache[rel];
+      for (const [rel, R] of Object.entries(remote)) if (!local[rel] && !R.gone && R.sha === st.mine[rel]) st.seen[rel] = R.sha;
+      const p = plan({ local, mine: st.mine, seen: st.seen, remote });
+      const fetchSha = async (sha) => {
+        const id = fileId(keys, sha);
+        const sealed = await client.getBlobOrNull(id);
+        if (!sealed) return null;
+        const buf = open(fileKey(keys, id), sealed, id);
+        return sha256(buf) === sha ? buf : null;
+      };
+      const fetchFile = (rel) => fetchSha(remote[rel].sha);
+      const history = {};
+      const stampOf = {};
+      const untouched = (rel) => {
+        const L = local[rel];
+        try {
+          return L ? sha256(fs12.readFileSync(L.abs)) === L.sha : !fs12.existsSync(path13.join(root, rel));
+        } catch {
+          return false;
+        }
+      };
+      const combine = async (rel, theirs) => {
+        if (!isText(rel)) return null;
+        const L = local[rel], R = remote[rel], prev = st.ledger[rel];
+        const ours = joinHist(L.sha, L.sha === st.mine[rel] ? [] : [st.mine[rel]], prev?.hist || []);
+        const baseSha = ours.find((x) => x === R.sha || (R.hist || []).includes(x));
+        const base = baseSha ? await fetchSha(baseSha).catch(() => null) : null;
+        if (!base) return null;
+        const mineText = fs12.readFileSync(L.abs, "utf8"), theirText = theirs.toString("utf8");
+        return L.sha < R.sha ? merge3(base.toString("utf8"), mineText, theirText) : merge3(base.toString("utf8"), theirText, mineText);
+      };
+      const put = (rel, buf, mtime) => {
+        const abs = path13.join(root, rel);
+        writeAtomic(abs, buf, mtime);
+        const stt = fs12.statSync(abs);
+        local[rel] = { sha: sha256(buf), mtime: Math.round(stt.mtimeMs), size: buf.length, abs };
+        st.shaCache[rel] = { sha: local[rel].sha, mtime: local[rel].mtime, size: buf.length };
+        st.mine[rel] = local[rel].sha;
+        st.seen[rel] = remote[rel].sha;
+      };
+      for (const rel of p.download) {
+        const buf = await fetchFile(rel);
+        if (!buf || !untouched(rel)) continue;
+        put(rel, buf, remote[rel].mtime);
+        res.downloaded++;
+        res.changed.push(rel);
+        history[rel] = joinHist(remote[rel].sha, remote[rel].hist || [], st.ledger[rel]?.hist || []);
+        stampOf[rel] = remote[rel].mtime;
+      }
+      for (const c of p.conflict) {
+        const buf = await fetchFile(c.rel);
+        if (!buf || !untouched(c.rel)) continue;
+        const L = local[c.rel], R = remote[c.rel];
+        const both = joinHist("", [R.sha, L.sha], [st.mine[c.rel]], R.hist || [], st.ledger[c.rel]?.hist || []);
+        const merged = await combine(c.rel, buf);
+        if (merged !== null) {
+          const out = Buffer.from(merged, "utf8");
+          const at = Math.max(L.mtime, R.mtime) + 1;
+          put(c.rel, out, at);
+          res.merged++;
+          res.changed.push(c.rel);
+          history[c.rel] = joinHist(local[c.rel].sha, both);
+          stampOf[c.rel] = at;
+          continue;
+        }
+        res.conflicts++;
+        history[c.rel] = joinHist(c.remoteWins ? R.sha : L.sha, both);
+        if (c.remoteWins) {
+          stash(root, "sync-conflicts", c.rel, fs12.readFileSync(L.abs), now);
+          put(c.rel, buf, R.mtime);
+          res.changed.push(c.rel);
+          stampOf[c.rel] = R.mtime;
+        } else {
+          stash(root, "sync-conflicts", c.rel, buf, now);
+          st.seen[c.rel] = remote[c.rel].sha;
+        }
+      }
+      for (const rel of p.dropLocal) {
+        if (!untouched(rel)) continue;
+        stash(root, "sync-deleted", rel, fs12.readFileSync(local[rel].abs), now);
+        fs12.unlinkSync(local[rel].abs);
+        delete local[rel];
+        delete st.mine[rel];
+        delete st.shaCache[rel];
+        st.seen[rel] = remote[rel].sha;
+        res.removed++;
+        res.gone.push(rel);
+      }
+      for (const [rel, sha] of Object.entries(p.settle)) {
+        st.mine[rel] = sha;
+        st.seen[rel] = sha;
+        history[rel] = joinHist(sha, st.ledger[rel]?.sha === sha ? st.ledger[rel].hist || [] : [st.ledger[rel]?.sha], remote[rel].hist || []);
+      }
+      const prevFiles = st.ledger || {};
+      const files = {};
+      for (const [rel, f] of Object.entries(local)) {
+        const prev = prevFiles[rel];
+        const revived = remote[rel]?.gone && f.sha !== st.mine[rel];
+        const kept = prev && !prev.gone && prev.sha === f.sha;
+        let mtime = revived ? Math.max(f.mtime, now) : stampOf[rel] ?? f.mtime;
+        if (kept && !revived) mtime = prev.mtime;
+        else if (prev && stampOf[rel] === void 0 && mtime <= prev.mtime) mtime = Math.max(now, prev.mtime + 1);
+        const hist = history[rel] || (kept ? prev.hist || [] : joinHist(f.sha, [prev?.sha], prev?.hist || []));
+        files[rel] = { sha: f.sha, mtime, size: f.size, hist };
+        if (!kept && !res.changed.includes(rel)) res.changed.push(rel);
+      }
+      for (const [rel, e] of Object.entries(prevFiles)) {
+        if (files[rel]) continue;
+        if (e.gone) {
+          if (now - e.mtime < TOMBSTONE_MS) files[rel] = e;
+        } else {
+          files[rel] = { sha: e.sha, mtime: now, gone: true, hist: joinHist("", [e.sha], e.hist || []) };
+          if (!res.gone.includes(rel)) res.gone.push(rel);
+        }
+      }
+      for (const rel of Object.keys(files)) {
+        if (files[rel].gone) {
+          delete st.mine[rel];
+        } else st.mine[rel] = files[rel].sha;
+      }
+      for (const [rel, e] of Object.entries(files)) {
+        if (e.gone || st.uploaded[e.sha]) continue;
+        const id = fileId(keys, e.sha);
+        const buf = fs12.readFileSync(local[rel].abs);
+        if (sha256(buf) !== e.sha) {
+          delete files[rel];
+          continue;
+        }
+        await client.putBlob(id, seal(fileKey(keys, id), buf, id));
+        st.uploaded[e.sha] = 1;
+        res.uploaded++;
+      }
+      const open4 = [...readable].sort().join(",");
+      if (JSON.stringify(files) !== JSON.stringify(prevFiles) || open4 !== (st.readable || "")) {
+        const body = JSON.stringify({ uuid: st.uuid, updated: now, files, readable: [...readable].sort() });
+        await client.putBlob(ledgerId(keys, slot), seal(keys.files, Buffer.from(body), "cardsync-ledger:" + slot));
+        res.published = true;
+        st.readable = open4;
+      }
+      st.ledger = files;
+      return res;
+    }
+    function loadState(file) {
+      try {
+        return { ...empty(), ...JSON.parse(fs12.readFileSync(file, "utf8")) };
+      } catch {
+        return empty();
+      }
+    }
+    function saveState(file, st) {
+      fs12.mkdirSync(path13.dirname(file), { recursive: true });
+      fs12.writeFileSync(file + ".tmp", JSON.stringify(st));
+      fs12.renameSync(file + ".tmp", file);
+    }
+    module.exports = { plan, mergeRemote, inScope, scanLocal, runCardSync, loadState, saveState, ledgerId, fileId, fileKey, SLOTS: SLOTS2, ROOTS, MAX_BYTES };
+  }
+});
+
+// helper/src/kula-sync/client.cjs
+var require_client = __commonJS({
+  "helper/src/kula-sync/client.cjs"(exports, module) {
+    function createClient({ url, token }) {
+      const base = String(url || "").replace(/\/+$/, "");
+      if (!/^https?:\/\//.test(base)) throw new Error("No cloud address set yet.");
+      async function call(method, route2, { body, headers } = {}, tries = 4) {
+        let last;
+        for (let i = 0; i < tries; i++) {
+          try {
+            const limit = /^(blob|manifest-file)/.test(route2) ? 4 * 6e4 : 9e4;
+            const res = await fetch(`${base}/ingest/${route2}`, { method, body, headers: { authorization: `Bearer ${token}`, ...headers }, signal: AbortSignal.timeout(limit) });
+            if (res.status >= 500 || res.status === 429) {
+              last = new Error(`${method} ${route2} -> ${res.status}`);
+            } else return res;
+          } catch (e) {
+            last = e?.name === "TimeoutError" ? new Error(`${method} ${route2}: Cloudflare didn't answer in time (check your internet)`) : e;
+          }
+          await new Promise((r) => setTimeout(r, 400 * 2 ** i));
+        }
+        throw last;
+      }
+      const json = async (method, route2, obj) => {
+        const res = await call(method, route2, obj === void 0 ? {} : { body: JSON.stringify(obj), headers: { "content-type": "application/json" } });
+        if (!res.ok) throw new Error(`${method} ${route2} -> ${res.status} ${(await res.text()).slice(0, 200)}`);
+        return res.json();
+      };
+      return {
+        status: () => json("GET", "status"),
+        manifest: () => json("GET", "manifest"),
+        usage: () => json("GET", "usage"),
+        pushRecords: (records, remove = []) => json("POST", "files", { records, remove }),
+        /** A few records on their own: does not count as a full backup, so the copy's age stays honest. */
+        pushSome: (records, remove = []) => json("POST", "files", { records, remove, partial: true }),
+        pending: () => json("GET", "pending"),
+        ack: (id, status, result) => json("POST", "pending/ack", { id, status, result }),
+        deleteBlobs: (ids) => json("POST", "blob-delete", { ids }),
+        /** Tell the Worker which folders (as keyed hashes) are kept off the online copy; it drops what it holds under them. An older Worker has no such route. */
+        async setExcluded(hashes) {
+          const res = await call("PUT", "excluded", { body: JSON.stringify({ hashes }), headers: { "content-type": "application/json" } });
+          if (res.status === 404) return { unsupported: true };
+          if (!res.ok) throw new Error(`PUT excluded -> ${res.status} ${(await res.text()).slice(0, 200)}`);
+          return res.json();
+        },
+        async putBlob(id, buf) {
+          const res = await call("PUT", `blob/${id}`, { body: buf, headers: { "content-type": "application/octet-stream" } });
+          if (!res.ok) throw new Error(`PUT blob ${id} -> ${res.status} ${(await res.text()).slice(0, 200)}`);
+        },
+        async getBlob(id) {
+          const res = await call("GET", `blob/${id}`);
+          if (!res.ok) throw new Error(`GET blob ${id} -> ${res.status}`);
+          return Buffer.from(await res.arrayBuffer());
+        },
+        /** Like getBlob, but a blob that isn't there is null instead of an error. */
+        async getBlobOrNull(id) {
+          const res = await call("GET", `blob/${id}`);
+          if (res.status === 404) return null;
+          if (!res.ok) throw new Error(`GET blob ${id} -> ${res.status}`);
+          return Buffer.from(await res.arrayBuffer());
+        },
+        async getManifestFile() {
+          const res = await call("GET", "manifest-file");
+          if (res.status === 404) return null;
+          if (!res.ok) throw new Error(`GET manifest -> ${res.status}`);
+          return Buffer.from(await res.arrayBuffer());
+        },
+        async putManifestFile(buf) {
+          const res = await call("PUT", "manifest-file", { body: buf, headers: { "content-type": "application/octet-stream" } });
+          if (!res.ok) throw new Error(`PUT manifest -> ${res.status}`);
+        }
+      };
+    }
+    module.exports = { createClient };
+  }
+});
+
+// helper/src/kula-sync/keys.cjs
+var require_keys = __commonJS({
+  "helper/src/kula-sync/keys.cjs"(exports, module) {
+    var crypto5 = __require("node:crypto");
+    var SALT = Buffer.from("kula-cloud-vault/v1");
+    var A32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    var newMaster = () => crypto5.randomBytes(32);
+    var subkey = (master, label) => Buffer.from(crypto5.hkdfSync("sha256", master, SALT, label, 32));
+    function deriveAll(master) {
+      return { content: subkey(master, "readable/content/v1"), search: subkey(master, "readable/search/v1"), files: subkey(master, "files/v1") };
+    }
+    var workerSecrets = (keys) => ({ CONTENT_KEY: keys.content.toString("base64"), SEARCH_KEY: keys.search.toString("base64") });
+    function b32(buf) {
+      let bits = 0, val = 0, out = "";
+      for (const b of buf) {
+        val = val << 8 | b;
+        bits += 8;
+        while (bits >= 5) {
+          out += A32[val >>> bits - 5 & 31];
+          bits -= 5;
+        }
+      }
+      if (bits) out += A32[val << 5 - bits & 31];
+      return out;
+    }
+    function unb32(s) {
+      let bits = 0, val = 0;
+      const out = [];
+      for (const ch of s) {
+        const i = A32.indexOf(ch);
+        if (i < 0) throw new Error("Not a valid recovery key.");
+        val = val << 5 | i;
+        bits += 5;
+        if (bits >= 8) {
+          out.push(val >>> bits - 8 & 255);
+          bits -= 8;
+        }
+      }
+      return Buffer.from(out);
+    }
+    function toRecovery(master) {
+      const check = crypto5.createHash("sha256").update(master).digest().subarray(0, 2);
+      return "KULA-" + b32(Buffer.concat([master, check])).match(/.{1,4}/g).join("-");
+    }
+    function fromRecovery(text) {
+      const raw = unb32(String(text).toUpperCase().replace(/^KULA-/, "").replace(/[^A-Z2-7]/g, ""));
+      const master = raw.subarray(0, 32), check = raw.subarray(32, 34);
+      const want = crypto5.createHash("sha256").update(master).digest().subarray(0, 2);
+      if (master.length !== 32 || !check.equals(want)) throw new Error("That recovery key doesn't check out. Look for a typo.");
+      return master;
+    }
+    module.exports = { newMaster, deriveAll, workerSecrets, toRecovery, fromRecovery };
+  }
+});
+
 // helper/src/main.mjs
-import fs10 from "node:fs";
-import path11 from "node:path";
+import fs11 from "node:fs";
+import path12 from "node:path";
 import { spawn as spawn3 } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -8121,7 +8685,8 @@ ${list ? `
 ${asItems(lines.slice(1).join("\n")).join("\n")}
 ` : ""}`;
 }
-var taskPath = (words, now) => cardPath(words, "ask", now).replace("Inbox/", "Claude/Tasks/");
+var TASKS = "Read/Claude/Tasks";
+var taskPath = (words, now) => cardPath(words, "ask", now).replace("Inbox/", "Read/Claude/Tasks/");
 var resultPath = (task) => task.replace("Claude/Tasks/", "Claude/Results/");
 var taskText = (words, now) => `---
 type: claude-task
@@ -8162,11 +8727,11 @@ var taskAsks = (text, words) => `${setFields(text, { status: "needs-you" }).trim
 var taskAnswered = (text, words) => `${text.trimEnd()}${SAID}${words}
 `;
 var SLOTS = ["first", "then", "later"];
-var planPath = (day2) => `Plan/${day2}.md`;
-var PLAN = /^- \[([ xX])\] (.*?)\s*\[slot::\s*(first|then|later)\s*\]\s*(?:✅\s*\d{4}-\d{2}-\d{2})?\s*$/u;
-var readPlan = (text) => (text ?? "").split(/\r?\n/).map((l) => PLAN.exec(l)).filter(Boolean).map((m) => ({ text: m[2].trim(), slot: m[3], done: m[1] !== " " }));
+var planPath = (day2) => `Todo/Plan/${day2}.md`;
+var PLAN = /^- \*\*(First|Then|Later)( ✓)?\*\* (.*?)\s*$/u;
+var readPlan = (text) => (text ?? "").split(/\r?\n/).map((l) => PLAN.exec(l)).filter(Boolean).map((m) => ({ text: m[3].trim(), slot: m[1].toLowerCase(), done: Boolean(m[2]) }));
 function writePlan(text, day2, items) {
-  const lines = items.map((i) => `- [${i.done ? "x" : " "}] ${oneSpace(i.text)} [slot:: ${i.slot}]`);
+  const lines = items.map((i) => `- **${i.slot[0].toUpperCase()}${i.slot.slice(1)}${i.done ? " \u2713" : ""}** ${oneSpace(i.text)}`);
   if (text === null) return `---
 type: day-plan
 date: ${day2}
@@ -8254,25 +8819,26 @@ var Calendars = class {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const events = /* @__PURE__ */ new Map();
-    let problem = "";
+    let problem2 = "";
     for (const c of await Promise.all(links.map((l) => this.#text(l, now)))) {
-      problem ||= c.problem;
+      problem2 ||= c.problem;
       if (!c.text) continue;
       try {
         for (const e of eventsIn(c.text, start, new Date(+start + 120 * DAY))) events.set(e.id, e);
       } catch {
-        problem ||= "One calendar couldn't be read.";
+        problem2 ||= "One calendar couldn't be read.";
       }
     }
     const all = [...events.values()].sort((a, b) => a.start - b.start);
     const exam = word ? all.find((e) => e.end > now && new RegExp(`(?<![\\p{L}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?(?![\\p{L}])`, "iu").test(e.title)) : null;
     const examDay = exam && new Date(exam.start.getFullYear(), exam.start.getMonth(), exam.start.getDate());
-    return { events: all.filter((e) => e.start < end).map(show), exam: exam ? { ...show(exam), days: Math.round((examDay - start) / DAY) } : null, problem };
+    return { events: all.filter((e) => e.start < end).map(show), exam: exam ? { ...show(exam), days: Math.round((examDay - start) / DAY) } : null, problem: problem2 };
   }
 };
 
 // helper/src/vault.mjs
 import fs5 from "node:fs/promises";
+import { readFileSync, renameSync } from "node:fs";
 import path5 from "node:path";
 import crypto from "node:crypto";
 
@@ -8408,8 +8974,8 @@ function toNote(text, notes) {
   const find = (said) => {
     const key = called(said);
     if (!key || ["todo", "todos"].includes(key.replace(/ /g, "")) && !/\b(?:keep|note)\b/i.test(said)) return null;
-    const same = notes.filter((n) => called(n.name) === key);
-    return same.length === 1 ? same[0] : null;
+    const same2 = notes.filter((n) => called(n.name) === key);
+    return same2.length === 1 ? same2[0] : null;
   };
   const give = (note, what) => {
     const w = trimEndOf(what.trim(), ",.!").trim();
@@ -8507,7 +9073,7 @@ function tagged(text) {
 }
 
 // helper/src/vault.mjs
-var MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Plan/", "Claude/Tasks/", "Claude/Results/"];
+var MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/"];
 var wait = (ms) => new Promise((r) => setTimeout(r, ms));
 var Problem = class extends Error {
   constructor(words, status = 409) {
@@ -8569,10 +9135,18 @@ var Vault = class {
       } finally {
         await f.close();
       }
-      if (await this.read(rel) !== before) return false;
+      const now = () => {
+        try {
+          return readFileSync(full, "utf8");
+        } catch (e) {
+          if (e.code === "ENOENT") return null;
+          throw e;
+        }
+      };
       for (let n = 0; ; n++) {
         try {
-          await fs5.rename(temp, full);
+          if (now() !== before) return false;
+          renameSync(temp, full);
           return true;
         } catch (e) {
           if (n >= 5 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e;
@@ -8711,25 +9285,25 @@ var Vault = class {
   }
   // ---- jobs for Claude ----
   async tasks() {
-    const names = (await this.#list("Claude/Tasks")).sort().reverse().slice(0, 200);
-    const all = await Promise.all(names.map(async (n) => readTask(`Claude/Tasks/${n}`, await this.read(`Claude/Tasks/${n}`) ?? "")));
+    const names = (await this.#list(TASKS)).sort().reverse().slice(0, 200);
+    const all = await Promise.all(names.map(async (n) => readTask(`${TASKS}/${n}`, await this.read(`${TASKS}/${n}`) ?? "")));
     return all.filter(Boolean);
   }
   /** The jobs with their answers, newest first, for the screen. */
   async shownTasks() {
-    return Promise.all((await this.tasks()).slice(0, 40).map(async ({ rel, status, words, question, problem, created }) => ({
+    return Promise.all((await this.tasks()).slice(0, 40).map(async ({ rel, status, words, question, problem: problem2, created }) => ({
       rel,
       status,
       words,
       created,
       ...question ? { question } : {},
-      ...problem ? { problem } : {},
+      ...problem2 ? { problem: problem2 } : {},
       ...status === "finished" ? { answer: split(await this.read(resultPath(rel)) ?? "").body.trim().slice(0, 2e4), result: resultPath(rel) } : {}
     })));
   }
   #task(rel, from, change) {
     return this.#alone(async () => {
-      if (!/^Claude\/Tasks\/[^/\\]+\.md$/.test(rel)) throw new Problem("That isn't a job for Claude.", 400);
+      if (!/^Read\/Claude\/Tasks\/[^/\\]+\.md$/.test(rel)) throw new Problem("That isn't a job for Claude.", 400);
       return this.#change(rel, (t) => {
         const task = t && readTask(rel, t);
         return task && from.includes(task.status) ? change(t, task) : null;
@@ -8746,9 +9320,9 @@ var Vault = class {
     return words;
   }
   /** The answer is saved before the job says it is finished. */
-  async endTask(rel, { done, words, problem, again }, now = /* @__PURE__ */ new Date()) {
+  async endTask(rel, { done, words, problem: problem2, again }, now = /* @__PURE__ */ new Date()) {
     if (again) return this.#task(rel, ["working"], (t, task) => setFields(t, { status: "waiting", tries: String(Math.max(0, task.tries - 1)) }));
-    if (problem) return this.#task(rel, ["working"], (t) => setFields(t, { status: "failed", problem: yamlValue(problem.replace(/\s+/g, " ")) }));
+    if (problem2) return this.#task(rel, ["working"], (t) => setFields(t, { status: "failed", problem: yamlValue(problem2.replace(/\s+/g, " ")) }));
     if (!done) return this.#task(rel, ["working"], (t) => taskAsks(t, words));
     if (!(await this.tasks()).some((t) => t.rel === rel && t.status === "working")) return false;
     await this.#alone(() => this.#change(resultPath(rel), () => resultText(rel, words, now)));
@@ -8824,8 +9398,8 @@ var Vault = class {
   }
   /** Finishing something in the plan also ticks the to-do it came from, when there is exactly one. */
   async #tick(title) {
-    const same = (await this.todos()).filter((t) => t.title === title);
-    if (same.length === 1) await this.#change(same[0].rel, (t) => t && tickByText(t, same[0].raw));
+    const same2 = (await this.todos()).filter((t) => t.title === title);
+    if (same2.length === 1) await this.#change(same2[0].rel, (t) => t && tickByText(t, same2[0].raw));
   }
   async todos() {
     const out = [];
@@ -8967,7 +9541,7 @@ var Study = class {
     const work = this.#turn.then(async () => {
       const at = +this.clock();
       const s = this.#now;
-      let problem = "";
+      let problem2 = "";
       if (what === "start") {
         if (!String(task).trim()) throw new Problem("Pick something to work on first.", 400);
         if (s) throw new Problem("A session is already running.");
@@ -8977,23 +9551,23 @@ var Study = class {
       } else if (!s) throw new Problem("No session is running.");
       else if (what === "pause" && !s.paused) {
         Object.assign(s, { paused: true, left: Math.max(0, s.until - at) });
-        problem = await this.blocker.off();
+        problem2 = await this.blocker.off();
       } else if (what === "resume" && s.paused) {
         Object.assign(s, { paused: false, until: at + s.left });
         await this.#block();
       } else if (what === "more") Object.assign(s, { until: Math.max(s.until, at) + 10 * MIN });
       else if (what === "done" || what === "leave") {
-        problem = await this.blocker.off();
+        problem2 = await this.blocker.off();
         this.#now = null;
         await this.#save();
         if (what === "done") await finish(s.task, s.day);
       } else if (what !== "pause" && what !== "resume") throw new Problem("Ondah doesn't know that.", 400);
       if (this.#now) {
         this.#now.touched = at;
-        if (problem) this.#now.problem = problem;
+        if (problem2) this.#now.problem = problem2;
         await this.#save();
       }
-      return { ...this.shown, ...problem ? { problem } : {} };
+      return { ...this.shown, ...problem2 ? { problem: problem2 } : {} };
     });
     this.#turn = work.catch(() => {
     });
@@ -9189,7 +9763,8 @@ var Tasks = class {
 // helper/src/server.mjs
 var OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 var LIMIT = 2e5;
-function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), claude: claude2 = { there: false }, stop = () => {
+function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
+} }, stop = () => {
 } } = {}) {
   let vault = null;
   const notes = () => {
@@ -9214,7 +9789,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       const ideas = await v.ideas(day2);
       const jobs = study2.shown.on ? [] : (await v.tasks()).map((t) => t.status);
       if (jobs.includes("waiting")) tasks.kick();
-      return { day: day2, today, plan, ideas, waiting: waiting.length, ...look, jobs, study: study2.shown, canBlock: blocker2.there, settings: settings2.shown };
+      return { day: day2, today, plan, ideas, waiting: waiting.length, ...look, jobs, sync: sync2.shown, study: study2.shown, canBlock: blocker2.there, settings: settings2.shown };
     },
     async "PUT /today"({ day: day2, items, was }) {
       if (!isDay(day2 ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
@@ -9303,6 +9878,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       if (study2.shown.on) await study2.do("leave");
       await blocker2.off();
       await tasks.close();
+      await sync2.stop?.();
       const left = await programs.examMode();
       setTimeout(stop, 1e3);
       return { left };
@@ -9315,6 +9891,13 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       if (what === "reply" && !String(words ?? "").trim()) throw new Problem("Write something first.", 400);
       await tasks.do(what, String(rel), words);
       return { tasks: await notes().shownTasks(), there: claude2.there };
+    },
+    async "POST /sync"({ do: what, code }) {
+      if (what === "pair") await sync2.pair(String(code ?? "").slice(0, 5e3));
+      else if (what === "stop") await sync2.unpair();
+      else if (what === "now") await sync2.now();
+      else throw new Problem("Ondah doesn't know that.", 400);
+      return { sync: sync2.shown };
     },
     async "GET /inbox"() {
       return { cards: await notes().waiting() };
@@ -9394,13 +9977,257 @@ function eventLink(t, today) {
   return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: t.title, dates: `${at(day2, t.at || "12:00")}/${at(late ? addDays(day2, 1) : day2, end)}` })}`;
 }
 
+// helper/src/sync.mjs
+var import_cardSync = __toESM(require_cardSync(), 1);
+var import_client = __toESM(require_client(), 1);
+var import_keys = __toESM(require_keys(), 1);
+import fs10 from "node:fs";
+import path11 from "node:path";
+import os4 from "node:os";
+import crypto4 from "node:crypto";
+import { execFile as execFile3 } from "node:child_process";
+var EVERY2 = 6e4;
+var SOON = 700;
+function readCode(text) {
+  const lines = String(text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const at = lines.findIndex((l) => l.toLowerCase() === "kula-cloud-v1");
+  if (at < 0) throw new Problem(lines.some((l) => /^kula-/i.test(l)) ? "This code has no online copy in it. In Kula, set up Online copy first, then copy the code again." : "That isn't a Kula code. Copy all of it, from the first line to the last.", 400);
+  const end = lines.indexOf("~~~", at);
+  const [recovery, url, token] = lines.slice(at + 1, end < 0 ? void 0 : end);
+  if (!token) throw new Problem("Part of the code is missing. Copy all of it.", 400);
+  if (!/^https:\/\//i.test(url)) throw new Problem("The address in this code isn't secure, so it won't be used.", 400);
+  let master;
+  try {
+    master = import_keys.default.fromRecovery(recovery);
+  } catch {
+    throw new Problem("The key in this code doesn't read right. Copy it again.", 400);
+  }
+  return { url: url.replace(/\/+$/, ""), token, keys: { files: import_keys.default.deriveAll(master).files } };
+}
+var lock = {
+  async run(how, text) {
+    if (process.platform !== "win32") return text;
+    const ps = path11.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const script = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::${how}($b,$null,'CurrentUser'))`;
+    return new Promise((ok, no) => {
+      const p = execFile3(ps, ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 3e4 }, (e, out) => e ? no(new Error("Windows couldn't lock the code.")) : ok(out.trim()));
+      p.stdin.end(text);
+    });
+  },
+  async seal(text) {
+    return this.run("Protect", Buffer.from(text).toString("base64"));
+  },
+  async open(sealed) {
+    return Buffer.from(await this.run("Unprotect", sealed), "base64").toString();
+  }
+};
+function kulaState(home = process.env.APPDATA || path11.join(os4.homedir(), ".config")) {
+  for (const name2 of ["Kula", "chrome_like_offline_pdf_editor_with_ocr"]) {
+    const file = path11.join(home, name2, "cloud-vault", "card-sync.json");
+    try {
+      return { state: JSON.parse(fs10.readFileSync(file, "utf8")), at: Math.round(fs10.statSync(file).mtimeMs) };
+    } catch {
+    }
+  }
+  return null;
+}
+var same = (a, b) => {
+  const n = (p) => path11.resolve(p).replace(/[\\/]+$/, "");
+  return process.platform === "win32" ? n(a).toLowerCase() === n(b).toLowerCase() : n(a) === n(b);
+};
+function problem(e) {
+  const m = String(e?.message ?? e);
+  if (/-> 40[13]/.test(m)) return "The online copy no longer accepts this laptop. Connect again.";
+  if (/^Stopping:|^Eight devices/.test(m)) return m;
+  if (/->|didn't answer/.test(m)) return "The online copy had a problem just now. It will try again.";
+  if (/fetch failed|network|ENOTFOUND|ECONN/i.test(m)) return "No connection just now. It will try again.";
+  return "Syncing stopped. It will try again.";
+}
+function mend(before, state) {
+  for (const rel of /* @__PURE__ */ new Set([...Object.keys(before.mine), ...Object.keys(state.mine)])) {
+    if (state.seen[rel] === before.seen[rel]) {
+      if (before.mine[rel] === void 0) delete state.mine[rel];
+      else state.mine[rel] = before.mine[rel];
+    } else if (state.ledger[rel] && !state.ledger[rel].hist?.includes(state.seen[rel])) state.ledger[rel] = { ...state.ledger[rel], hist: [state.seen[rel], ...state.ledger[rel].hist ?? []] };
+  }
+}
+var Sync = class {
+  #file = path11.join(folder(), "sync.json");
+  #state = path11.join(folder(), "sync-state.json");
+  #code = null;
+  #busy = null;
+  #next = null;
+  #soon = 0;
+  #every = 0;
+  #watching = [];
+  #stopped = false;
+  #error = "";
+  #since = 0;
+  #ok = 0;
+  constructor(settings2, { client = import_client.default.createClient, locker = lock, kula: kula2 = kulaState } = {}) {
+    Object.assign(this, { settings: settings2, client, locker, kula: kula2 });
+  }
+  get #root() {
+    return this.settings.all.notes ? path11.resolve(this.settings.all.notes) : "";
+  }
+  async load() {
+    let saved;
+    try {
+      saved = JSON.parse(fs10.readFileSync(this.#file, "utf8"));
+    } catch {
+      return this;
+    }
+    this.#ok = saved.ok ?? 0;
+    try {
+      this.#code = readCode(await this.locker.open(saved.code));
+      this.#start();
+    } catch {
+      this.#fail("The saved code can't be opened any more. Connect again.");
+    }
+    return this;
+  }
+  #fail(words) {
+    if (!this.#error) this.#since = Date.now();
+    this.#error = words;
+  }
+  /** For the screens. Without a connection of its own, it says when Kula last synced. */
+  get shown() {
+    const kula2 = this.#code ? null : this.kula();
+    const elsewhere = kula2?.state?.root && this.#root && !same(kula2.state.root, this.#root) ? kula2.state.root : "";
+    return { on: Boolean(this.#code), last: this.#code ? this.#ok : kula2?.at ?? 0, ...this.#error ? { problem: this.#error, since: this.#since } : {}, ...elsewhere ? { elsewhere } : {} };
+  }
+  /** The code is tried before it is kept. */
+  async pair(text) {
+    const code = readCode(text);
+    if (!this.#root) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
+    const kula2 = this.kula();
+    if (kula2?.state?.root && !same(kula2.state.root, this.#root)) throw new Problem(`Kula syncs another folder: ${kula2.state.root}. Run install.ps1 with -Notes and that folder first.`);
+    try {
+      await this.client(code).status();
+    } catch (e) {
+      throw new Problem(/-> 40[13]/.test(String(e?.message)) ? "The online copy didn't accept this code. Copy a new one in Kula." : "The online copy couldn't be reached. Check the internet and try again.");
+    }
+    const sealed = await this.locker.seal(text);
+    await this.stop();
+    const old = import_cardSync.default.loadState(this.#state), k = kula2?.state;
+    const known = k?.root ? { mine: k.mine ?? {}, seen: k.seen ?? {}, ledger: k.ledger ?? {} } : { mine: {}, seen: {}, ledger: {} };
+    import_cardSync.default.saveState(this.#state, { ...known, v: 2, uuid: old.uuid ?? crypto4.randomUUID(), slot: -1, uploaded: {}, shaCache: {}, root: this.#root });
+    fs10.writeFileSync(this.#file, JSON.stringify({ code: sealed }), { mode: 384 });
+    this.#code = code;
+    this.#ok = 0;
+    this.#error = "";
+    this.#start();
+    this.now();
+  }
+  /** Stops syncing from here. Every note stays where it is. */
+  async unpair() {
+    await this.stop();
+    this.#code = null;
+    this.#error = "";
+    this.#ok = 0;
+    fs10.rmSync(this.#file, { force: true });
+  }
+  #start() {
+    this.#stopped = false;
+    this.#watch();
+    this.#every = setInterval(() => {
+      if (!this.#watching.length) this.#watch();
+      this.now();
+    }, EVERY2);
+    this.#every.unref?.();
+    this.soon();
+  }
+  async stop() {
+    clearInterval(this.#every);
+    clearTimeout(this.#soon);
+    for (const w of this.#watching) w.close();
+    this.#watching = [];
+    this.#stopped = true;
+    await this.#next;
+    await this.#busy;
+  }
+  #watch() {
+    for (const r of import_cardSync.default.ROOTS) {
+      try {
+        const w = fs10.watch(path11.join(this.#root, r), { recursive: true }, (_, f) => {
+          if (!f || import_cardSync.default.inScope(`${r}/${String(f).replaceAll("\\", "/")}`)) this.soon();
+        });
+        w.on("error", () => {
+          w.close();
+          this.#watching = this.#watching.filter((x) => x !== w);
+        });
+        w.unref?.();
+        this.#watching.push(w);
+      } catch {
+      }
+    }
+  }
+  /** Shortly: many changes in a row make one round. */
+  soon() {
+    if (!this.#code) return;
+    clearTimeout(this.#soon);
+    this.#soon = setTimeout(() => this.now(), SOON);
+    this.#soon.unref?.();
+  }
+  now() {
+    if (!this.#code || this.#stopped) return Promise.resolve();
+    if (this.#busy) return this.#next ??= this.#busy.then(() => {
+      this.#next = null;
+      return this.now();
+    });
+    this.#busy = (async () => {
+      const root = this.#root, state = import_cardSync.default.loadState(this.#state);
+      let before = null, giveUp;
+      const broken = new Promise((_, no) => {
+        giveUp = no;
+      });
+      broken.catch(() => {
+      });
+      const c = this.client(this.#code);
+      const careful = { putBlob: (...a) => c.putBlob(...a), getBlobOrNull: (id) => c.getBlobOrNull(id).catch((e) => {
+        giveUp(e);
+        return new Promise(() => {
+        });
+      }) };
+      try {
+        if (!fs10.existsSync(root)) throw new Error("Stopping: your notes folder can't be found.");
+        if (state.root && !same(state.root, root)) Object.assign(state, { mine: {}, seen: {}, ledger: {}, shaCache: {} });
+        state.root = root;
+        before = { mine: { ...state.mine }, seen: { ...state.seen } };
+        await Promise.race([broken, import_cardSync.default.runCardSync({ root, client: careful, keys: this.#code.keys, state })]);
+        this.#ok = Date.now();
+        this.#error = "";
+        try {
+          const s = JSON.parse(fs10.readFileSync(this.#file, "utf8"));
+          if (this.#ok - (s.ok ?? 0) > 10 * 6e4) fs10.writeFileSync(this.#file, JSON.stringify({ ...s, ok: this.#ok }), { mode: 384 });
+        } catch {
+        }
+      } catch (e) {
+        if (before) mend(before, state);
+        this.#fail(problem(e));
+      } finally {
+        try {
+          import_cardSync.default.saveState(this.#state, state);
+        } catch (e) {
+          console.error(e.message);
+        }
+      }
+    })().finally(() => {
+      this.#busy = null;
+    });
+    return this.#busy;
+  }
+};
+
 // helper/src/main.mjs
-var here = path11.dirname(fileURLToPath(import.meta.url));
+var here = path12.dirname(fileURLToPath(import.meta.url));
 var settings = await new Settings().load();
 function findNotes() {
-  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs10.existsSync(path11.join(dir, f))).length >= 2;
+  const synced = kulaState()?.state?.root;
+  if (synced && fs11.existsSync(synced)) return synced;
+  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs11.existsSync(path12.join(dir, f))).length >= 2;
   try {
-    const list = JSON.parse(fs10.readFileSync(path11.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
+    const list = JSON.parse(fs11.readFileSync(path12.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
     const found2 = Object.values(list.vaults ?? {}).map((v) => v.path).filter((p) => p && isOurs(p));
     return found2.length === 1 ? found2[0] : "";
   } catch {
@@ -9410,11 +10237,11 @@ function findNotes() {
 if (process.argv[2] === "--setup") {
   const given = process.argv[3] ?? "";
   const notes = given || settings.all.notes || findNotes();
-  if (notes && !(fs10.existsSync(notes) && fs10.statSync(notes).isDirectory())) {
+  if (notes && !(fs11.existsSync(notes) && fs11.statSync(notes).isDirectory())) {
     console.error(`There is no folder at ${notes}`);
     process.exit(2);
   }
-  if (notes) await settings.change({ notes: path11.resolve(notes) });
+  if (notes) await settings.change({ notes: path12.resolve(notes) });
   console.log(JSON.stringify({ key: settings.all.key, port: settings.all.port, notes: settings.all.notes }));
   process.exit(notes ? 0 : 3);
 }
@@ -9423,15 +10250,16 @@ if (process.argv[2] === "--claude-notes") {
   process.exit(0);
 }
 if (process.argv[2] === "--unblock") {
-  const problem = await new Blocker().off();
-  if (problem) console.error(problem);
-  process.exit(problem ? 1 : 0);
+  const problem2 = await new Blocker().off();
+  if (problem2) console.error(problem2);
+  process.exit(problem2 ? 1 : 0);
 }
 var blocker = new Blocker();
 var study = await new Study(settings, blocker).load();
-var claude = new Claude({ folder: path11.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
-var page = (name2) => fs10.readFileSync(path11.join(here, "pages", `${name2}.html`), "utf8");
-var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, stop: () => process.exit(0) });
+var claude = new Claude({ folder: path12.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
+var sync = await new Sync(settings).load();
+var page = (name2) => fs11.readFileSync(path12.join(here, "pages", `${name2}.html`), "utf8");
+var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);

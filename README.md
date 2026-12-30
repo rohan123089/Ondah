@@ -73,7 +73,7 @@ plan and its limits. The helper finds it by itself.
 - **What it never gets:** any note with a `privacy` other than `open`, and the folders closed in Kula
   under AI access. Until you change those, they are Personal Documents, Records, Photos and Receipts.
   Notes it does read are sent to Anthropic, as when you paste them into Claude.
-- **Where it goes:** your request is a note in `Claude/Tasks`, and the answer one in `Claude/Results`.
+- **Where it goes:** your request is a note in `Read/Claude/Tasks`, and the answer one in `Read/Claude/Results`.
 - **If something goes wrong:** Home says what and offers to try again. A job goes on after a restart.
   One job may take 20 minutes at most.
 
@@ -89,6 +89,24 @@ setx T3CODE_TELEMETRY_ENABLED false
 
 The second line turns off its usage reports. Unlike Give to Claude, agents in T3 Code can change files
 and run commands, so check what you allow there.
+
+## Your phone
+
+Keep, your to-dos, the Inbox, To read, your day plan and Claude's answers stay the same on the laptop, in
+Kula on the phone and in calm ports. It goes through Kula's own encrypted online copy.
+
+Kula does this only while it is open. So that it also works with Kula closed, connect Ondah once: in Kula,
+Settings, **Pair phone or another computer**, **Copy pairing text**. Then on Home press **Change** and paste
+it under **Your phone**. Treat that code like a password. Windows locks it to your sign-in.
+
+- **How fast:** the laptop sends a change within a second or two, and looks for changes from the phone
+  every minute. The phone looks when you open calm ports or Kula, and about every 15 minutes otherwise.
+- **Both changed the same note:** different lines are combined. For the same line the newer one stays, and
+  the other copy goes to `_Quarantine/sync-conflicts`.
+- **No internet:** everything waits and goes out later. Home says so when it lasts more than an hour.
+- **Not included:** PDFs, voice recordings and your other folders. Those still travel the way Kula sends them.
+- The day plan is in `Todo/Plan` and Claude's jobs and answers in `Read/Claude`, because Kula syncs only
+  `Keep`, `Inbox`, `Todo` and `Read`. calm ports keeps its own First, Then, Later and doesn't read this plan.
 
 ## Study
 
@@ -135,8 +153,9 @@ For the touchpad: Windows Settings, Bluetooth & devices, Touchpad, Advanced gest
 three-finger swipe up to a custom shortcut and press Ctrl+Win+W. Set left and right to Seelen's space
 shortcuts, Ctrl+Win+Left and Ctrl+Win+Right.
 
-The helper writes only in `Inbox`, `Todo`, `Read`, `Keep`, `Plan`, `Claude/Tasks` and `Claude/Results`. It never deletes or renames a
-note. Your settings are in `%APPDATA%\Ondah\settings.json`.
+The helper writes only in `Inbox`, `Todo`, `Read` and `Keep`. It never renames a note. It removes one only when
+you deleted it on another device, and then keeps a copy in `_Quarantine/sync-deleted`.
+Your settings are in `%APPDATA%\Ondah\settings.json`.
 
 ## Take it off
 
@@ -151,6 +170,8 @@ Nothing here has run on a real Windows laptop. What has been checked:
 - Seelen's own code loads the theme and all six widgets.
 - The widgets run in Chromium with Seelen's widget library and a stand-in for Seelen itself.
 - Blocking works with Focuser's own command tool, on a scratch list.
+- Syncing works between Ondah, Kula's own engine and the phone app's real sync code, with a stand-in online copy,
+  also when the connection drops at any point. Not yet with your real online copy, or with Windows locking the code.
 - The real Claude Code ran a job against a stand-in for the AI service. It had only the notes reader.
 - `install.ps1` works with stand-in folders.
 

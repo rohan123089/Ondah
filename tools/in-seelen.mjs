@@ -116,7 +116,7 @@ await home.p.screenshot({ path: path.join(out, "seelen-home.png") });
 await home.p.getByRole("button", { name: "Hypertension lecture and notes" }).click();
 await home.p.getByRole("button", { name: "Set today" }).click();
 await home.p.getByRole("heading", { name: "Hypertension lecture and notes" }).waitFor();
-assert.equal(fs.readdirSync(path.join(dir, "Plan")).length, 1);
+assert.equal(fs.readdirSync(path.join(dir, "Todo/Plan")).length, 1);
 await home.p.waitForTimeout(400);
 await home.p.screenshot({ path: path.join(out, "seelen-home-plan.png") });
 
