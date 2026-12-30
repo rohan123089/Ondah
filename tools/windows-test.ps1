@@ -69,7 +69,7 @@ Get-Process seelen-ui, slu-service -ErrorAction SilentlyContinue | Stop-Process 
 Start-Sleep 3
 Shot '2-seelen-stopped'
 $file = Join-Path $data 'settings.json'
-node -e "const fs=require('fs'),f=process.argv[1];let s={};try{s=JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''))}catch{};s.activeThemes=['@default/theme','@ondah/paper'];s.seasonEvents=false;s.byWidget??={};for(const w of ['@ondah/home','@ondah/memo'])s.byWidget[w]={...s.byWidget[w],enabled:true};fs.writeFileSync(f,JSON.stringify(s,null,2))" $file
+node -e "const fs=require('fs'),f=process.argv[1];let s={};try{s=JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''))}catch{};s.activeThemes=['@default/theme','@ondah/paper'];s.seasonEvents=false;s.byWidget??={};for(const w of ['@ondah/home','@ondah/memo','@ondah/study','@ondah/notes'])s.byWidget[w]={...s.byWidget[w],enabled:true};fs.writeFileSync(f,JSON.stringify(s,null,2))" $file
 Start-Process $exe.FullName -ArgumentList '--silent'
 Start-Sleep 30
 (New-Object -ComObject Shell.Application).MinimizeAll()
