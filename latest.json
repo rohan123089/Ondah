@@ -1,5 +1,5 @@
 {
-  "version": "0.18.0",
-  "words": "- **Ondah for Chrome:** while you study, only the sites you marked open. Your other tabs wait under **Later**, untouched, and come back when you press Done. To add it, press **Change** on Home.\n- The Ondah button in Chrome sorts your tabs, and saves the ones you left for three days to **To read**.\n- Find shows your open Chrome tabs.",
-  "sha256": "adb238dfe923ffc519de2989e4e18d46b44e4144a5cdaa19329cb30afa7345f6"
+  "version": "0.19.0",
+  "words": "- **Pages**, first in the row on Home: a blank page where you add any web pages, name them, and sort them into groups by dragging. Each opens in a window of its own, without tabs.\n- Pages in a group called **Study** stay open while you study.\n- Ondah sorts those windows for you: by name in the bottom bar, and under your own groups in All windows. Find looks through your pages too.\n- **Quit** on Chrome no longer disturbs pages that are open in windows of their own.",
+  "sha256": "2aa1f28d18013df56e02695d173f970c18677399cb4d6d74e61962852de27a55"
 }
