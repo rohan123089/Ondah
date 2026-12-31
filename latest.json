@@ -1,5 +1,5 @@
 {
-  "version": "0.17.0",
-  "words": "- **App speed**, under More in the corner: apps you haven't used for a while can run quietly. It is off until you pick a time.\n- You choose which apps are left alone. Those are never slowed or quit.\n- **Quit** now asks an app's windows to close first, so unsaved work isn't lost.",
-  "sha256": "c20e473cf6df2a7b8a8ec70d6c52f9bbe512af85161ef11b88386c38d0a5885f"
+  "version": "0.18.0",
+  "words": "- **Ondah for Chrome:** while you study, only the sites you marked open. Your other tabs wait under **Later**, untouched, and come back when you press Done. To add it, press **Change** on Home.\n- The Ondah button in Chrome sorts your tabs, and saves the ones you left for three days to **To read**.\n- Find shows your open Chrome tabs.",
+  "sha256": "adb238dfe923ffc519de2989e4e18d46b44e4144a5cdaa19329cb30afa7345f6"
 }
