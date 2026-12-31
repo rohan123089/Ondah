@@ -609,14 +609,14 @@ var require_cardSync = __commonJS({
         const merged = await combine(c.rel, buf);
         if (merged !== null) {
           const out = Buffer.from(merged, "utf8");
-          const at = Math.max(L.mtime, R.mtime) + 1;
-          put(c.rel, out, at);
+          const at2 = Math.max(L.mtime, R.mtime) + 1;
+          put(c.rel, out, at2);
           res.merged++;
           const was = st.ledger[c.rel];
           if (was) st.ledger[c.rel] = { ...was, hist: joinHist(was.sha, [R.sha], was.hist || []) };
           res.changed.push(c.rel);
           history[c.rel] = joinHist(local[c.rel].sha, both);
-          stampOf[c.rel] = at;
+          stampOf[c.rel] = at2;
           continue;
         }
         res.conflicts++;
@@ -1097,10 +1097,10 @@ var Search = class {
     return hits.sort((a, b) => b.score - a.score).slice(0, most).map(({ rel, f, score }) => {
       let line = "";
       if (score < 40) {
-        const at = Math.max(f.low.indexOf(q), 0) || Math.max(f.low.indexOf(words[0]), 0);
-        const from = f.words.lastIndexOf("\n", at) + 1, end = f.words.indexOf("\n", at);
+        const at2 = Math.max(f.low.indexOf(q), 0) || Math.max(f.low.indexOf(words[0]), 0);
+        const from = f.words.lastIndexOf("\n", at2) + 1, end = f.words.indexOf("\n", at2);
         const whole2 = f.words.slice(from, end < 0 ? void 0 : end).trim().replace(/^[#>\-*\s]+/, "").replace(/^\[[ xX]] /, "").replace(/\s*\[\w+::[^\]]*]/g, "").replace(/\s*[✅📅➕]\s*\d{4}-\d{2}-\d{2}/gu, "").trim();
-        line = whole2.length > 110 ? `${at - from > 60 ? "\u2026" : ""}${f.words.slice(at - from > 60 ? at - 40 : from, (at - from > 60 ? at - 40 : from) + 108).trim()}\u2026` : whole2;
+        line = whole2.length > 110 ? `${at2 - from > 60 ? "\u2026" : ""}${f.words.slice(at2 - from > 60 ? at2 - 40 : from, (at2 - from > 60 ? at2 - 40 : from) + 108).trim()}\u2026` : whole2;
       }
       const slash = rel.lastIndexOf("/");
       return { rel, name: rel.slice(slash + 1).replace(/\.md$/i, ""), folder: rel.slice(0, Math.max(slash, 0)), line };
@@ -1175,10 +1175,10 @@ async function notesFor(root, rules) {
       if (!/\.(?:md|txt|csv)$/i.test(rel)) return "Only notes can be read here, not PDFs, pictures or Office files.";
       const text = await fs4.readFile(path4.join(root, rel), "utf8");
       if (isPrivate(text)) return "There is no such note, or it is private.";
-      const at = Math.max(0, Math.trunc(Number(from)) || 0);
-      return `${text.slice(at, at + PIECE)}${at + PIECE < text.length ? `
+      const at2 = Math.max(0, Math.trunc(Number(from)) || 0);
+      return `${text.slice(at2, at2 + PIECE)}${at2 + PIECE < text.length ? `
 
-[There is more. Read on from ${at + PIECE}.]` : ""}`;
+[There is more. Read on from ${at2 + PIECE}.]` : ""}`;
     },
     async list({ folder: folder2 = "" }) {
       const f = String(folder2 ?? "").replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
@@ -8678,8 +8678,8 @@ ${all.map(([k, v]) => `${k}: ${v}`).join("\n")}
 ${text.trimStart()}`;
   const lines = m[1].split(/\r?\n/);
   for (const [k, v] of all) {
-    const at = lines.findIndex((l) => l.startsWith(`${k}:`));
-    if (at >= 0) lines[at] = `${k}: ${v}`;
+    const at2 = lines.findIndex((l) => l.startsWith(`${k}:`));
+    if (at2 >= 0) lines[at2] = `${k}: ${v}`;
     else lines.push(`${k}: ${v}`);
   }
   return `---
@@ -8691,11 +8691,11 @@ function appendRouted(text, entry) {
   const m = FM.exec(text);
   if (!m) return text;
   const lines = m[1].split(/\r?\n/);
-  const at = lines.findIndex((l) => l.trimStart().startsWith("routed:"));
-  if (at < 0) lines.push("routed:", entry);
+  const at2 = lines.findIndex((l) => l.trimStart().startsWith("routed:"));
+  if (at2 < 0) lines.push("routed:", entry);
   else {
-    lines[at] = "routed:";
-    let end = at + 1;
+    lines[at2] = "routed:";
+    let end = at2 + 1;
     while (end < lines.length && /^( {2}|- )/.test(lines[end])) end++;
     lines.splice(end, 0, entry);
   }
@@ -8737,9 +8737,9 @@ function appendLine(note, line, header = "---\ntype: todo\n---\n\n") {
 }
 function withoutLine(note, line) {
   const lines = note.split("\n");
-  const at = lines.findLastIndex((l) => l.replace(/\r$/, "") === line);
-  if (at < 0) return null;
-  lines.splice(at, 1);
+  const at2 = lines.findLastIndex((l) => l.replace(/\r$/, "") === line);
+  if (at2 < 0) return null;
+  lines.splice(at2, 1);
   return lines.join("\n");
 }
 var READ_PATH = "Read/To read.md";
@@ -8906,8 +8906,8 @@ function noteWith(text, words) {
   const items = ITEM.test(block[0]);
   const item = items ? lines.findLastIndex((l) => ITEM.test(l) && !EMPTY.test(l)) : -1;
   const boxes = items && item < 0 ? lines.findIndex((l) => EMPTY.test(l)) : -1;
-  const at = item >= 0 ? item + 1 : boxes >= 0 ? boxes : lines.findLastIndex((l) => l.trim()) + 1;
-  lines.splice(at, 0, ...item < 0 && boxes < 0 && at > 0 ? ["", ...block] : block);
+  const at2 = item >= 0 ? item + 1 : boxes >= 0 ? boxes : lines.findLastIndex((l) => l.trim()) + 1;
+  lines.splice(at2, 0, ...item < 0 && boxes < 0 && at2 > 0 ? ["", ...block] : block);
   if (lines.at(-1) !== "") lines.push("");
   return withBody(text, lines);
 }
@@ -8915,10 +8915,10 @@ function noteWithout(text, words) {
   const lines = split(text).body.split("\n");
   for (const block of [asItems(words), asWords(words)]) {
     if (!block.length) continue;
-    for (let at = lines.length - block.length; at >= 0; at--) {
-      if (!block.every((b, i) => lines[at + i].trimEnd() === b)) continue;
-      lines.splice(at, block.length);
-      if (at > 0 && !lines[at - 1].trim() && (at === lines.length || !lines[at].trim())) lines.splice(at - 1, 1);
+    for (let at2 = lines.length - block.length; at2 >= 0; at2--) {
+      if (!block.every((b, i) => lines[at2 + i].trimEnd() === b)) continue;
+      lines.splice(at2, block.length);
+      if (at2 > 0 && !lines[at2 - 1].trim() && (at2 === lines.length || !lines[at2].trim())) lines.splice(at2 - 1, 1);
       return withBody(text, lines);
     }
   }
@@ -9041,12 +9041,12 @@ date: ${day2}
 ${lines.join("\n")}
 `;
   const old = text.replace(/\r\n/g, "\n").split("\n");
-  const at = old.findIndex((l) => PLAN.test(l));
+  const at2 = old.findIndex((l) => PLAN.test(l));
   const rest = old.filter((l) => !PLAN.test(l));
-  if (at < 0) return `${rest.join("\n").trimEnd()}
+  if (at2 < 0) return `${rest.join("\n").trimEnd()}
 ${lines.join("\n")}
 `;
-  rest.splice(at, 0, ...lines);
+  rest.splice(at2, 0, ...lines);
   return rest.join("\n");
 }
 
@@ -9207,10 +9207,10 @@ function command(input, today) {
   m = /^(?:(?:todo|task)\s+|\+\s*)(.+)$/i.exec(s);
   if (!m) return null;
   const words = m[1].trim().split(/\s+/);
-  let at = "";
+  let at2 = "";
   for (let i = 0; i < words.length - 1; i++) {
     if (words[i].toLowerCase() === "at" && clock(words[i + 1])) {
-      at = clock(words[i + 1]);
+      at2 = clock(words[i + 1]);
       words.splice(i, 2);
       break;
     }
@@ -9225,9 +9225,9 @@ function command(input, today) {
     if (i > 0 && words[i - 1].toLowerCase() === "on") words.splice(i - 1, 1);
     break;
   }
-  if (at && !due) due = today;
+  if (at2 && !due) due = today;
   const title = words.join(" ").trim();
-  return title ? { kind: "todo", title, due, at } : null;
+  return title ? { kind: "todo", title, due, at: at2 } : null;
 }
 function route(spoken, today) {
   const text = spoken.trim();
@@ -9842,8 +9842,8 @@ var Vault = class {
   /** Ticks something in the plan by its words, if it is still open there. */
   async finish(title, day2) {
     const was = await this.plan(day2);
-    const at = was.findIndex((i) => i.text === title && !i.done);
-    if (at >= 0) await this.setPlan(day2, was.map((i, n) => n === at ? { ...i, done: true } : i), was);
+    const at2 = was.findIndex((i) => i.text === title && !i.done);
+    if (at2 >= 0) await this.setPlan(day2, was.map((i, n) => n === at2 ? { ...i, done: true } : i), was);
   }
   // ---- the day plan ----
   async plan(day2) {
@@ -10123,23 +10123,23 @@ var Study = class {
   do(what, { task = "", finish = async () => {
   } } = {}) {
     const work = this.#turn.then(async () => {
-      const at = +this.clock();
+      const at2 = +this.clock();
       const s = this.#now;
       let problem2 = "";
       if (what === "start") {
         if (!String(task).trim()) throw new Problem("Pick something to work on first.", 400);
         if (s) throw new Problem("A session is already running.");
-        this.#now = { task: String(task).trim().slice(0, 300), day: isoDay(this.clock()), started: at, until: at + this.settings.all.studyMinutes * MIN, paused: false, left: 0, problem: "", blocking: false, touched: at };
+        this.#now = { task: String(task).trim().slice(0, 300), day: isoDay(this.clock()), started: at2, until: at2 + this.settings.all.studyMinutes * MIN, paused: false, left: 0, problem: "", blocking: false, touched: at2 };
         await this.#save();
         await this.#block();
       } else if (!s) throw new Problem("No session is running.");
       else if (what === "pause" && !s.paused) {
-        Object.assign(s, { paused: true, left: Math.max(0, s.until - at) });
+        Object.assign(s, { paused: true, left: Math.max(0, s.until - at2) });
         problem2 = await this.blocker.off();
       } else if (what === "resume" && s.paused) {
-        Object.assign(s, { paused: false, until: at + s.left });
+        Object.assign(s, { paused: false, until: at2 + s.left });
         await this.#block();
-      } else if (what === "more") Object.assign(s, { until: Math.max(s.until, at) + 10 * MIN });
+      } else if (what === "more") Object.assign(s, { until: Math.max(s.until, at2) + 10 * MIN });
       else if (what === "done" || what === "leave") {
         problem2 = await this.blocker.off();
         this.#now = null;
@@ -10147,7 +10147,7 @@ var Study = class {
         if (what === "done") await finish(s.task, s.day);
       } else if (what !== "pause" && what !== "resume") throw new Problem("Ondah doesn't know that.", 400);
       if (this.#now) {
-        this.#now.touched = at;
+        this.#now.touched = at2;
         if (problem2) this.#now.problem = problem2;
         await this.#save();
       }
@@ -10179,8 +10179,8 @@ var Programs = class {
   /** Opens a file in Kula, or in its usual app when Kula isn't there. */
   async open(file) {
     if (!windows) throw new Error("only on Windows");
-    const at = await kula().catch(() => null);
-    const [program, ...args] = at && fs8.existsSync(at[0]) ? at : ["explorer.exe"];
+    const at2 = await kula().catch(() => null);
+    const [program, ...args] = at2 && fs8.existsSync(at2[0]) ? at2 : ["explorer.exe"];
     spawn2(program, [...args, path8.normalize(file)], { detached: true, stdio: "ignore" }).unref();
   }
   /** Closes what Ondah added, before an exam. Says what is still running. */
@@ -10344,10 +10344,10 @@ var Tasks = class {
   }
   /** A job taken back while it was being worked on is stopped. */
   async check() {
-    const at = this.#stop;
-    if (at && !(await this.notes().tasks()).some((t) => t.rel === at.rel && t.status === "working")) {
-      at.away = true;
-      at.abort();
+    const at2 = this.#stop;
+    if (at2 && !(await this.notes().tasks()).some((t) => t.rel === at2.rel && t.status === "working")) {
+      at2.away = true;
+      at2.abort();
     }
   }
   async close() {
@@ -10458,8 +10458,8 @@ async function letters() {
   return all.join(" ").trim();
 }
 function powershell(eject) {
-  const at = path10.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  return ask(at, eject);
+  const at2 = path10.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  return ask(at2, eject);
 }
 function ask(program, eject) {
   return new Promise((ok, no) => {
@@ -10726,13 +10726,13 @@ var clock2 = (t) => {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
 function eventLink(t, today) {
-  const at = (day3, clock3) => `${day3.replaceAll("-", "")}T${clock3.replace(":", "")}00`;
+  const at2 = (day3, clock3) => `${day3.replaceAll("-", "")}T${clock3.replace(":", "")}00`;
   const [h, m] = (t.at || "12:00").split(":").map(Number);
   const start = new Date(2e3, 0, 1, h, m + 60);
   const late = start.getDate() !== 1;
   const day2 = t.due || today;
   const end = `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`;
-  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: t.title, dates: `${at(day2, t.at || "12:00")}/${at(late ? addDays(day2, 1) : day2, end)}` })}`;
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: t.title, dates: `${at2(day2, t.at || "12:00")}/${at2(late ? addDays(day2, 1) : day2, end)}` })}`;
 }
 
 // helper/src/sync.mjs
@@ -10748,10 +10748,10 @@ var EVERY2 = 6e4;
 var SOON2 = 700;
 function readCode(text) {
   const lines = String(text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const at = lines.findIndex((l) => l.toLowerCase() === "kula-cloud-v1");
-  if (at < 0) throw new Problem(lines.some((l) => /^kula-/i.test(l)) ? "This code has no online copy in it. In Kula, set up Online copy first, then copy the code again." : "That isn't a Kula code. Copy all of it, from the first line to the last.", 400);
-  const end = lines.indexOf("~~~", at);
-  const [recovery, url, token] = lines.slice(at + 1, end < 0 ? void 0 : end);
+  const at2 = lines.findIndex((l) => l.toLowerCase() === "kula-cloud-v1");
+  if (at2 < 0) throw new Problem(lines.some((l) => /^kula-/i.test(l)) ? "This code has no online copy in it. In Kula, set up Online copy first, then copy the code again." : "That isn't a Kula code. Copy all of it, from the first line to the last.", 400);
+  const end = lines.indexOf("~~~", at2);
+  const [recovery, url, token] = lines.slice(at2 + 1, end < 0 ? void 0 : end);
   if (!token) throw new Problem("Part of the code is missing. Copy all of it.", 400);
   if (!/^https:\/\//i.test(url)) throw new Problem("The address in this code isn't secure, so it won't be used.", 400);
   let master;
@@ -10988,7 +10988,8 @@ var HOME = "rohan123089/Ondah";
 var PACK = "ondah.pack";
 var MOST2 = 4e7;
 var ALLOWED = /^(?:(?:dist|theme|licenses)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*|install\.ps1|setup\.ps1|switches\.mjs|VERSION|LICENSE\.txt|ondah\.ico|back\.ico)$/;
-var PAGE = `https://github.com/${HOME}/releases/latest`;
+var PAGE = `https://github.com/${HOME}/blob/main/CHANGES.md`;
+var at = (file) => `https://api.github.com/repos/${HOME}/contents/${file}?ref=updates`;
 function newer(a, b) {
   const [x, y] = [a, b].map((v) => String(v).split(".").map(Number));
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
@@ -10998,8 +10999,8 @@ var Updates = class {
   #found = null;
   #login = "";
   #busy = "";
-  constructor({ here: here2 = true ? "0.13.0" : "0.0.0", at = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
-    Object.assign(this, { here: here2, at, node, get, login, start, dir });
+  constructor({ here: here2 = true ? "0.13.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
+    Object.assign(this, { here: here2, at: at2, node, get, login, start, dir });
   }
   get #file() {
     return path13.join(this.dir, "update.json");
@@ -11029,33 +11030,33 @@ var Updates = class {
     }
     if ([401, 403, 404].includes(r.status)) {
       this.#login = "";
-      throw new Problem("GitHub doesn't show Ondah's versions to this laptop. Sign in to GitHub with git here, or get it from the page.", 403);
+      throw new Problem("GitHub doesn't show Ondah's versions to this laptop. Sign in to GitHub with git here first.", 403);
     }
     if (!r.ok) throw new Problem("GitHub didn't answer properly. Try again later.", 503);
     return r;
   }
   async check() {
-    const j = await (await this.#ask(`https://api.github.com/repos/${HOME}/releases/latest`, "application/vnd.github+json")).json();
-    const version = String(j.tag_name ?? "").replace(/^v/, "");
+    const j = await (await this.#ask(at("latest.json"), "application/vnd.github.raw+json")).json().catch(() => ({}));
+    const version = String(j.version ?? "");
     if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Problem("The newest version couldn't be read.", 503);
-    this.#found = { version, words: String(j.body ?? "").trim().slice(0, 1500), pack: (j.assets ?? []).find((a) => a.name === PACK) ?? null };
+    this.#found = { version, words: String(j.words ?? "").trim().slice(0, 1500), sum: String(j.sha256 ?? "") };
     return this.shown();
   }
   /** Gets the pack, checks it, and lets Setup's own script put it in place. That script stops this helper and starts the new one. */
   async apply() {
     if (this.#busy) throw new Problem("It is already updating.");
-    if (!this.at) throw new Problem("This Ondah wasn't put on with Setup. Get the new one from the page.");
+    if (!this.at) throw new Problem("This Ondah wasn't put on with Setup. Run the new Setup.");
     this.#busy = "getting";
     try {
       await this.check();
-      const { version, pack } = this.#found;
+      const { version, sum } = this.#found;
       if (newer(version, this.here) <= 0) throw new Problem("This is already the newest version.");
-      const sum = String(pack?.digest ?? "").match(/^sha256:([0-9a-f]{64})$/)?.[1];
-      if (!sum || !(pack.size < MOST2)) throw new Problem("This version can only be put on with Setup. Get it from the page.");
-      const got = Buffer.from(await (await this.#ask(`https://api.github.com/repos/${HOME}/releases/assets/${Number(pack.id)}`, "application/octet-stream")).arrayBuffer());
+      const r = await this.#ask(at(PACK), "application/vnd.github.raw+json");
+      if (Number(r.headers.get("content-length")) > MOST2) throw new Problem("The download isn't an Ondah, so nothing was changed.");
+      const got = Buffer.from(await r.arrayBuffer());
       if (crypto5.createHash("sha256").update(got).digest("hex") !== sum) throw new Problem("The download was damaged, so nothing was changed. Try again.");
       const { needs, files } = JSON.parse((await promisify3(gunzip)(got, { maxOutputLength: MOST2 * 3 })).toString("utf8"));
-      if (needs?.node && newer(needs.node, this.node) > 0) throw new Problem("This version brings newer programs along. Get the whole Setup from the page.");
+      if (needs?.node && newer(needs.node, this.node) > 0) throw new Problem("This version brings newer programs along, so it needs the whole new Setup.");
       const to = path13.join(this.dir, "update");
       await fs13.rm(to, { recursive: true, force: true });
       const names = Object.keys(files ?? {});

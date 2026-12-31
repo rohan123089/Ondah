@@ -51,7 +51,7 @@ export function more(place, { back, leave, popup }) {
         : h("div", { class: "thing" }, h("span", {}, h("b", {}, up.ready ? `Version ${up.ready.version} is ready` : `Version ${up.here}`), h("small", {}, up.ready ? `You have ${up.here}` : up.last?.ok && up.last.version === up.here ? "Updated" : "")),
           up.ready ? h("button", { class: "go", onclick: () => update("put") }, "Update") : h("button", { disabled: Boolean(working), onclick: () => update("check") }, working ? "Looking" : "Check for updates")),
       up.ready?.words && working !== "put" && h("ul", { class: "news" }, up.ready.words.split("\n").map((l) => l.replace(/^[-*]\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 8).map((l) => h("li", {}, l))),
-      h("button", { class: "other", onclick: () => { leave(); place.start(up.page); } }, "All versions on GitHub")];
+      h("button", { class: "other", onclick: () => { leave(); place.start(up.page); } }, "What changed, on GitHub")];
   }
   const line = (name, about, ...does) => h("li", { class: "thing" }, h("span", {}, h("b", {}, name), about && h("small", {}, about)), ...does);
   const pick = (all, title) => all.length > 1 && [h("h2", {}, title), h("ul", { class: "picks" }, all.map((d) => h("li", {}, h("button", { "aria-pressed": String(d === chosen(all)), onclick: () => place.useDevice(d.id) }, d.name))))];

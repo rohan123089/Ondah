@@ -319,7 +319,7 @@ function more(place, { back, leave, popup }) {
       h("button", { class: "other", onclick: () => {
         leave();
         place.start(up.page);
-      } }, "All versions on GitHub")
+      } }, "What changed, on GitHub")
     ];
   }
   const line = (name, about, ...does) => h("li", { class: "thing" }, h("span", {}, h("b", {}, name), about && h("small", {}, about)), ...does);

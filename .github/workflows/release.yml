@@ -1,10 +1,7 @@
-# Tests every change. When setup/VERSION names a version that isn't out yet, it also builds Setup and the small update and
-# puts both on the Releases page, which is where the Update button in Ondah looks.
+# Started by hand: tests, builds the whole Setup, and puts it on the Releases page if setup/VERSION isn't there yet.
+# The Update button in Ondah doesn't need this. It uses the branch that tools/publish.sh pushes.
 name: release
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: write

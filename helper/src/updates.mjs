@@ -1,5 +1,5 @@
-// Gets newer versions of Ondah from its own releases on GitHub. A release is made there from the code itself (see
-// .github/workflows/release.yml) and carries a small pack with everything but the big programs.
+// Gets newer versions of Ondah from its own place on GitHub. The branch "updates" holds only finished versions: latest.json says
+// which one, and ondah.pack is everything of ours without the big programs. tools/publish.sh puts them there.
 import { execFile, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
@@ -11,7 +11,8 @@ import { Problem } from "./vault.mjs";
 
 const HOME = "rohan123089/Ondah", PACK = "ondah.pack", MOST = 40_000_000;
 const ALLOWED = /^(?:(?:dist|theme|licenses)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*|install\.ps1|setup\.ps1|switches\.mjs|VERSION|LICENSE\.txt|ondah\.ico|back\.ico)$/;
-export const PAGE = `https://github.com/${HOME}/releases/latest`;
+export const PAGE = `https://github.com/${HOME}/blob/main/CHANGES.md`;
+const at = (file) => `https://api.github.com/repos/${HOME}/contents/${file}?ref=updates`;
 
 /** Above 0 when a is newer than b. */
 export function newer(a, b) {
@@ -40,34 +41,34 @@ export class Updates {
       const login = await this.login();
       if (login) { r = await go(login); if (r.ok) this.#login = login; }
     }
-    if ([401, 403, 404].includes(r.status)) { this.#login = ""; throw new Problem("GitHub doesn't show Ondah's versions to this laptop. Sign in to GitHub with git here, or get it from the page.", 403); }
+    if ([401, 403, 404].includes(r.status)) { this.#login = ""; throw new Problem("GitHub doesn't show Ondah's versions to this laptop. Sign in to GitHub with git here first.", 403); }
     if (!r.ok) throw new Problem("GitHub didn't answer properly. Try again later.", 503);
     return r;
   }
 
   async check() {
-    const j = await (await this.#ask(`https://api.github.com/repos/${HOME}/releases/latest`, "application/vnd.github+json")).json();
-    const version = String(j.tag_name ?? "").replace(/^v/, "");
+    const j = await (await this.#ask(at("latest.json"), "application/vnd.github.raw+json")).json().catch(() => ({}));
+    const version = String(j.version ?? "");
     if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Problem("The newest version couldn't be read.", 503);
-    this.#found = { version, words: String(j.body ?? "").trim().slice(0, 1500), pack: (j.assets ?? []).find((a) => a.name === PACK) ?? null };
+    this.#found = { version, words: String(j.words ?? "").trim().slice(0, 1500), sum: String(j.sha256 ?? "") };
     return this.shown();
   }
 
   /** Gets the pack, checks it, and lets Setup's own script put it in place. That script stops this helper and starts the new one. */
   async apply() {
     if (this.#busy) throw new Problem("It is already updating.");
-    if (!this.at) throw new Problem("This Ondah wasn't put on with Setup. Get the new one from the page.");
+    if (!this.at) throw new Problem("This Ondah wasn't put on with Setup. Run the new Setup.");
     this.#busy = "getting";
     try {
       await this.check();
-      const { version, pack } = this.#found;
+      const { version, sum } = this.#found;
       if (newer(version, this.here) <= 0) throw new Problem("This is already the newest version.");
-      const sum = String(pack?.digest ?? "").match(/^sha256:([0-9a-f]{64})$/)?.[1];
-      if (!sum || !(pack.size < MOST)) throw new Problem("This version can only be put on with Setup. Get it from the page.");
-      const got = Buffer.from(await (await this.#ask(`https://api.github.com/repos/${HOME}/releases/assets/${Number(pack.id)}`, "application/octet-stream")).arrayBuffer());
+      const r = await this.#ask(at(PACK), "application/vnd.github.raw+json");
+      if (Number(r.headers.get("content-length")) > MOST) throw new Problem("The download isn't an Ondah, so nothing was changed.");
+      const got = Buffer.from(await r.arrayBuffer());
       if (crypto.createHash("sha256").update(got).digest("hex") !== sum) throw new Problem("The download was damaged, so nothing was changed. Try again.");
       const { needs, files } = JSON.parse((await promisify(gunzip)(got, { maxOutputLength: MOST * 3 })).toString("utf8"));
-      if (needs?.node && newer(needs.node, this.node) > 0) throw new Problem("This version brings newer programs along. Get the whole Setup from the page.");
+      if (needs?.node && newer(needs.node, this.node) > 0) throw new Problem("This version brings newer programs along, so it needs the whole new Setup.");
       const to = path.join(this.dir, "update");
       await fs.rm(to, { recursive: true, force: true });
       const names = Object.keys(files ?? {});

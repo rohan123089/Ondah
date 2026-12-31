@@ -46,11 +46,12 @@ Two extras are still by hand: the [thin dark bar on every window](docs/title-bar
 Day and night follow the Windows light and dark setting.
 
 **To update:** open the ink drop, choose **More**, then **Check for updates** under **Ondah**. It gets the small update from the
-Releases page on GitHub, checks it, and puts it on in about a minute. If anything goes wrong, the version you had comes back.
+`updates` branch on GitHub, checks it, and puts it on in about a minute. If anything goes wrong, the version you had comes back.
 While this repository is private, it uses the GitHub login that git keeps on the laptop.
 
-**To put out a new version:** write what changed in `CHANGES.md`, raise `setup/VERSION`, run `npm run build`, and push to `main`.
-GitHub tests it, builds it and publishes it.
+**To put out a new version:** write what changed in `CHANGES.md`, raise `setup/VERSION`, commit and push `main`, then run
+`tools/publish.sh`. It tests, builds and pushes the update. The workflow in `.github/workflows` makes a GitHub release with the
+whole Setup; start it by hand.
 
 To make the Setup file yourself, see `setup/build.sh`. From this folder without Setup, `install.ps1` still works.
 
