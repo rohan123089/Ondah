@@ -58,6 +58,7 @@ async function open(where, scheme = "light", size = { width: 1440, height: 900 }
 }
 const shot = async (p, name) => { await p.waitForTimeout(450); if (out) await p.screenshot({ path: path.join(out, `${name}.png`) }); };
 
+const cards = (n) => p.waitForFunction((want) => document.querySelectorAll(".card").length === want, n);
 const door = async (q, key) => { if (await q.locator(`[data-door="${key}"]`).getAttribute("aria-expanded") !== "true") await q.locator(`[data-door="${key}"]`).click(); await q.locator(`[data-door="${key}"][aria-expanded="true"]`).waitFor(); };
 const p = await open("/");
 await p.getByRole("button", { name: "Something else" }).waitFor(); await shot(p, "0-suggestion");
@@ -180,13 +181,13 @@ await p.getByPlaceholder("Find a note to add it to").fill("groc");
 await p.getByRole("button", { name: "Groceries" }).waitFor(); await shot(p, "5b-keep");
 await p.getByRole("button", { name: "Groceries" }).click(); await p.getByText("Added to Groceries").last().waitFor();
 assert.match(get("Keep/g.md"), /- \[ ] Dots breathing, buy a frame/);
-assert.equal(await p.locator(".card").count(), 1);
+await cards(1);
 await p.locator(".did").getByRole("button", { name: "Undo" }).click(); await p.getByText("Undone").waitFor();
-assert.doesNotMatch(get("Keep/g.md"), /Dots/); await p.waitForTimeout(400); assert.equal(await p.locator(".card").count(), 2);
+assert.doesNotMatch(get("Keep/g.md"), /Dots/); await p.waitForTimeout(400); await cards(2);
 await p.locator(".card").first().getByRole("button", { name: "Delete" }).click(); await p.getByText("Deleted").waitFor(); await p.waitForTimeout(400);
 await p.getByRole("button", { name: /^To-do/ }).filter({ has: p.locator("small") }).click(); await p.waitForTimeout(300); await p.locator(".went:not(.all)").first().click(); await p.waitForTimeout(300); await shot(p, "5c-sorted");
 await p.getByRole("button", { name: "Back to New" }).click(); await p.getByText("Back in your Inbox").waitFor(); await p.waitForTimeout(400);
-assert.equal(await p.locator(".card").count(), 2);
+await cards(2);
 await p.locator(".did").getByRole("button", { name: "Undo" }).click(); await p.getByText("Undone").waitFor(); await p.waitForTimeout(400);
 await p.getByRole("button", { name: "Back", exact: true }).click(); await door(p, "plan");
 
