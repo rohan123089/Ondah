@@ -36,7 +36,7 @@ test("while the code is private, git's own login is used, and only then", async 
   await assert.rejects(world({ closed: true, login: "" }).u.check(), /Sign in to GitHub/); await assert.rejects(world({ closed: true, login: "old" }).u.check(), /Sign in to GitHub/);
 });
 test("nothing is put on when something isn't right", async () => {
-  for (const [o, why] of [[{ version: "0.13.0" }, /already the newest/], [{ spoil: true }, /damaged/], [{ digest: "" }, /damaged/], [{ version: "../x" }, /couldn't be read/], [{ needs: { node: "99.0.0" } }, /whole Setup/],
+  for (const [o, why] of [[{ version: "0.13.0" }, /already the newest/], [{ spoil: true }, /damaged/], [{ digest: "" }, /damaged/], [{ version: "../x" }, /couldn't be read/], [{ needs: { node: "99.0.0" } }, /whole new Setup/],
     [{ files: { ...GOOD, "../evil.ps1": b("x") } }, /isn't an Ondah/], [{ files: { ...GOOD, "dist/../../evil": b("x") } }, /isn't an Ondah/], [{ files: { ...GOOD, "node.exe": b("x") } }, /isn't an Ondah/], [{ files: { VERSION: b("1") } }, /isn't an Ondah/]]) {
     const w = world(o); await assert.rejects(w.u.apply(), why); assert.equal(w.started.length, 0); assert.equal((await w.u.shown()).busy, "");
   }
