@@ -11277,7 +11277,7 @@ var Updates = class {
   #found = null;
   #login = "";
   #busy = "";
-  constructor({ here: here2 = true ? "0.14.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
+  constructor({ here: here2 = true ? "0.15.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
     Object.assign(this, { here: here2, at: at2, node, get, login, start, dir });
   }
   get #file() {

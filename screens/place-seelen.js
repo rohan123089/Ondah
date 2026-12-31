@@ -225,6 +225,7 @@ export async function alongTheBottom(start) {
       : { program: item.umid ? `shell:AppsFolder\\${item.umid}` : item.path, args: null, workingDir: null, elevated: false }),
     home: () => say(SeelenCommand.ShowDesktop), find: () => poke("find"), note: () => poke("notes"), sleep: () => say(SeelenCommand.Suspend),
     popup(id) { const gap = Math.round(12 * (on.scaleFactor ?? on.scale_factor ?? 1)); return say(SeelenCommand.TriggerWidget, { payload: { id, monitorId: null, desiredPosition: { x: on.rect.right - gap, y: on.rect.bottom - gap }, alignX: "End", alignY: "End" } }); },
+    media: (what, id) => say({ back: SeelenCommand.MediaPrev, toggle: SeelenCommand.MediaTogglePlayPause, next: SeelenCommand.MediaNext }[what], { id }),
     quiet: (yes) => say(SeelenCommand.SetNotificationsMode, { mode: yes ? "PriorityOnly" : "All" }),
     start: (program) => say(SeelenCommand.Run, { program, args: null, workingDir: null, elevated: false }),
     /** Windows' own list of what can be taken out, for anything that isn't a drive. */
@@ -285,6 +286,7 @@ export async function alongTheBottom(start) {
     [SeelenCommand.GetBatteries, SeelenEvent.BatteriesStatus, (batteries) => ({ batteries })],
     [SeelenCommand.GetPowerStatus, SeelenEvent.PowerStatus, (p) => ({ plugged: p.acLineStatus === 1 })],
     [SeelenCommand.GetMediaDevices, SeelenEvent.MediaDevices, sound],
+    [SeelenCommand.GetMediaSessions, SeelenEvent.MediaSessions, (players) => ({ players })],
     [SeelenCommand.GetNetworkAdapters, SeelenEvent.NetworkAdapters, adapters],
     [SeelenCommand.GetNetworkInternetConnection, SeelenEvent.NetworkInternetConnection, (online) => ({ online })],
     [SeelenCommand.GetRadios, SeelenEvent.RadiosChanged, radios],

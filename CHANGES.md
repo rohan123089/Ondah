@@ -1,5 +1,9 @@
 # What's new
 
+## 0.15.0
+
+- The media player is back in the bottom bar: the song, play or pause, previous and next.
+
 ## 0.14.0
 
 - Study opens Understory in its own window, also when Kula is closed.

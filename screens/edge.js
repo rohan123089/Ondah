@@ -9,7 +9,7 @@ const OPEN_AFTER = 220, CLOSE_AFTER = 320, PEEK_FIRST = 260, PEEK_NEXT = 110;
 const minutes = (s) => { const m = Math.round(s / 60); return m >= 90 ? `${Math.round(m / 60)} hours left` : `${m} minutes left`; };
 
 export function edge(root, place) {
-  let s = { items: null, windows: [], focused: "", only: null, batteries: [], plugged: true, output: null, brightness: null, wifi: null, cable: false, online: true, radio: null, headset: "", mode: "All", notes: [], full: false };
+  let s = { items: null, windows: [], focused: "", only: null, batteries: [], plugged: true, output: null, brightness: null, wifi: null, cable: false, online: true, radio: null, headset: "", mode: "All", notes: [], players: [], full: false };
   let panelUp = false, dockUp = false, held = false, byKeys = false, bare = kept.get("edge-bare", false), dockShown = "";
   const timers = {};
 
@@ -57,13 +57,26 @@ export function edge(root, place) {
   /* ---- The dock ---- */
   const line = h("button", { class: "line", "aria-label": "Show your apps", tabindex: "-1", onclick: () => setDock(!dockUp) }, h("i"));
   const dock = h("nav", { class: "dock", "aria-label": "Your apps", inert: true });
+  /* What is playing sits at the end of the dock. */
+  const sign = (d) => { const i = h("i", { class: "sign", "aria-hidden": "true" }); i.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="${d}"/></svg>`; return i; };
+  const SIGNS = { back: "M3 3h2v10H3zM13 3v10L6 8z", play: "M4 2.5v11L13.5 8z", pause: "M4 3h3v10H4zM9 3h3v10H9z", next: "M11 3h2v10h-2zM3 3v10l7-5z" };
+  const press = (name, what, id) => h("button", { class: "tune", "aria-label": name, title: name, onclick: () => place.media(what, id) }, sign(SIGNS[what === "toggle" ? (name === "Pause" ? "pause" : "play") : what]));
+  const player = () => s.players.find((p) => p.default) ?? s.players.find((p) => p.playing) ?? s.players[0];
+  function playing() {
+    const p = player();
+    if (!p) return [];
+    const can = p.availableControls ?? {};
+    return [h("hr"), h("button", { class: "song", "aria-label": `Playing: ${p.title || p.owner?.name || "Media"}. Show the player`, onclick: () => { setDock(false); place.popup("@seelen/media-popup"); } },
+      h("b", {}, p.title || p.owner?.name || "Media"), p.author && h("small", {}, p.author)),
+      can.previous !== false && press("Previous", "back", p.umid), press(p.playing ? "Pause" : "Play", "toggle", p.umid), can.next !== false && press("Next", "next", p.umid)];
+  }
   const seen = peek(place, { leave: () => setDock(false) });
   let apps = [], wanted = "";
   root.replaceChildren(line, dock, seen.root, panel, drop);
 
   function drawDock() {
     apps = s.items ? dockApps(s.items, s.windows, s.only) : [];
-    const look = JSON.stringify([apps.map((a) => [a.key, a.name, a.item.pinned, a.windows.map((w) => [w.id, w.title, w.attention])]), s.focused]);
+    const look = JSON.stringify([apps.map((a) => [a.key, a.name, a.item.pinned, a.windows.map((w) => [w.id, w.title, w.attention])]), s.focused, (({ umid, title, author, playing, availableControls: c } = {}) => [umid, title, author, playing, c?.previous, c?.next])(player())]);
     if (look === dockShown) return;
     dockShown = look;
     if (seen.key) seen.fresh(apps.find((a) => a.key === seen.key));
@@ -74,7 +87,7 @@ export function edge(root, place) {
           onclick: () => { const what = click(a, s.focused); if (what.run) place.run(a); else place.toWindow(what.id, what.wasFocused); if (a.windows.length < 2) setDock(false); },
           onauxclick: (e) => { if (e.button === 1 && a.windows[0]) place.close(a.windows[0].id); },
           oncontextmenu: (e) => { e.preventDefault(); setPeek(""); place.menu(a); } }, h("span", {}, a.name));
-      }));
+      }), ...playing().filter(Boolean));
   }
 
   function draw() {
