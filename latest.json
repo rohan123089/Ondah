@@ -1,5 +1,5 @@
 {
-  "version": "0.15.0",
-  "words": "- The media player is back in the bottom bar: the song, play or pause, previous and next.",
-  "sha256": "45cf321b3158ebc065db0479a58c0e3e8c5fd91daf28453b7175c49db430c75f"
+  "version": "0.16.0",
+  "words": "- **To read** on Home: your saved links open as plain, clean text, and your place is kept.\n- Find does sums, adds to-dos from plain words, forgives a slip of the finger, and puts what you usually pick first.",
+  "sha256": "7c2173dcff483504a3649dd4e9f850c0d34f6974434e4935870f0849b36552d9"
 }
