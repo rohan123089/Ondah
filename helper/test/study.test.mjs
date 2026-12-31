@@ -101,3 +101,8 @@ test("sticky notes are Keep cards", async () => {
   assert.ok(K.keepNote("Keep/a.md", get(dir, "Keep/a.md")), "it stays in Keep");
   await assert.rejects(v.unpin("Todo/To-do.md"), /isn't in Keep/);
 });
+
+test("the first questions are only for someone new", async () => {
+  const was = process.env.ONDAH_HOME, go = async (had) => { const d = process.env.ONDAH_HOME = temp(); if (had) fs.writeFileSync(path.join(d, "settings.json"), JSON.stringify(had)); const { Settings: S } = await import(`../src/settings.mjs?${Math.random()}`); return (await new S().load()).shown.welcomed; };
+  assert.deepEqual([await go(null), await go({ key: "k" }), await go({ key: "k", name: "R" }), await go({ key: "k", sites: [{ name: "a", url: "https://a.com" }] }), await go({ key: "k", name: "R", welcomed: false })], [false, false, true, true, false]); process.env.ONDAH_HOME = was;
+});

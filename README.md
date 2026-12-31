@@ -44,6 +44,9 @@ screen is ever stuck, press Ctrl + Shift + Esc, choose **Run new task** and type
 Two extras are still by hand: the [thin dark bar on every window](docs/title-bar.md), and the Chrome look (in
 `chrome://extensions` turn on **Developer mode**, choose **Load unpacked**, pick `chrome-theme`).
 
+The first start asks what to call you, what you work toward, which sites you use, where your calendar is, and light or dark. Everything can be
+skipped, and changed later with **Change** on Home. Light or dark is Windows' own setting.
+
 Day and night follow the Windows light and dark setting.
 
 **To update:** open the ink drop, choose **More**, then **Check for updates** under **Ondah**. It gets the small update from the

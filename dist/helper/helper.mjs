@@ -10182,13 +10182,14 @@ var Vault = class {
 
 // helper/src/settings.mjs
 var folder = () => process.env.ONDAH_HOME || path6.join(process.env.APPDATA || path6.join(os3.homedir(), ".config"), "Ondah");
-var START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false, studyPages: [] };
+var START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false, studyPages: [], welcomed: false };
 var Settings = class {
   #file = path6.join(folder(), "settings.json");
   #all = { ...START };
   async load() {
     try {
-      this.#all = { ...START, ...JSON.parse((await fs6.readFile(this.#file, "utf8")).replace(/^\uFEFF/, "")) };
+      const had = JSON.parse((await fs6.readFile(this.#file, "utf8")).replace(/^\uFEFF/, ""));
+      this.#all = { ...START, welcomed: Boolean(had.name || had.sites?.length || had.calendars?.length), ...had };
     } catch (e) {
       if (e.code !== "ENOENT") throw new Error(`The settings file can't be read: ${this.#file}`);
     }
@@ -10209,8 +10210,8 @@ var Settings = class {
   }
   /** What the screens may see. A calendar's private link stays here; they only get its number and where it is from. */
   get shown() {
-    const { name: name2, examWord, studyMinutes, sites, calendars, studyApp } = this.#all;
-    return { name: name2, examWord, studyMinutes, sites, studyApp, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
+    const { name: name2, examWord, studyMinutes, sites, calendars, studyApp, welcomed } = this.#all;
+    return { name: name2, examWord, studyMinutes, sites, studyApp, welcomed, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
   }
   async change(want) {
     const next = { ...this.#all };
@@ -10231,6 +10232,7 @@ var Settings = class {
       next.slowAfter = want.slowAfter;
     }
     if (want.studyPages) next.studyPages = want.studyPages.map(String).slice(0, 200);
+    if (typeof want.welcomed === "boolean") next.welcomed = want.welcomed;
     if (want.chrome === true) next.chrome = true;
     if ("alone" in want) {
       if (!Array.isArray(want.alone) || want.alone.length > 200) throw new Problem("Those apps can't be saved.", 400);
@@ -10512,6 +10514,14 @@ function kulaFrom(answer2) {
   const parts = [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]).filter((p) => p !== "%1" && p !== "--");
   return parts.length && /\.exe$/i.test(parts[0]) ? parts : null;
 }
+var lookScript = (dark) => `
+$ErrorActionPreference = 'Stop'
+$key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'
+foreach ($name in 'AppsUseLightTheme', 'SystemUsesLightTheme') { Set-ItemProperty -Path $key -Name $name -Value ${dark ? 0 : 1} -Type DWord }
+Add-Type -Namespace Ondah -Name Look -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, string l, uint f, uint t, out IntPtr r);'
+$r = [IntPtr]::Zero
+[Ondah.Look]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [IntPtr]::Zero, 'ImmersiveColorSet', 2, 1000, [ref]$r) | Out-Null
+`;
 var Programs = class {
   /** Opens a file in Kula, or in its usual app when Kula isn't there. */
   async open(file) {
@@ -10526,6 +10536,12 @@ var Programs = class {
     const { ProgramFiles = "", "ProgramFiles(x86)": x86 = "", LOCALAPPDATA = "" } = process.env;
     const at2 = [[ProgramFiles, "Google\\Chrome\\Application\\chrome.exe"], [x86, "Google\\Chrome\\Application\\chrome.exe"], [LOCALAPPDATA, "Google\\Chrome\\Application\\chrome.exe"], [x86, "Microsoft\\Edge\\Application\\msedge.exe"], [ProgramFiles, "Microsoft\\Edge\\Application\\msedge.exe"]].filter(([d]) => d).map(([d, f]) => path8.join(d, f)).find((f) => fs8.existsSync(f));
     spawn2(at2 ?? "explorer.exe", [at2 ? `--app=${url}` : url], { detached: true, stdio: "ignore" }).unref();
+  }
+  /** Windows' own light and dark setting. Open windows are told, so they change at once. */
+  async look(dark) {
+    if (!windows) throw new Error("only on Windows");
+    const at2 = path8.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    await run(at2, ["-NoProfile", "-NonInteractive", "-Command", lookScript(dark)], { windowsHide: true, timeout: 2e4 });
   }
   /** Closes what Ondah added, before an exam. Says what is still running. */
   async examMode() {
@@ -11664,6 +11680,15 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       await tasks.check?.();
       return { ...did, ...await v.inbox(now()), ready: ready() };
     },
+    async "POST /look"({ dark }) {
+      if (typeof dark !== "boolean") throw new Problem("Ondah doesn't know that.", 400);
+      try {
+        await programs.look(dark);
+      } catch {
+        throw new Problem("That couldn't be changed. It is in Windows Settings, under Personalization, Colors.");
+      }
+      return {};
+    },
     async "PUT /settings"(want) {
       delete want.notes;
       delete want.slowAfter;
@@ -12011,7 +12036,7 @@ var Updates = class {
   #found = null;
   #login = "";
   #busy = "";
-  constructor({ here: here2 = true ? "0.19.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
+  constructor({ here: here2 = true ? "0.20.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
     Object.assign(this, { here: here2, at: at2, node, get, login, start, dir });
   }
   get #file() {
@@ -12167,7 +12192,7 @@ var speed = new Speed(settings);
 speed.load().catch((e) => console.error(e.message));
 var updates = new Updates();
 updates.tidy();
-var version = false ? "0.0.0" : "0.19.0";
+var version = false ? "0.0.0" : "0.20.0";
 await putExtension(path17.join(here, "chrome"), path17.join(folder(), "chrome"), { ...settings.all, version }).catch((e) => console.error(`The Chrome extension wasn't put in place: ${e.message}`));
 var page = (name2) => fs17.readFileSync(path17.join(here, "pages", `${name2}.html`), "utf8");
 var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes"), "/see/pages": page("pages") }, blocker, study, claude, sync, updates, speed, version, stop: () => process.exit(0) });

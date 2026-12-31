@@ -543,6 +543,125 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
   } };
 }
 
+// screens/welcome.js
+var WORDS = [["exam", "Exams"], ["deadline", "Deadlines"], ["due", "Things that are due"]];
+var MINUTES = [25, 45, 60, 90];
+function welcome({ get, set, look, redraw, done }) {
+  let at = Math.min(kept.get("welcome", 0), 5), wrong = "", busy = false;
+  const go = (n) => {
+    at = n;
+    wrong = "";
+    kept.set("welcome", n);
+    redraw();
+  };
+  async function put(want, then) {
+    if (busy) return;
+    busy = true;
+    try {
+      await set(want);
+      wrong = "";
+    } catch (e) {
+      wrong = e.message;
+    } finally {
+      busy = false;
+    }
+    if (wrong || !then) redraw();
+    else then();
+  }
+  const pick = (on, label, act) => h("button", { type: "button", class: "pick", "aria-pressed": String(on), onclick: act }, label);
+  const line = (props) => h("input", { autocomplete: "off", spellcheck: "false", ...props });
+  const steps = [
+    () => {
+      const name = line({ value: get().name, "aria-label": "Your name", placeholder: "Your first name", maxlength: 60 });
+      return { title: "What should Ondah call you?", body: [name], next: () => put({ name: name.value }, () => go(at + 1)) };
+    },
+    () => {
+      const { examWord: word, studyMinutes: minutes } = get(), own = line({ value: WORDS.some(([w]) => w === word) ? "" : word, "aria-label": "Another word", placeholder: "Another word" });
+      return {
+        title: "What are you working toward?",
+        note: "Ondah counts the days to the next one in your calendar.",
+        body: [
+          h("div", { class: "picks" }, WORDS.map(([w, label]) => pick(w === word, label, () => put({ examWord: w }))), own),
+          h("p", { class: "note" }, "How long do you like to work before a break?"),
+          h("div", { class: "picks" }, MINUTES.map((n) => pick(n === minutes, `${n} minutes`, () => put({ studyMinutes: n }))))
+        ],
+        next: () => own.value.trim() && own.value.trim() !== word ? put({ examWord: own.value }, () => go(at + 1)) : go(at + 1)
+      };
+    },
+    () => {
+      const all = get().sites, url = line({ "aria-label": "Address of a site", placeholder: all.length ? "Another one" : "canvas.edu" });
+      const add = (then) => put({ sites: [...all, { url: url.value }] }, then);
+      return {
+        title: "Which sites do you open every day?",
+        note: "They get a button on Home. Mark the ones that should stay open while you study.",
+        body: [
+          all.length > 0 && h("ul", { class: "mine" }, all.map((s, i) => h("li", {}, h("span", {}, s.name), pick(Boolean(s.study), "Study", () => put({ sites: all.map((x, n) => n === i ? { ...x, study: !x.study } : x) })), h("button", { type: "button", class: "quiet", "aria-label": `Remove ${s.name}`, onclick: () => put({ sites: all.filter((_, n) => n !== i) }) }, "\xD7")))),
+          h("div", { class: "row" }, url, h("button", { type: "button", class: "plain", onclick: () => url.value.trim() && add() }, "Add"))
+        ],
+        // Enter adds the one you typed, and with an empty line it goes on.
+        next: () => url.value.trim() ? add() : go(at + 1)
+      };
+    },
+    () => {
+      const { calendars } = get(), link = line({ type: "password", "aria-label": "Private calendar link", placeholder: "Paste its private link" });
+      return {
+        title: "Where is your calendar?",
+        note: "In Google Calendar: Settings, pick a calendar, then \u201CSecret address in iCal format\u201D. The link stays on this laptop, and Ondah only reads from it.",
+        body: [calendars.length > 0 && h("p", { class: "have" }, `Connected: ${calendars.map((c) => c.from).join(", ")}`), link],
+        next: () => link.value.trim() ? put({ addCalendar: link.value }, () => go(at + 1)) : go(at + 1)
+      };
+    },
+    () => {
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      const paper = (name, on, d) => h("button", { type: "button", class: `paper ${name.toLowerCase()}`, "aria-pressed": String(on), onclick: async () => {
+        try {
+          await look(d);
+          wrong = "";
+        } catch (e) {
+          wrong = e.message;
+        }
+        setTimeout(redraw, 700);
+      } }, h("i", {}), h("i", {}), h("span", {}, name));
+      return { title: "Light or dark?", note: "This is Windows' own setting, so your other apps follow it too.", body: [h("div", { class: "papers" }, paper("Light", !dark, false), paper("Dark", dark, true))], next: () => go(at + 1) };
+    },
+    () => ({
+      title: get().name ? `Ready, ${get().name}.` : "Ready.",
+      last: true,
+      body: [h("ul", { class: "keys" }, [["Alt Space", "Find or open anything"], ["Ctrl Alt Space", "Write down a thought"], ["Ctrl Win W", "See every window"], ["Bottom edge", "Your apps"], ["Bottom right corner", "Wi-Fi, sound, battery and messages"], ["On the desktop", "\u201CBack to normal Windows\u201D, any time"]].map(([k, what]) => h("li", {}, h("b", {}, k), h("span", {}, what))))],
+      next: () => {
+        kept.set("welcome", 0);
+        put({ welcomed: true }, done);
+      }
+    })
+  ];
+  return {
+    get key() {
+      return `${at}|${wrong}`;
+    },
+    parts() {
+      const s = steps[at](), form = h(
+        "form",
+        { class: "welcome", onsubmit: (e) => {
+          e.preventDefault();
+          s.next();
+        } },
+        s.note && h("p", { class: "note" }, s.note),
+        s.body,
+        h("p", { class: "wrong", role: "status" }, wrong),
+        h(
+          "div",
+          { class: "acts" },
+          h("button", { class: "go" }, s.last ? "Open Home" : "Next"),
+          at > 0 && h("button", { type: "button", onclick: () => go(at - 1) }, "Back"),
+          !s.last && h("button", { type: "button", class: "quiet", onclick: () => go(at + 1) }, "Skip"),
+          !s.last && h("button", { type: "button", class: "quiet", onclick: () => go(5) }, "Skip all")
+        )
+      );
+      return [h("p", { class: "hello" }, s.last ? "That's all" : `Welcome to Ondah. ${at + 1} of 5`), h("h1", { class: "long" }, s.title), form];
+    }
+  };
+}
+
 // screens/home.js
 var SLOTS = [["first", "First"], ["then", "Then"], ["later", "Later"]];
 var two = (n) => String(n).padStart(2, "0");
@@ -613,6 +732,23 @@ function home(root, { poke: poke2 = () => {
     now.querySelector(".off")?.remove();
     now.append(h("p", { class: "off", role: "status" }, text));
   }
+  const isNew = () => Boolean(data?.settings && data.settings.welcomed === false && !off);
+  const first = welcome({
+    get: () => data.settings,
+    look: (dark) => ask("POST", "/look", { dark }),
+    set: async (want) => {
+      data = { ...data, settings: (await ask("PUT", "/settings", want)).settings };
+      kept.set("today", data);
+    },
+    redraw: () => {
+      drawNow(true);
+      now.querySelector(".welcome input")?.focus();
+    },
+    done: () => {
+      page.querySelector(".home").classList.remove("new");
+      load();
+    }
+  });
   const hello = () => {
     const t = (/* @__PURE__ */ new Date()).getHours();
     const part = t < 4 ? "evening" : t < 12 ? "morning" : t < 18 ? "afternoon" : "evening";
@@ -623,11 +759,13 @@ function home(root, { poke: poke2 = () => {
   const open = () => data.plan.filter(isOpen);
   const ownName = (i) => SLOTS.some(([s]) => s === i.slot) ? "" : i.slot;
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name]);
+    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name, isNew() && first.key]);
+    page.querySelector(".home").classList.toggle("new", isNew());
     if (!force && (view === shownNow || now.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) return;
     shownNow = view;
-    const parts = [h("p", { class: "hello" }, hello())];
-    if (!data) parts.push(h("h1", { class: "long" }, off || "One moment"));
+    const parts = isNew() ? first.parts() : [h("p", { class: "hello" }, hello())];
+    if (isNew()) {
+    } else if (!data) parts.push(h("h1", { class: "long" }, off || "One moment"));
     else if (data.study?.on) parts.push(...studying());
     else if (planning) parts.push(...planner());
     else if (!data.plan.length && data.guess && !off) parts.push(...suggested());
@@ -641,23 +779,23 @@ function home(root, { poke: poke2 = () => {
     else change();
   }
   function current() {
-    const [first, ...rest] = open();
+    const [first2, ...rest] = open();
     const evening = (/* @__PURE__ */ new Date()).getHours() >= 20;
     const plan = h("button", { class: "quiet more", onclick: () => startPlanning(evening ? nextDay(data.today) : data.day) }, evening ? "Plan tomorrow" : "Change the plan");
-    if (!first) return [h("h1", {}, "That's everything for today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: () => startPlanning(data.day) }, "Add one more"), evening && h("button", { class: "go", onclick: () => startPlanning(nextDay(data.today)) }, "Plan tomorrow"))];
-    const done = h("button", { onclick: () => finish(first) }, "Done");
+    if (!first2) return [h("h1", {}, "That's everything for today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: () => startPlanning(data.day) }, "Add one more"), evening && h("button", { class: "go", onclick: () => startPlanning(nextDay(data.today)) }, "Plan tomorrow"))];
+    const done = h("button", { onclick: () => finish(first2) }, "Done");
     const start = h("button", { class: "go", onclick: (e) => {
       e.target.disabled = true;
-      study("start", first.text);
+      study("start", first2.text);
     } }, "Start");
     return [
-      h("h1", { class: first.text.length > 46 ? "long" : "" }, first.text),
+      h("h1", { class: first2.text.length > 46 ? "long" : "" }, first2.text),
       h(
         "div",
         { class: "acts" },
         start,
         done,
-        rest.length > 0 && h("button", { class: "quiet", onclick: () => later(first) }, "Not this one")
+        rest.length > 0 && h("button", { class: "quiet", onclick: () => later(first2) }, "Not this one")
       ),
       rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, ownName(i) || (n ? "Later" : "Then")), h("p", {}, i.text)))),
       plan

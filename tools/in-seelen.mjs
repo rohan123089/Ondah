@@ -18,7 +18,7 @@ process.env.ONDAH_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "ondah-"));
 fs.mkdirSync(path.join(dir, "Todo"));
 fs.writeFileSync(path.join(dir, "Todo/To-do.md"), "- [ ] Hypertension lecture and notes\n");
 const settings = await new Settings().load();
-await settings.change({ notes: dir, name: "Rohan" });
+await settings.change({ notes: dir, name: "Rohan", welcomed: true });
 const blocker = { there: true, async on() { return ""; }, async off() { return ""; } };
 // The same pages the real helper has, so an address used twice is noticed here.
 const pages = Object.fromEntries([...fs.readFileSync(new URL("../helper/src/main.mjs", import.meta.url), "utf8").matchAll(/"(\/[\w/]*)": page\(/g)].map((m) => [m[1], "page"]));

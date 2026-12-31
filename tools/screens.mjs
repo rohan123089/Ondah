@@ -31,7 +31,7 @@ const claude = { there: false, async run(job) {
 } };
 const sync = { shown: { on: false, last: +new Date() - 5 * 86_400_000 }, soon() {}, async pair(code) { if (!code.startsWith("kula-cloud-v1")) throw Object.assign(new (await import("../helper/src/vault.mjs")).Problem("That isn't a Kula code. Copy all of it, from the first line to the last.", 400)); this.shown = { on: true, last: Date.now() }; }, async now() {}, async unpair() { this.shown = { on: false, last: 0 }; } };
 const settings = await new Settings().load();
-await settings.change({ notes: dir, name: "Rohan" });
+await settings.change({ notes: dir, name: "Rohan", welcomed: true });
 const pages = Object.fromEntries([["/", "home"], ["/see/memo", "memo"], ["/see/study", "study"], ["/see/notes", "notes"], ["/see/pages", "pages"]].map(([at, n]) => [at, fs.readFileSync(new URL(`../dist/helper/pages/${n}.html`, import.meta.url), "utf8")]));
 const own = path.join(dir, "School/Study Dashboard"); fs.mkdirSync(own, { recursive: true });
 fs.writeFileSync(path.join(own, "space.md"), "---\ntype: space\nview: dashboard.html\n---\n"); fs.writeFileSync(path.join(own, "state.json"), '{"lectures":{}}');
@@ -39,7 +39,7 @@ fs.writeFileSync(path.join(own, "dashboard.html"), `<!doctype html><html><head><
 put("Read/To read.md", "---\ntype: reading-list\n---\n\n- [ ] [Why the river turned green](https://www.smallpaper.org/2026/12/28/why-the-river-turned-green) ➕ 2026-12-28\n- [ ] [A clip about heart sounds](https://youtu.be/abcdefg) ➕ 2026-12-29\n- [ ] [Closed club](https://closed.org/a) ➕ 2026-12-30\n");
 const para = "The river was green again on Saturday, and nobody on the bridge seemed surprised by it. Every year the same two boats go out before sunrise, and every year someone asks whether it is safe for the fish. ";
 const page = async (u) => (u.includes("closed") ? null : { url: u, text: `<title>Why the river turned green</title><meta name="author" content="A. Writer"><article><p>${para}</p><h2>The dye</h2><p>It is orange at first, and then it turns. ${para.repeat(2)}</p><ul><li>Forty pounds of powder</li><li>Two boats</li></ul>${Array.from({ length: 12 }, (_, i) => `<p>Part ${i + 1}. ${para}</p>`).join("")}</article>` });
-const windowsShown = [], programs = { async open() {}, async window(u) { windowsShown.push(u); }, async examMode() { return []; } };
+const looks = [], windowsShown = [], programs = { async open() {}, async window(u) { windowsShown.push(u); }, async look(d) { looks.push(d); }, async examMode() { return []; } };
 const server = serve(settings, { page, programs, pages, calendars: new Calendars(async () => new Response(ics)), now: () => now, blocker, claude, sync });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -283,6 +283,17 @@ assert.equal(await ph.getByText("Laundry").count(), 0);
 await ph.getByRole("button", { name: "Done", exact: true }).click(); await ph.getByRole("heading", { name: "Ten questions" }).waitFor();
 await ph.getByRole("button", { name: "Not this one" }).click(); await ph.getByRole("heading", { name: "Call the clinic" }).waitFor();
 assert.equal(get(today).split("---\n")[2], "- **First ✓** Edema lecture\n- **Then, skipped** Laundry\n- **Main idea ✓** Starling forces\n- **First** Call the clinic\n- **Then** Ten questions\n");
+// Someone new: one question at a time, all of it skippable, and nothing about anyone filled in.
+{ await settings.change({ welcomed: false, name: "", sites: [] }); while (settings.all.calendars.length) await settings.change({ dropCalendar: 0 });
+  const w = await open("/"); const next = async () => { await w.getByRole("button", { name: "Next" }).click(); await w.waitForTimeout(350); };
+  await w.getByText("What should Ondah call you?").waitFor(); assert.equal(await w.locator(".memo-line").isVisible(), false); await shot(w, "w1-name");
+  await w.getByLabel("Your name").fill("Priya"); await w.keyboard.press("Enter"); await w.getByText("What are you working toward?").waitFor(); assert.equal(settings.all.name, "Priya");
+  await w.getByRole("button", { name: "Deadlines" }).click(); await w.getByRole("button", { name: "45 minutes" }).click(); await w.waitForTimeout(350); await shot(w, "w2-focus"); assert.equal(settings.all.examWord, "deadline"); assert.equal(settings.all.studyMinutes, 45); await next();
+  const url = w.getByLabel("Address of a site"); await url.fill("nonsense here"); await w.keyboard.press("Enter"); await w.getByText("doesn't look right").waitFor(); await w.getByLabel("Address of a site").fill("github.com"); await w.keyboard.press("Enter"); await w.locator(".mine").getByText("Github").waitFor(); await w.waitForTimeout(350); await w.getByRole("button", { name: "Study", exact: true }).click(); await w.waitForTimeout(350); await shot(w, "w3-sites"); assert.equal(settings.all.sites[0].study, true);
+  await w.reload(); await w.getByText("Which sites do you open every day?").waitFor(); await next(); await w.getByText("Where is your calendar?").waitFor(); await shot(w, "w4-calendar"); await w.getByRole("button", { name: "Skip", exact: true }).click();
+  await w.getByText("Light or dark?").waitFor(); await w.waitForTimeout(350); await shot(w, "w5-look"); await w.getByRole("button", { name: "Dark" }).click(); await w.waitForTimeout(300); assert.deepEqual(looks, [true]); await w.waitForTimeout(800); await next();
+  await w.getByText("Ready, Priya.").waitFor(); await shot(w, "w6-ready"); await w.getByRole("button", { name: "Open Home" }).click(); await w.locator(".memo-line").waitFor(); await w.getByText(/Good .*, Priya/).waitFor(); assert.equal(settings.all.welcomed, true);
+  await settings.change({ welcomed: false }); const v = await open("/", "dark"); await v.getByRole("button", { name: "Skip all" }).click(); await v.getByRole("button", { name: "Open Home" }).click(); await v.locator(".memo-line").waitFor(); await v.reload(); await v.locator(".memo-line").waitFor(); }
 await browser.close(); server.close();
 assert.deepEqual(problems, []);
 console.log("ok: Home and Memo do what they should");

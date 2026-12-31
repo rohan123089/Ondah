@@ -1,5 +1,9 @@
 # What's new
 
+## 0.20.0
+
+- A first start for anyone: a few short questions, one at a time, all of them skippable. If you already set up Home, you won't see them.
+
 ## 0.19.0
 
 - **Pages**, first in the row on Home: a blank page where you add any web pages, name them, and sort them into groups by dragging. Each opens in a window of its own, without tabs.

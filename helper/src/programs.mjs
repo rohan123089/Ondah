@@ -19,6 +19,15 @@ export function kulaFrom(answer) {
   return parts.length && /\.exe$/i.test(parts[0]) ? parts : null;
 }
 
+export const lookScript = (dark) => `
+$ErrorActionPreference = 'Stop'
+$key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'
+foreach ($name in 'AppsUseLightTheme', 'SystemUsesLightTheme') { Set-ItemProperty -Path $key -Name $name -Value ${dark ? 0 : 1} -Type DWord }
+Add-Type -Namespace Ondah -Name Look -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, string l, uint f, uint t, out IntPtr r);'
+$r = [IntPtr]::Zero
+[Ondah.Look]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [IntPtr]::Zero, 'ImmersiveColorSet', 2, 1000, [ref]$r) | Out-Null
+`;
+
 export class Programs {
   /** Opens a file in Kula, or in its usual app when Kula isn't there. */
   async open(file) {
@@ -35,6 +44,13 @@ export class Programs {
     const at = [[ProgramFiles, "Google\\Chrome\\Application\\chrome.exe"], [x86, "Google\\Chrome\\Application\\chrome.exe"], [LOCALAPPDATA, "Google\\Chrome\\Application\\chrome.exe"], [x86, "Microsoft\\Edge\\Application\\msedge.exe"], [ProgramFiles, "Microsoft\\Edge\\Application\\msedge.exe"]]
       .filter(([d]) => d).map(([d, f]) => path.join(d, f)).find((f) => fs.existsSync(f));
     spawn(at ?? "explorer.exe", [at ? `--app=${url}` : url], { detached: true, stdio: "ignore" }).unref();
+  }
+
+  /** Windows' own light and dark setting. Open windows are told, so they change at once. */
+  async look(dark) {
+    if (!windows) throw new Error("only on Windows");
+    const at = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    await run(at, ["-NoProfile", "-NonInteractive", "-Command", lookScript(dark)], { windowsHide: true, timeout: 20_000 });
   }
 
   /** Closes what Ondah added, before an exam. Says what is still running. */

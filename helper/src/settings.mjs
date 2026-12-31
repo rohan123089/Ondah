@@ -7,14 +7,18 @@ import { cleanLink } from "./calendar.mjs";
 import { Problem } from "./vault.mjs";
 
 export const folder = () => process.env.ONDAH_HOME || path.join(process.env.APPDATA || path.join(os.homedir(), ".config"), "Ondah");
-const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false, studyPages: [] };
+const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false, studyPages: [], welcomed: false };
 
 export class Settings {
   #file = path.join(folder(), "settings.json");
   #all = { ...START };
 
   async load() {
-    try { this.#all = { ...START, ...JSON.parse((await fs.readFile(this.#file, "utf8")).replace(/^\uFEFF/, "")) }; }
+    try {
+      const had = JSON.parse((await fs.readFile(this.#file, "utf8")).replace(/^\uFEFF/, ""));
+      // Whoever already set things up before the first questions existed isn't asked them again.
+      this.#all = { ...START, welcomed: Boolean(had.name || had.sites?.length || had.calendars?.length), ...had };
+    }
     catch (e) { if (e.code !== "ENOENT") throw new Error(`The settings file can't be read: ${this.#file}`); }
     if (!this.#all.key) { this.#all.key = crypto.randomBytes(24).toString("hex"); await this.#save(); }
     return this;
@@ -28,8 +32,8 @@ export class Settings {
 
   /** What the screens may see. A calendar's private link stays here; they only get its number and where it is from. */
   get shown() {
-    const { name, examWord, studyMinutes, sites, calendars, studyApp } = this.#all;
-    return { name, examWord, studyMinutes, sites, studyApp, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
+    const { name, examWord, studyMinutes, sites, calendars, studyApp, welcomed } = this.#all;
+    return { name, examWord, studyMinutes, sites, studyApp, welcomed, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
   }
 
   async change(want) {
@@ -48,6 +52,7 @@ export class Settings {
     if ("studyApp" in want) next.studyApp = String(want.studyApp ?? "").slice(0, 400);
     if ("slowAfter" in want) { if (![0, 15, 30, 60].includes(want.slowAfter)) throw new Problem("Pick one of the times.", 400); next.slowAfter = want.slowAfter; }
     if (want.studyPages) next.studyPages = want.studyPages.map(String).slice(0, 200);
+    if (typeof want.welcomed === "boolean") next.welcomed = want.welcomed;
     if (want.chrome === true) next.chrome = true;
     if ("alone" in want) {
       if (!Array.isArray(want.alone) || want.alone.length > 200) throw new Problem("Those apps can't be saved.", 400);

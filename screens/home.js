@@ -4,6 +4,7 @@ import { leaveButton } from "./leave.js";
 import { inboxSheet } from "./inbox.js";
 import { readerSheet } from "./reader.js";
 import { memoBox } from "./memo-box.js";
+import { welcome } from "./welcome.js";
 import { prose } from "./prose.js";
 
 const SLOTS = [["first", "First"], ["then", "Then"], ["later", "Later"]];
@@ -61,6 +62,13 @@ export function home(root, { poke = () => {} } = {}) {
   }
   function note(text) { now.querySelector(".off")?.remove(); now.append(h("p", { class: "off", role: "status" }, text)); }
 
+  // ---- the first questions ----
+
+  const isNew = () => Boolean(data?.settings && data.settings.welcomed === false && !off);
+  const first = welcome({ get: () => data.settings, look: (dark) => ask("POST", "/look", { dark }),
+    set: async (want) => { data = { ...data, settings: (await ask("PUT", "/settings", want)).settings }; kept.set("today", data); },
+    redraw: () => { drawNow(true); now.querySelector(".welcome input")?.focus(); }, done: () => { page.querySelector(".home").classList.remove("new"); load(); } });
+
   // ---- what comes first ----
 
   const hello = () => { const t = new Date().getHours(); const part = t < 4 ? "evening" : t < 12 ? "morning" : t < 18 ? "afternoon" : "evening"; const name = data?.settings?.name; return `Good ${part}${name ? `, ${name}` : ""}`; };
@@ -70,12 +78,14 @@ export function home(root, { poke = () => {} } = {}) {
   const ownName = (i) => (SLOTS.some(([s]) => s === i.slot) ? "" : i.slot);
 
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name]);
+    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name, isNew() && first.key]);
+    page.querySelector(".home").classList.toggle("new", isNew());
     // Never redraw under someone's hands.
     if (!force && (view === shownNow || (now.contains(document.activeElement) && document.activeElement.tagName === "INPUT"))) return;
     shownNow = view;
-    const parts = [h("p", { class: "hello" }, hello())];
-    if (!data) parts.push(h("h1", { class: "long" }, off || "One moment"));
+    const parts = isNew() ? first.parts() : [h("p", { class: "hello" }, hello())];
+    if (isNew()) { /* nothing else until the questions are done */ }
+    else if (!data) parts.push(h("h1", { class: "long" }, off || "One moment"));
     else if (data.study?.on) parts.push(...studying());
     else if (planning) parts.push(...planner());
     else if (!data.plan.length && data.guess && !off) parts.push(...suggested());

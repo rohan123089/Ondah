@@ -282,6 +282,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       return { ...did, ...(await v.inbox(now())), ready: ready() };
     },
 
+    async "POST /look"({ dark }) { if (typeof dark !== "boolean") throw new Problem("Ondah doesn't know that.", 400); try { await programs.look(dark); } catch { throw new Problem("That couldn't be changed. It is in Windows Settings, under Personalization, Colors."); } return {}; },
     async "PUT /settings"(want) {
       delete want.notes; delete want.slowAfter; delete want.alone; // Only the installer says where the notes are.
       delete want.chrome; delete want.studyPages;
