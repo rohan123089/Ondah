@@ -5,11 +5,12 @@ import path from "node:path";
 import crypto from "node:crypto";
 import * as K from "./kula.mjs";
 import { message, tagged, todo, todoLine, toNote } from "./memo.mjs";
+import { pageKey, reading, readList, savedNote, tickRead } from "./article.mjs";
 import { known, spelled, suggest } from "./labels.mjs";
 import merge from "./kula-sync/merge3.cjs";
 
 /** Folders it may write in. Everything else is never touched. */
-const MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/"];
+const MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Saved/"];
 const PLACES = ["To-do", "To read", "Keep", "Calendar"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -108,6 +109,28 @@ export class Vault {
     }
     this.#notes = seen;
     return [...seen.values()].map((n) => n.note).filter(Boolean);
+  }
+
+  // ---- To read ----
+
+  async reads() { return readList(await this.read(K.READ_PATH)); }
+  async finishRead(raw, done) { return this.#alone(async () => { if (!(await this.#change(K.READ_PATH, (t) => tickRead(t, raw, done)))) throw new Problem("That line changed on another device. Look again."); }); }
+  #saved = new Map();
+  /** A page that was kept before, by Ondah, calm ports or Satchel. */
+  async savedPage(url) {
+    const key = K.linkKey(url), seen = new Map();
+    for (const name of await this.#list("Saved")) {
+      const rel = `Saved/${name}`, s = await fs.stat(this.#file(rel)).catch(() => null);
+      if (!s) continue;
+      const old = this.#saved.get(rel), stamp = `${s.mtimeMs}|${s.size}`;
+      seen.set(rel, old?.stamp === stamp ? old : { stamp, key: pageKey((await this.read(rel)) ?? "") });
+    }
+    this.#saved = seen;
+    const rel = [...seen].find(([, v]) => v.key === key)?.[0];
+    return rel ? reading(await this.read(rel)) : null;
+  }
+  async savePage(url, page, now = new Date()) {
+    return this.#alone(async () => { const had = await this.savedPage(url); if (had) return had; const [rel, text] = savedNote(url, page, now); await this.#create(rel, text); return reading(text); });
   }
 
   // ---- memos ----

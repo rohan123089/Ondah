@@ -58,13 +58,20 @@ function ease(change) {
   });
 }
 
+// screens/find-smart.js
+var wordsIn = (name) => name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+var initials = (name, q) => {
+  const w = wordsIn(name);
+  return new RegExp("^\\p{L}{2,5}$", "u").test(q) && w.length > 1 && w.map((x) => x[0]).join("").startsWith(q);
+};
+
 // screens/find.js
 var plain = (s) => s.toLowerCase().normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "");
 function fits(name, q) {
   const n = plain(name);
   if (n.startsWith(q)) return 3;
   if (q.split(/\s+/).every((w) => n.split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w)))) return 2;
-  return n.includes(q) ? 1 : 0;
+  return n.includes(q) ? 1 : initials(name, q) ? 1.5 : 0;
 }
 
 // screens/windows.js

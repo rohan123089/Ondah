@@ -172,7 +172,7 @@ function unwrap(url) {
 }
 
 /** The same post shared twice carries different tracking codes. This is the same for both. */
-function linkKey(address) {
+export function linkKey(address) {
   const url = unwrap(address);
   const known = /^https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/i.exec(url)?.[1]
     ?? /^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/i.exec(url)?.[1]

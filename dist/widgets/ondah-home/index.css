@@ -216,3 +216,22 @@ body { background: var(--paper); overflow: hidden; }
   .home { grid-template: "now" minmax(0, 1fr) "sites" auto "memo" auto / minmax(0, 1fr); padding-bottom: 88px; }
   .day { display: none; }
 }
+
+/* To read, and a page as only its words. */
+.reads ul { margin-top: 8px; }
+.read { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.read:first-child { border-top: 0; }
+.read .what { margin-left: -14px; padding: 10px 14px; text-align: left; white-space: normal; }
+.read b { display: block; font: 400 20px/1.3 var(--serif); overflow-wrap: anywhere; }
+.read small { font-size: 14px; color: var(--quiet); }
+.reader { position: fixed; inset: 0; z-index: 8; overflow-y: auto; background: var(--paper); outline: none; user-select: text; view-transition-name: reader; }
+.reader header { position: sticky; top: 0; display: flex; gap: 4px; padding: 16px clamp(16px, 4vw, 56px); background: var(--paper); }
+.reader header span { flex: 1; }
+.reader article { width: min(66ch, 100vw - 48px); margin: 0 auto; padding: 4vh 0 160px; font: 400 21px/1.62 var(--serif); overflow-wrap: anywhere; }
+.reader h1 { font-size: clamp(32px, 3.6vw, 46px); line-height: 1.14; letter-spacing: -0.01em; text-wrap: balance; }
+.reader .about { margin: 14px 0 34px; font: 400 16px/1.5 var(--sans); color: var(--quiet); }
+.reader article > p { margin: 0 0 1.05em; }
+.reader h4 { margin: 1.7em 0 0.5em; font: 600 20px/1.35 var(--sans); }
+.reader article ul, .reader article ol { margin: 0 0 1.05em 1.1em; list-style: disc; }
+.reader article li { margin-bottom: 0.4em; }
+.reader .end { display: flex; gap: 8px; margin-top: 40px; font-family: var(--sans); font-size: 16px; }

@@ -90,6 +90,14 @@ There is no bar on top, and nothing takes room from your windows.
 - **If the helper is off:** memos wait on this laptop and are saved when it is back.
 - **If Home doesn't show in Seelen:** the installer prints a line that opens it in a browser.
 
+## To read and Find
+
+- **To read**, beside the Inbox on Home, is the same list as on your phone. A link opens as only its words, and stays in `Saved/` for
+  reading without internet. If a site doesn't give its page, it says so and offers the original. Videos and posts open on their own page.
+- Only pages on your list are fetched, with no account or cookies, and never an address on your own network.
+- **Find** also does sums (`15% of 84`, Enter copies the answer), offers "call mum tomorrow at 5pm" as a to-do, knows first letters
+  (`gc` for Google Calendar), forgives one slip, and learns what you usually pick. What it learns stays on this laptop.
+
 ## Your own apps
 
 A folder in your notes with an HTML page and a `space.md`, as in Kula, is an app here too. Understory is one. Type its name in

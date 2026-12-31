@@ -1,5 +1,6 @@
 // Find or open: windows that are open, apps, sites, notes and files, and a few things Ondah can do.
-import { ask, h, newId } from "./tools.js";
+import { ask, h, kept, newId } from "./tools.js";
+import { almost, boost, initials, learned, sum, usual } from "./find-smart.js";
 
 const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 /** How well a name fits: starts with it, has a word that starts with it, or has it somewhere. */
@@ -7,11 +8,16 @@ export function fits(name, q) {
   const n = plain(name);
   if (n.startsWith(q)) return 3;
   if (q.split(/\s+/).every((w) => n.split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w)))) return 2;
-  return n.includes(q) ? 1 : 0;
+  return n.includes(q) ? 1 : initials(name, q) ? 1.5 : 0;
+}
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = h("textarea", { value: text }); document.body.append(t); t.select(); const ok = document.execCommand("copy"); t.remove(); if (!ok) throw new Error(`It couldn't be copied. The answer is ${text}.`); }
 }
 
 export function finder(root, place) {
-  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], folderApps = [], claude = false, studying = false, sure = null, tidy = false;
+  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], folderApps = [], claude = false, studying = false, sure = null, tidy = false, todo = null, memory = kept.get("picked", {});
   const input = h("input", { placeholder: "Find or open", "aria-label": "Find or open", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-controls": "found", "aria-expanded": "true" });
   const list = h("ul", { id: "found", role: "listbox" });
   const said = h("p", { class: "wrong", role: "status", hidden: true });
@@ -42,7 +48,7 @@ export function finder(root, place) {
   const calm = (all, name) => (studying ? all.filter((x) => !isAi(name(x))) : all);
   function build() {
     const q = plain(input.value.trim());
-    const best = (all, name, most) => all.map((x) => [fits(name(x), q), x]).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, x]) => x);
+    const best = (all, name, most, make) => all.map((x) => { const s = fits(name(x), q), r = s && make(x); return [s && s + boost(memory, `${r.kind}|${r.name}`, q) / 30, r]; }).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, r]) => r);
     const win = (w) => ({ kind: "Open now", name: w.title || w.appName, more: w.appName === w.title ? "" : w.appName, go: () => place.toWindow(w.id) });
     if (!q) return calm(windows, (w) => `${w.appName}`).slice(0, 7).map(win);
     const app = (a) => ({ kind: "Apps", name: a.name, go: () => place.toApp(a) });
@@ -50,13 +56,24 @@ export function finder(root, place) {
     const own = (a) => ({ kind: "Your apps", name: a.name, more: a.rel, go: () => ask("POST", "/apps", { start: a.rel }) });
     const note = (n) => ({ kind: "Notes and files", name: n.name, more: n.line || n.folder, go: () => ask("POST", "/open", { rel: n.rel }) });
     const act = (a) => ({ kind: "Ondah", ...a });
-    return [
-      ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 4).map(win),
-      ...best(calm(apps, (a) => a.name), (a) => a.name, 4).map(app),
-      ...best(sites.filter((s) => !studying || s.study), (s) => s.name, 3).map(site),
-      ...best(folderApps.filter((a) => !a.inKula), (a) => `${a.name} ${a.rel.split("/").at(-1)}`, 3).map(own),
+    const total = sum(input.value);
+    let found = [
+      ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 4, win),
+      ...best(calm(apps, (a) => a.name), (a) => a.name, 4, app),
+      ...best(sites.filter((s) => !studying || s.study), (s) => s.name, 3, site),
+      ...best(folderApps.filter((a) => !a.inKula), (a) => `${a.name} ${a.rel.split("/").at(-1)}`, 3, own),
       ...notes.slice(0, 5).map(note),
-      ...(q.length > 1 ? best(actions(), (a) => `${a.name} ${a.words}`, 3).map(act) : []),
+      ...(q.length > 1 ? best(actions(), (a) => `${a.name} ${a.words}`, 3, act) : []),
+    ];
+    for (const r of found) r.key = `${r.kind}|${r.name}`;
+    found = usual(found, memory, q);
+    // Nothing fits: allow for a slip of the finger.
+    if (!found.length && q.length > 3) found = [...windows.map((w) => [`${w.title} ${w.appName}`, win(w)]), ...apps.map((a) => [a.name, app(a)]), ...sites.map((s) => [s.name, site(s)]), ...folderApps.filter((a) => !a.inKula).map((a) => [a.name, own(a)]), ...actions().map((a) => [a.name, act(a)])]
+      .filter(([n, r]) => almost(n, q) && !(studying && (isAi(n) || (r.kind === "Sites" && !sites.find((s) => s.name === r.name)?.study)))).slice(0, 4).map(([, r]) => ({ ...r, key: `${r.kind}|${r.name}` }));
+    return [
+      ...(total !== null ? [{ kind: "Sum", name: total, more: "Press Enter to copy", go: () => copy(total) }] : []),
+      ...found,
+      ...(todo?.for === input.value.trim() ? [{ kind: "To-do", name: todo.title, more: `Add it to your to-dos${todo.when ? `, ${todo.when}` : ""}`, go: () => ask("POST", "/memo", { id: newId(), parts: [{ text: todo.text, place: "To-do" }] }) }] : []),
       { kind: "Memo", name: input.value.trim(), more: "Save as a memo", go: () => place.memo(input.value.trim()) },
       ...(claude && q.length > 1 ? [{ kind: "Claude", name: input.value.trim(), more: "Give to Claude", go: () => ask("POST", "/memo", { id: newId(), parts: [{ text: input.value.trim(), place: "Claude" }] }) }] : []),
     ];
@@ -89,6 +106,7 @@ export function finder(root, place) {
       place.fit();
       return list.querySelector("button").focus();
     }
+    if (r.key) { memory = learned(memory, r.key, input.value); kept.set("picked", memory); }
     try { await r.go(); if (!r.stay) { sure = null; place.hide(); } } catch (e) { sure = null; say(e.message || "That didn't work."); draw(); }
   }
 
@@ -99,7 +117,7 @@ export function finder(root, place) {
     try {
       const got = await ask("GET", `/find?q=${encodeURIComponent(q)}`);
       if (mine !== asked) return;
-      ({ notes, sites, claude } = got); folderApps = got.apps ?? []; studying = got.study;
+      ({ notes, sites, claude } = got); folderApps = got.apps ?? []; todo = got.todo ? { ...got.todo, for: q } : null; studying = got.study;
     } catch { if (mine !== asked) return; notes = []; }
     if (!sure) draw();
   }
@@ -114,7 +132,7 @@ export function finder(root, place) {
   return {
     /** Every time it opens: empty, and showing what you used last. */
     async start() {
-      input.hidden = false; input.value = ""; sure = null; at = 0; notes = []; say("");
+      input.hidden = false; input.value = ""; sure = null; at = 0; notes = []; todo = null; say("");
       draw(); input.focus();
       ({ windows, apps, tidy } = await place.open());
       // The window you are in is the one you don't need to find.

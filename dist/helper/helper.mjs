@@ -982,13 +982,13 @@ var Claude = class {
     throw new Error(why(`${r?.result ?? ""} ${(r?.errors ?? []).join(" ")} ${err}`));
   }
 };
-function why(said) {
-  if (/not logged in|\/login|invalid (?:api key|authentication)|oauth|401/i.test(said)) return "Claude Code isn't signed in. Open it once, sign in, then try again.";
-  if (/limit|429|quota|credit/i.test(said)) return `You reached a limit in Claude. Try again later.${/resets?[^.\n]{0,60}/i.exec(said) ? ` It ${/resets?[^.\n]{0,60}/i.exec(said)[0].trim()}.` : ""}`;
-  if (/ENOTFOUND|ECONN|network|connect|fetch failed|timed? ?out/i.test(said)) return "Claude couldn't be reached. Check the internet, then try again.";
-  if (/unknown option|unknown argument/i.test(said)) return "This Claude Code is too old for Ondah. Update it, then try again.";
-  if (/overloaded|50[0-9]|529/i.test(said)) return "Claude is having trouble right now. Try again later.";
-  return `Claude stopped before it was finished.${said.trim() ? ` It said: ${said.trim().replace(/\s+/g, " ").slice(0, 160)}` : ""}`;
+function why(said2) {
+  if (/not logged in|\/login|invalid (?:api key|authentication)|oauth|401/i.test(said2)) return "Claude Code isn't signed in. Open it once, sign in, then try again.";
+  if (/limit|429|quota|credit/i.test(said2)) return `You reached a limit in Claude. Try again later.${/resets?[^.\n]{0,60}/i.exec(said2) ? ` It ${/resets?[^.\n]{0,60}/i.exec(said2)[0].trim()}.` : ""}`;
+  if (/ENOTFOUND|ECONN|network|connect|fetch failed|timed? ?out/i.test(said2)) return "Claude couldn't be reached. Check the internet, then try again.";
+  if (/unknown option|unknown argument/i.test(said2)) return "This Claude Code is too old for Ondah. Update it, then try again.";
+  if (/overloaded|50[0-9]|529/i.test(said2)) return "Claude is having trouble right now. Try again later.";
+  return `Claude stopped before it was finished.${said2.trim() ? ` It said: ${said2.trim().replace(/\s+/g, " ").slice(0, 160)}` : ""}`;
 }
 
 // helper/src/claude-notes.mjs
@@ -1075,8 +1075,8 @@ var Search = class {
     }, IDLE);
     this.#forget.unref?.();
   }
-  async find(said, most = 8) {
-    const q = plain(said.trim());
+  async find(said2, most = 8) {
+    const q = plain(said2.trim());
     if (q.length < 2) return [];
     await this.#ready();
     const words = q.split(/\s+/);
@@ -8750,11 +8750,11 @@ var TRACKING = /[?&](?:utm_[a-z]+|fbclid|gclid|igsh|igshid|si|smid|smtyp|mc_cid|
 function unwrap(url) {
   const amp = url.replace(/^https?:\/\/(?:www\.)?google\.[a-z.]+\/amp\/s\//i, "https://");
   if (amp !== url) return amp;
-  const inside2 = /^https?:\/\/(?:(?:www\.)?google\.[a-z.]+\/url|lm?\.(?:instagram|facebook)\.com\/(?:l\.php)?)\?(?:[^#]*&)?(?:q|url|u)=(https?[^&#]+)/i.exec(url)?.[1];
-  if (!inside2) return url;
+  const inside3 = /^https?:\/\/(?:(?:www\.)?google\.[a-z.]+\/url|lm?\.(?:instagram|facebook)\.com\/(?:l\.php)?)\?(?:[^#]*&)?(?:q|url|u)=(https?[^&#]+)/i.exec(url)?.[1];
+  if (!inside3) return url;
   try {
-    const plain2 = decodeURIComponent(inside2);
-    return /^https?:\/\/[^\s<>"]+$/i.test(plain2) ? plain2 : url;
+    const plain3 = decodeURIComponent(inside3);
+    return /^https?:\/\/[^\s<>"]+$/i.test(plain3) ? plain3 : url;
   } catch {
     return url;
   }
@@ -8851,12 +8851,12 @@ var oneLine = (s) => s.replace(/\n/g, " \u23CE ");
 var spread = (s) => s.replace(/ ⏎ /g, "\n");
 var filedIn = (text, into) => into || "filed_in" in split(text).fm ? { filed_in: yamlValue(into) } : {};
 function cardReworded(text, words) {
-  const { fm, body } = split(text), said = words.replace(/\r\n/g, "\n").trim();
-  const files = body.split("\n").filter((l) => /^\s*!\[\[[^\]]+]]\s*$/.test(l) && !said.includes(l.trim()));
+  const { fm, body } = split(text), said2 = words.replace(/\r\n/g, "\n").trim();
+  const files = body.split("\n").filter((l) => /^\s*!\[\[[^\]]+]]\s*$/.test(l) && !said2.includes(l.trim()));
   const out = `${text.slice(0, text.length - body.length)}
-${[said, ...files].join("\n")}
+${[said2, ...files].join("\n")}
 `;
-  return "title" in fm ? setFields(out, { title: yamlValue(said.split("\n")[0].trim()) }) : out;
+  return "title" in fm ? setFields(out, { title: yamlValue(said2.split("\n")[0].trim()) }) : out;
 }
 var cardLabelled = (text, labels) => setFields(text, { labels: `[${labels.map(yamlValue).join(", ")}]` });
 function cardSent(text, to, line, into = "", now = /* @__PURE__ */ new Date()) {
@@ -8962,7 +8962,7 @@ function screenNote(rel, text, today) {
     })
   };
 }
-var withPin = (text, on) => setFields(text, { screen_pin: String(on) });
+var withPin = (text, on2) => setFields(text, { screen_pin: String(on2) });
 function withTick(text, item, done) {
   const { body } = split(text);
   const lines = body.split("\n");
@@ -9234,8 +9234,8 @@ function route(spoken, today) {
   if (!text) return null;
   let m = /^(?:save(?:\s+(?:this|link|article))?\s+(?:to|for)\s+read(?:ing)?|read\s+later|bookmark)\s+(.+)$/i.exec(text);
   if (m) return { kind: "read", text: m[1].trim() };
-  const said = command(text, today);
-  if (said) return said.kind === "note" ? { kind: "inbox", text: said.text, sort: false } : said;
+  const said2 = command(text, today);
+  if (said2) return said2.kind === "note" ? { kind: "inbox", text: said2.text, sort: false } : said2;
   if (/https?:\/\/\S+/i.test(text)) return { kind: "read", text };
   m = /^(?:remind\s+me\s+(?:to\s+)?|don'?t\s+forget\s+(?:to\s+)?|remember\s+to\s+|(?:i\s+)?(?:need|have|got)\s+to\s+|make\s+sure\s+(?:i\s+|to\s+)?)(.+)$/i.exec(text);
   if (m) return command(`todo ${m[1].trim()}`, today) ?? { kind: "todo", title: m[1].trim(), due: "", at: "" };
@@ -9250,8 +9250,8 @@ function route(spoken, today) {
   return { kind: "inbox", text, sort: true };
 }
 function todo(text, today) {
-  const plain2 = trimEndOf(text.replace(joinLead, "").trim(), ".,!");
-  const bare = onTodo.exec(plain2)?.[1].trim() ?? plain2;
+  const plain3 = trimEndOf(text.replace(joinLead, "").trim(), ".,!");
+  const bare = onTodo.exec(plain3)?.[1].trim() ?? plain3;
   const body = bare.replace(/^(?:please )?remind me (?:to )?|^(?:to-?do|task)[: ]+/i, "") || bare;
   let t = route(body, today);
   if (t?.kind !== "todo") {
@@ -9275,17 +9275,17 @@ function message(text) {
   if (chat && chat.index < 6) t = t.slice(chat.index + chat[0].length);
   return cap(trimEndOf(t.trim(), ", ") || text.trim());
 }
-function called(said) {
-  let w = said.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+function called(said2) {
+  let w = said2.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   while (["note", "notes", "list", "keep", "in"].includes(w.at(-1))) w = w.slice(0, -1);
   if (["my", "the", "our"].includes(w[0])) w = w.slice(1);
   return w.map((x) => x.length > 4 && x.endsWith("ies") ? `${x.slice(0, -3)}y` : x.length > 3 ? x.replace(/s$/, "") : x).join(" ");
 }
 function toNote(text, notes) {
   if (!notes.length) return null;
-  const find = (said) => {
-    const key2 = called(said);
-    if (!key2 || ["todo", "todos"].includes(key2.replace(/ /g, "")) && !/\b(?:keep|note)\b/i.test(said)) return null;
+  const find = (said2) => {
+    const key2 = called(said2);
+    if (!key2 || ["todo", "todos"].includes(key2.replace(/ /g, "")) && !/\b(?:keep|note)\b/i.test(said2)) return null;
     const same2 = notes.filter((n) => called(n.name) === key2);
     return same2.length === 1 ? same2[0] : null;
   };
@@ -9384,6 +9384,151 @@ function tagged(text) {
   return { text: rest.replace(tag, "$1") || text.trim().replace(tag, "$1"), labels: labels.map((l) => cap(l.replace(/_/g, " "))) };
 }
 
+// helper/src/article.mjs
+var NOISE = ["script", "style", "noscript", "template", "svg", "nav", "footer", "aside", "form", "button", "figure", "iframe", "select", "dialog"];
+var JUNK = /^(advertisement|sign up|subscribe|read more|related|share this|follow us|continue reading|skip advertisement|listen to this article|supported by|see also|most popular|newsletter|copyright|©|all rights reserved)(?![\w])/i;
+var HIDDEN = /class\s*=\s*["'][^"']*\b(caption|credit|promo|newsletter|related|share|byline|comment|cookie|breadcrumb|toc)/i;
+var NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "\u2019", lsquo: "\u2018", rdquo: "\u201D", ldquo: "\u201C", ndash: "\u2013", mdash: "\u2014", hellip: "\u2026" };
+var letters = (s) => s.replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|amp|lt|gt|quot|apos|nbsp|rsquo|lsquo|rdquo|ldquo|ndash|mdash|hellip);/gi, (_, e) => {
+  const k = e.toLowerCase();
+  if (NAMED[k]) return NAMED[k];
+  const n = k.startsWith("#x") ? parseInt(k.slice(2), 16) : Number(k.slice(1));
+  return n > 0 && n <= 1114111 ? String.fromCodePoint(n) : "";
+});
+var plain2 = (s) => letters(s.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+var host = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+var on = (url, sites) => sites.some((s) => host(url) === s || host(url).endsWith(`.${s}`));
+var isPage = (url) => /^https?:/i.test(url) && !on(url, ["instagram.com", "facebook.com", "fb.watch", "threads.net", "threads.com", "reddit.com", "linkedin.com", "x.com", "twitter.com", "pinterest.com", "tiktok.com", "youtube.com", "youtu.be"]) && !/^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.|(?:www\.)?google\.[a-z.]+\/maps)/i.test(url);
+var said = (tag) => {
+  const m = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag ?? "");
+  return m ? m[1] ?? m[2] : "";
+};
+function titleIn(html) {
+  const og = said(/<meta\b[^>]*\b(?:property|name)\s*=\s*["']og:title["'][^>]*>/i.exec(html)?.[0]);
+  const t = letters(og.trim() ? og : /<title[^>]*>([^<]+)<\/title>/i.exec(html)?.[1] ?? "").replace(/\s+/g, " ").trim();
+  return /^(just a moment.*|access denied.*|attention required.*|log ?in|sign ?in|error|404.*|403.*|page not found.*|(log ?in|sign ?up|login)\b.*(instagram|facebook|threads).*|instagram|facebook|threads|tiktok.*|youtube|google.*|- youtube)$/i.test(t) ? "" : t.slice(0, 160);
+}
+function without(page2, open, close) {
+  const low = page2.toLowerCase(), out = [];
+  let from = 0;
+  for (; ; ) {
+    open.lastIndex = from;
+    const a = open.exec(page2)?.index;
+    if (a === void 0) break;
+    const b = low.indexOf(close, a);
+    if (b < 0) break;
+    out.push(page2.slice(from, a), " ");
+    if (close.endsWith(">")) from = b + close.length;
+    else {
+      const e = page2.indexOf(">", b);
+      from = e < 0 ? page2.length : e + 1;
+    }
+  }
+  return out.join("") + page2.slice(from);
+}
+function inside(page2, tag) {
+  const m = new RegExp(`<${tag}\\b[^>]*>`, "i").exec(page2);
+  if (!m) return null;
+  const a = m.index + m[0].length, b = page2.toLowerCase().lastIndexOf(`</${tag}`);
+  return b - a > 400 ? page2.slice(a, b) : null;
+}
+function blocks(part2) {
+  const low = part2.toLowerCase(), seen = /* @__PURE__ */ new Set(), unclosed = /* @__PURE__ */ new Set(), out = [], next = /<(p|h2|h3|h4|li|blockquote|pre)(?=[\s>])([^>]*)>/gi;
+  for (let m; m = next.exec(part2); ) {
+    const tag = m[1].toLowerCase();
+    if (unclosed.has(tag)) continue;
+    const from = next.lastIndex, end = low.indexOf(`</${tag}`, from);
+    if (end < 0) {
+      unclosed.add(tag);
+      continue;
+    }
+    const inner = part2.slice(from, end), text = plain2(inner);
+    next.lastIndex = end;
+    let linked2 = 0;
+    for (const a of inner.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)) linked2 += plain2(a[1]).length;
+    if (!text || JUNK.test(text) && text.length < 160 || HIDDEN.test(m[2]) || linked2 * 10 > text.length * 7 || tag === "p" && text.length < 25 && !'.!?\u201D":'.includes(text.at(-1)) || seen.has(text)) continue;
+    seen.add(text);
+    out.push([tag, text]);
+  }
+  return out;
+}
+function read(html, url) {
+  const locked = /"isAccessibleForFree"\s*:\s*"?false/i.test(html);
+  const by = said(/<meta\b[^>]*\b(?:name|property)\s*=\s*["'](?:author|byl)["'][^>]*>/i.exec(html)?.[0]);
+  let page2 = without(html, /<!--/g, "-->");
+  for (const n of NOISE) page2 = without(page2, new RegExp(`<${n}(?=[\\s>/])`, "gi"), `</${n}`);
+  let all = blocks(inside(page2, "article") ?? inside(page2, "main") ?? page2);
+  if (!all.length) all = blocks(page2);
+  const first = all.findIndex(([t]) => t === "p"), last = all.findLastIndex(([t]) => t === "p" || t === "li");
+  const body = first < 0 ? [] : all.slice(first, last + 1), kept = locked ? body.filter(([t]) => t === "p").slice(0, 3) : body;
+  const markdown = kept.map(([t, x]) => /^h/.test(t) ? `## ${x}` : t === "li" ? `- ${x}` : t === "blockquote" ? `> ${x}` : x).join("\n\n").replace(/^(- .*)\n\n(?=- )/gm, "$1\n");
+  return { title: titleIn(html), site: host(url), byline: /^http/.test(by) ? "" : plain2(by).replace(/^By /, "").slice(0, 80), markdown, locked, readable: locked || markdown.split(/\s+/).filter(Boolean).length >= 120 };
+}
+function savedNote(url, page2, now) {
+  const title = page2.title || `Page on ${host(url)}`, y = yamlValue;
+  const head = [
+    "type: saved-page",
+    "tags: [type/saved-page]",
+    `date: ${isoDay(now)}`,
+    `created: ${isoTime(now)}`,
+    "source: ondah",
+    "status: new",
+    `url: ${y(url)}`,
+    `title: ${y(title)}`,
+    `site: ${y(page2.site)}`,
+    ...page2.byline ? [`author: ${y(page2.byline)}`] : [],
+    ...page2.locked ? ["locked: true"] : [],
+    "privacy: open"
+  ];
+  return [`Saved/${isoDay(now)}-${pad(now.getHours())}${pad(now.getMinutes())}-ondah-${slug(title)}.md`, `---
+${head.join("\n")}
+---
+
+${title}
+
+${page2.markdown.trim()}
+`];
+}
+function reading(note) {
+  const { fm, body: text } = split(note), of = (k) => String(fm[k] ?? "").replace(/^(["'])(.*)\1$/, "$2");
+  const title = of("title") || text.trim().split("\n")[0];
+  let body = text.trim();
+  for (let i = 0; i < 2; i++) {
+    const b = body.replace(/^# /, "");
+    if (b.startsWith(title)) body = b.slice(title.length).trim();
+  }
+  const minutes = Math.max(1, Math.floor(body.split(/\s+/).length / 230));
+  return { title, body, about: [of("author"), of("site").replace(/^www\./, ""), of("locked") === "true" ? "Only the opening: the rest is for subscribers" : `${minutes} min`].filter(Boolean).join(", ") };
+}
+var pageKey = (note) => {
+  const u = String(split(note).fm.url ?? "").replace(/^(["'])(.*)\1$/, "$2");
+  return u ? linkKey(u) : "";
+};
+function readList(note) {
+  return (note ?? "").split(/\r?\n/).map((raw) => {
+    const m = /^\s*[-*]\s\[ ]\s+(.*)$/.exec(raw.trimEnd());
+    if (!m) return null;
+    const added = /➕\s*(\d{4}-\d{2}-\d{2})/u.exec(m[1])?.[1] ?? "", body = m[1].replace(/\s*➕\s*\d{4}-\d{2}-\d{2}/u, "").trim();
+    const link = /\[([^\]]*)]\((https?:\/\/[^\s)]+)\)/.exec(body), wiki = /\[\[([^\]|]+)(?:\|([^\]]*))?]]/.exec(body), bare = /https?:\/\/[^\s<>"]+/i.exec(body)?.[0] ?? "";
+    const url = link?.[2] ?? (wiki ? "" : bare), short = url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").slice(0, 60);
+    const title = link ? link[1].trim() || short : wiki ? wiki[2]?.trim() || wiki[1].split("/").at(-1) : body.replace(bare, "").trim() || short;
+    return title ? { raw: raw.trimEnd(), title, url, file: wiki ? wiki[1] : "", added, from: url ? host(url) : "", page: Boolean(url) && isPage(url) } : null;
+  }).filter(Boolean);
+}
+function tickRead(note, raw, done) {
+  const lines = (note ?? "").split("\n"), now = done ? raw : raw.replace(/\[ ]/, "[x]"), next = done ? raw.replace(/\[ ]/, "[x]") : raw;
+  const i = lines.findIndex((l) => l.trimEnd() === now);
+  if (i < 0) return null;
+  lines[i] = next + (lines[i].endsWith("\r") ? "\r" : "");
+  return lines.join("\n");
+}
+
 // helper/src/labels.mjs
 var SHARE = 0.6;
 var COMMON = new Set("the and for with that this from have has had was were are you your they them their will would could should can not but about into out then than when what where who how why all any some one two get got make need want just like also more new note notes list add put today tomorrow".split(" "));
@@ -9412,16 +9557,16 @@ function known(notes) {
   return [...all.values()].sort((a, b) => b.length - a.length).map(most);
 }
 function suggest(words, notes, { have = [], most = 3 } = {}) {
-  const said = stems(words);
-  if (!said.size) return [];
-  const read = notes.map((n) => ({ words: stems(n.words), labels: new Set(n.labels.map(key)) }));
+  const said2 = stems(words);
+  if (!said2.size) return [];
+  const read2 = notes.map((n) => ({ words: stems(n.words), labels: new Set(n.labels.map(key)) }));
   const names = known(notes), score = /* @__PURE__ */ new Map();
-  const count = new Map([...said].map((w) => [w, read.filter((n) => n.words.has(w))]));
+  const count = new Map([...said2].map((w) => [w, read2.filter((n) => n.words.has(w))]));
   for (const label of names) {
-    const k = key(label), own = stems(label);
-    if (own.size && [...own].every((w) => said.has(w))) score.set(label, 10);
+    const k = key(label), own2 = stems(label);
+    if (own2.size && [...own2].every((w) => said2.has(w))) score.set(label, 10);
     let hits = 0, sum = 0;
-    for (const w of said) {
+    for (const w of said2) {
       const all = count.get(w), its = all.filter((n) => n.labels.has(k)).length;
       if (its > 0 && its >= all.length * SHARE) {
         hits += its;
@@ -9430,13 +9575,13 @@ function suggest(words, notes, { have = [], most = 3 } = {}) {
     }
     if (hits >= 2) score.set(label, (score.get(label) ?? 0) + sum);
   }
-  for (const [name2, plain2] of EVERYDAY) {
-    if (!plain2.test(words)) continue;
+  for (const [name2, plain3] of EVERYDAY) {
+    if (!plain3.test(words)) continue;
     const mine = names.find((l) => key(l) === key(name2));
     score.set(mine ?? name2, (score.get(mine ?? name2) ?? 0) + (mine ? 2 : 0.5));
   }
-  const on = new Set(have.map(key));
-  return [...score].filter(([l]) => !on.has(key(l))).sort((a, b) => b[1] - a[1]).slice(0, most).map(([l]) => l);
+  const on2 = new Set(have.map(key));
+  return [...score].filter(([l]) => !on2.has(key(l))).sort((a, b) => b[1] - a[1]).slice(0, most).map(([l]) => l);
 }
 function spelled(label, names) {
   const clean = label.replace(/[,[\]"#]/g, " ").replace(/_/g, " ").replace(/\s+/g, " ").trim();
@@ -9445,7 +9590,7 @@ function spelled(label, names) {
 
 // helper/src/vault.mjs
 var import_merge3 = __toESM(require_merge3(), 1);
-var MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/"];
+var MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Saved/"];
 var PLACES2 = ["To-do", "To read", "Keep", "Calendar"];
 var wait = (ms) => new Promise((r) => setTimeout(r, ms));
 var Problem = class extends Error {
@@ -9474,8 +9619,8 @@ var Vault = class {
   }
   #file(rel) {
     const full = path5.resolve(this.#root, rel);
-    const inside2 = path5.relative(this.#root, full);
-    if (!inside2 || inside2.startsWith("..") || path5.isAbsolute(inside2)) throw new Problem("That is outside your notes.", 400);
+    const inside3 = path5.relative(this.#root, full);
+    if (!inside3 || inside3.startsWith("..") || path5.isAbsolute(inside3)) throw new Problem("That is outside your notes.", 400);
     return full;
   }
   async read(rel) {
@@ -9572,6 +9717,38 @@ var Vault = class {
     }
     this.#notes = seen;
     return [...seen.values()].map((n) => n.note).filter(Boolean);
+  }
+  // ---- To read ----
+  async reads() {
+    return readList(await this.read(READ_PATH));
+  }
+  async finishRead(raw, done) {
+    return this.#alone(async () => {
+      if (!await this.#change(READ_PATH, (t) => tickRead(t, raw, done))) throw new Problem("That line changed on another device. Look again.");
+    });
+  }
+  #saved = /* @__PURE__ */ new Map();
+  /** A page that was kept before, by Ondah, calm ports or Satchel. */
+  async savedPage(url) {
+    const key2 = linkKey(url), seen = /* @__PURE__ */ new Map();
+    for (const name2 of await this.#list("Saved")) {
+      const rel2 = `Saved/${name2}`, s = await fs5.stat(this.#file(rel2)).catch(() => null);
+      if (!s) continue;
+      const old = this.#saved.get(rel2), stamp = `${s.mtimeMs}|${s.size}`;
+      seen.set(rel2, old?.stamp === stamp ? old : { stamp, key: pageKey(await this.read(rel2) ?? "") });
+    }
+    this.#saved = seen;
+    const rel = [...seen].find(([, v]) => v.key === key2)?.[0];
+    return rel ? reading(await this.read(rel)) : null;
+  }
+  async savePage(url, page2, now = /* @__PURE__ */ new Date()) {
+    return this.#alone(async () => {
+      const had = await this.savedPage(url);
+      if (had) return had;
+      const [rel, text] = savedNote(url, page2, now);
+      await this.#create(rel, text);
+      return reading(text);
+    });
   }
   // ---- memos ----
   async #sendOn(card, place, words, today, note) {
@@ -9701,9 +9878,9 @@ var Vault = class {
         }
         if (place === "Away") await this.#change(rel, (t) => t && cardLetGo(t));
         else if (place !== "Inbox") {
-          const said = String(words).trim().slice(0, 2e4);
-          if (said && !card.to && said !== card.words) {
-            await this.#change(rel, (t) => t && cardReworded(t, said));
+          const said2 = String(words).trim().slice(0, 2e4);
+          if (said2 && !card.to && said2 !== card.words) {
+            await this.#change(rel, (t) => t && cardReworded(t, said2));
             card = await this.#card(rel);
           }
           const names = known(await this.notes());
@@ -9801,8 +9978,8 @@ var Vault = class {
     }
   }
   async retryTask(rel, answer2 = "") {
-    const said = String(answer2).trim().slice(0, 2e4);
-    if (!await this.#task(rel, said ? ["needs-you"] : ["failed"], (t) => setFields(said ? taskAnswered(t, said) : t, { status: "waiting", tries: "0" }))) throw new Problem("That job changed meanwhile.");
+    const said2 = String(answer2).trim().slice(0, 2e4);
+    if (!await this.#task(rel, said2 ? ["needs-you"] : ["failed"], (t) => setFields(said2 ? taskAnswered(t, said2) : t, { status: "waiting", tries: "0" }))) throw new Problem("That job changed meanwhile.");
   }
   /** Off the list. The note and its answer stay in the notes. */
   async putTaskAway(rel) {
@@ -9946,9 +10123,9 @@ function site({ name: name2 = "", url = "", study: study2 = false }) {
     u = null;
   }
   if (!u || !["http:", "https:"].includes(u.protocol) || !(u.hostname.includes(".") || u.hostname === "localhost")) throw new Problem("That address doesn't look right. Try something like canvas.edu.", 400);
-  const plain2 = u.hostname.replace(/^www\./, "").split(".");
-  const own = plain2.length > 2 && plain2[0].length < 4 ? plain2[1] : plain2[0];
-  return { name: String(name2).trim().slice(0, 40) || own.charAt(0).toUpperCase() + own.slice(1), url: u.href, ...study2 === true ? { study: true } : {} };
+  const plain3 = u.hostname.replace(/^www\./, "").split(".");
+  const own2 = plain3.length > 2 && plain3[0].length < 4 ? plain3[1] : plain3[0];
+  return { name: String(name2).trim().slice(0, 40) || own2.charAt(0).toUpperCase() + own2.slice(1), url: u.href, ...study2 === true ? { study: true } : {} };
 }
 
 // helper/src/server.mjs
@@ -9977,9 +10154,9 @@ var assignmentName = (t) => t.trim().replace(/^assignment\s*-\s*/i, "").replace(
 function sources(calendars) {
   const names = (l) => l.map((c) => c.name.trim());
   const mine = names(calendars.filter((c) => c.mine !== false));
-  const own = calendars.filter((c) => EXAM_CALENDAR.test(c.name));
-  const from = own.length ? names(own) : mine;
-  return { exams: from.length ? /* @__PURE__ */ new Set([...from, ...names(calendars.filter((c) => CANVAS.test(c.name)))]) : null, mine: mine.length ? new Set(mine) : null, hidden: own.length > 0 && own.every((c) => c.shown === false) };
+  const own2 = calendars.filter((c) => EXAM_CALENDAR.test(c.name));
+  const from = own2.length ? names(own2) : mine;
+  return { exams: from.length ? /* @__PURE__ */ new Set([...from, ...names(calendars.filter((c) => CANVAS.test(c.name)))]) : null, mine: mine.length ? new Set(mine) : null, hidden: own2.length > 0 && own2.every((c) => c.shown === false) };
 }
 var isMine = (i, from) => !from.mine || from.mine.has((i.source ?? "").trim());
 var hasExams = (i, from) => !from.exams || from.exams.has((i.source ?? "").trim());
@@ -10052,25 +10229,25 @@ var Guesses = class {
   }
   /** One suggestion, or null. [items] are events and to-dos, [calendars] their names. */
   async today({ items, calendars, sawAll, now, clock: clock3 }) {
-    const day2 = isoDay(now), said = (await this.#all())[day2] ?? {};
-    if (said.answer === "yes" && said.key === REST) return { rest: true };
-    if (said.answer || now.getHours() >= 20 || now.getHours() < 5) return null;
+    const day2 = isoDay(now), said2 = (await this.#all())[day2] ?? {};
+    if (said2.answer === "yes" && said2.key === REST) return { rest: true };
+    if (said2.answer || now.getHours() >= 20 || now.getHours() < 5) return null;
     const from = sources(calendars), mine = items.filter((i) => isMine(i, from));
     if (busy(mine, now)) return null;
     const all = await this.#all();
     const skipped = new Set([1, 2].map((n) => all[addDays(day2, -n)]).filter((d) => d?.answer === "else").map((d) => d.key));
-    const pick = choose(options(items, now, { skipped, sawAll, from, clock: clock3 }), said.key);
+    const pick = choose(options(items, now, { skipped, sawAll, from, clock: clock3 }), said2.key);
     if (!pick) return null;
-    if (pick.key !== said.key) await this.#put(day2, { key: pick.key, kind: pick.kind, title: pick.title });
+    if (pick.key !== said2.key) await this.#put(day2, { key: pick.key, kind: pick.kind, title: pick.title });
     const free = freeUntil(mine, now);
     return { key: pick.key, kind: pick.kind, title: pick.title, line: pick.line, free: free && clock3(free) };
   }
   /** The words that go first in the plan, or "" for a rest or a no. Null when that is no longer the suggestion. */
   async answer(day2, key2, answer2) {
-    const said = (await this.#all())[day2];
-    if (said?.key !== key2) return null;
-    await this.#put(day2, { ...said, answer: answer2 });
-    return answer2 !== "yes" || said.kind === REST ? "" : said.kind === "test" ? `Get ready for ${said.title}` : said.title;
+    const said2 = (await this.#all())[day2];
+    if (said2?.key !== key2) return null;
+    await this.#put(day2, { ...said2, answer: answer2 });
+    return answer2 !== "yes" || said2.kind === REST ? "" : said2.kind === "test" ? `Get ready for ${said2.title}` : said2.title;
   }
 };
 
@@ -10253,10 +10430,10 @@ var Blocker = class {
       }
       const want = /* @__PURE__ */ new Set([...hosts, ...SIGN_IN]);
       for (const e of list.exceptions) {
-        const host = e.exception_type?.Domain ?? e.exception_type?.value ?? "";
-        if (!want.delete(host)) await this.#ask("exception", "rm", list.id, e.id);
+        const host2 = e.exception_type?.Domain ?? e.exception_type?.value ?? "";
+        if (!want.delete(host2)) await this.#ask("exception", "rm", list.id, e.id);
       }
-      for (const host of want) await this.#ask("exception", "add", list.id, host);
+      for (const host2 of want) await this.#ask("exception", "add", list.id, host2);
       await this.#ask("list", "enable", list.id);
       return "";
     } catch (e) {
@@ -10365,6 +10542,65 @@ var Tasks = class {
   }
 };
 
+// helper/src/fetch-page.mjs
+import dns from "node:dns/promises";
+import net from "node:net";
+var MOST2 = 3e6;
+function own(ip) {
+  const v4 = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/i.exec(ip);
+  if (v4) {
+    const [a, b] = v4.slice(1).map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224 || a === 100 && b >= 64 && b < 128 || a === 169 && b === 254 || a === 172 && b >= 16 && b < 32 || a === 192 && (b === 168 || b === 0) || a === 198 && (b === 18 || b === 19);
+  }
+  return !/^[23]/.test(ip);
+}
+async function safe(url) {
+  const u = new URL(url.replace(/^http:/i, "https:"));
+  if (u.protocol !== "https:" || u.port && u.port !== "443" || u.username) return null;
+  const name2 = u.hostname.replace(/^\[|]$/g, "");
+  const all = net.isIP(name2) ? [name2] : (await dns.lookup(name2, { all: true })).map((a) => a.address);
+  return all.length && !all.some(own) ? u.href : null;
+}
+async function getPage(address, { get = fetch, check = safe } = {}) {
+  let url = address;
+  for (let hop = 0; hop < 6; hop++) {
+    url = await check(url).catch(() => null);
+    if (!url) return null;
+    const r = await get(url, { redirect: "manual", headers: { "user-agent": "Ondah", accept: "text/html" }, signal: AbortSignal.timeout(1e4) }).catch(() => null);
+    if (!r) return null;
+    if (r.status >= 300 && r.status < 400 && r.headers.get("location")) {
+      url = new URL(r.headers.get("location"), url).href;
+      await r.body?.cancel();
+      continue;
+    }
+    const type = r.headers.get("content-type") ?? "";
+    if (r.status !== 200 || !type.includes("html") || !r.body) {
+      await r.body?.cancel();
+      return null;
+    }
+    const parts = [];
+    let size = 0;
+    try {
+      for await (const c of r.body) {
+        parts.push(c);
+        size += c.length;
+        if (size > MOST2) break;
+      }
+    } catch {
+      return null;
+    }
+    const bytes = Buffer.concat(parts), set = /charset=["']?([\w-]+)/i.exec(type)?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(bytes.subarray(0, 2e3).toString("latin1"))?.[1] ?? "utf-8";
+    let text;
+    try {
+      text = new TextDecoder(set).decode(bytes);
+    } catch {
+      text = bytes.toString("utf8");
+    }
+    return { url, text };
+  }
+  return null;
+}
+
 // helper/src/apps.mjs
 import crypto3 from "node:crypto";
 import fs10 from "node:fs/promises";
@@ -10376,7 +10612,7 @@ var SKIP2 = /^[._]|^node_modules$|backup|^templates?$/i;
 var READ = 8 * 1024 * 1024;
 var WRITE = 4 * 1024 * 1024;
 var FRESH2 = 5 * 6e4;
-async function inside(root, rel) {
+async function inside2(root, rel) {
   const clean = String(rel ?? "").replaceAll("\\", "/").replace(/^\/+/, "");
   if (!clean || clean.split("/").some((p) => !p || p === "." || p === ".." || /[:\0]/.test(p))) throw new Problem("That path isn't allowed.", 400);
   const real = await fs10.realpath(root), at2 = path10.join(real, ...clean.split("/"));
@@ -10419,7 +10655,7 @@ var Apps = class {
         try {
           const about = front(await fs10.readFile(path10.join(dir, all.find((e) => e.name.toLowerCase() === "space.md").name), "utf8"));
           if (about.type === "space" && /\.html?$/i.test(about.view)) {
-            const page2 = (await fs10.readFile(await inside(dir, about.view), "utf8")).slice(0, 2e4);
+            const page2 = (await fs10.readFile(await inside2(dir, about.view), "utf8")).slice(0, 2e4);
             const title = /<title[^>]*>([^<]*)</i.exec(page2)?.[1].replace(/&amp;/g, "&").split(/\s[|·–—-]\s/)[0].trim();
             const rel = path10.relative(root, dir).split(path10.sep).join("/");
             found2.push({ rel, name: (about.name || title || path10.basename(dir)).slice(0, 60), view: about.view, inKula: /\b(progress|practice-index)\b/.test(about.needs), dir });
@@ -10481,7 +10717,7 @@ var Apps = class {
       if (!app) return send(404, "Not here.", TYPES.txt);
       const url = new URL(req.url, `http://${req.headers.host}`), at2 = decodeURIComponent(url.pathname);
       if (req.method === "GET" && !at2.startsWith("/api/") && !at2.startsWith("/__ondah/")) {
-        const file = await inside(app.dir, at2 === "/" ? app.view : at2), st = await fs10.stat(file).catch(() => null);
+        const file = await inside2(app.dir, at2 === "/" ? app.view : at2), st = await fs10.stat(file).catch(() => null);
         if (!st?.isFile()) return send(404, "Not here.", TYPES.txt);
         if (st.size > READ) return send(413, "Too large.", TYPES.txt);
         const kind = path10.extname(file).slice(1).toLowerCase(), body2 = await fs10.readFile(file);
@@ -10523,7 +10759,7 @@ var Apps = class {
 `);
       return { ok: true };
     });
-    const plain2 = (v) => typeof v === "string" && v !== "" && !["__proto__", "constructor", "prototype"].includes(v);
+    const plain3 = (v) => typeof v === "string" && v !== "" && !["__proto__", "constructor", "prototype"].includes(v);
     switch (what) {
       case "POST /__ondah/read":
         return this.#read(app, b.rel);
@@ -10540,7 +10776,7 @@ var Apps = class {
       case "GET /api/files":
         return this.#read(app, "helper-files.json").then((r) => JSON.parse(r.text), () => ({ scannedAt: null, courses: {} }));
       case "POST /api/set":
-        if (!plain2(b.unit) || !plain2(b.field)) throw new Problem("That can't be saved.", 400);
+        if (!plain3(b.unit) || !plain3(b.field)) throw new Problem("That can't be saved.", 400);
         return change((s) => {
           s.lectures ??= {};
           s.lectures[b.unit] = { ...s.lectures[b.unit], [b.field]: b.value };
@@ -10561,13 +10797,13 @@ var Apps = class {
     return next;
   }
   async #read(app, rel) {
-    const file = await inside(app.dir, rel), st = await fs10.stat(file);
+    const file = await inside2(app.dir, rel), st = await fs10.stat(file);
     if (!st.isFile() || st.size > READ) throw new Problem("That file can't be read.", 400);
     return { text: (await fs10.readFile(file, "utf8")).replace(/^\uFEFF/, ""), mtimeMs: st.mtimeMs };
   }
   async #write(app, rel, text) {
     if (Buffer.byteLength(text) > WRITE) throw new Problem("That is too long.", 413);
-    const file = await inside(app.dir, rel);
+    const file = await inside2(app.dir, rel);
     await this.#keepOld(app, file);
     await fs10.writeFile(`${file}.ondah-tmp`, text);
     await fs10.rename(`${file}.ondah-tmp`, file);
@@ -10587,7 +10823,7 @@ var Apps = class {
     }
   }
   async #entries(app, rel) {
-    const dir = rel ? await inside(app.dir, rel) : await fs10.realpath(app.dir), out = [];
+    const dir = rel ? await inside2(app.dir, rel) : await fs10.realpath(app.dir), out = [];
     for (const e of (await fs10.readdir(dir)).filter((n) => !n.startsWith(".")).slice(0, 2e3)) {
       const st = await fs10.stat(path10.join(dir, e)).catch(() => null);
       if (st) out.push({ name: e, rel: rel ? `${String(rel).replaceAll("\\", "/")}/${e}` : e, isDir: st.isDirectory(), size: st.isFile() ? st.size : 0, mtimeMs: st.mtimeMs });
@@ -10598,7 +10834,7 @@ var Apps = class {
   async #open(app, rel) {
     let file;
     for (const root of [app.dir, path10.resolve(this.notes())]) {
-      const f = await inside(root, rel).catch(() => null);
+      const f = await inside2(root, rel).catch(() => null);
       if (f && (await fs10.stat(f).catch(() => null))?.isFile()) {
         file = f;
         break;
@@ -10679,16 +10915,16 @@ if ($out) {
 } else { ConvertTo-Json -Compress -Depth 5 @{ drives = @($found.Values) } }
 `;
 function named({ id, model, size, volumes }) {
-  const letters2 = volumes.map((v) => v.letter).join(" ");
+  const letters3 = volumes.map((v) => v.letter).join(" ");
   const maker = model.replace(/\bUSB Device\b/i, "").replace(/\s+/g, " ").trim();
   const big = size >= 1e12 ? `${Math.round(size / 1e11) / 10} TB` : size >= 1e9 ? `${Math.round(size / 1e9)} GB` : "";
-  return { id, name: volumes.map((v) => v.label.trim()).find(Boolean) || maker || "Drive", about: [letters2, big].filter(Boolean).join(", ") };
+  return { id, name: volumes.map((v) => v.label.trim()).find(Boolean) || maker || "Drive", about: [letters3, big].filter(Boolean).join(", ") };
 }
 var Drives = class {
   #known = "";
   #last = [];
   #asking = null;
-  constructor({ there = process.platform === "win32", run: run3 = powershell, look = letters } = {}) {
+  constructor({ there = process.platform === "win32", run: run3 = powershell, look = letters2 } = {}) {
     Object.assign(this, { there, run: run3, look });
   }
   /** Windows is only asked in full when a drive came or went, because that takes a second. */
@@ -10709,13 +10945,13 @@ var Drives = class {
   async eject(id) {
     const before = this.#last;
     this.#known = "?";
-    const said = await this.run(id);
-    if (!said.out && !said.gone) return "used";
+    const said2 = await this.run(id);
+    if (!said2.out && !said2.gone) return "used";
     this.#last = before.filter((d) => d.id !== id);
-    return said.out ? "out" : "gone";
+    return said2.out ? "out" : "gone";
   }
 };
-async function letters() {
+async function letters2() {
   const all = await Promise.all([..."DEFGHIJKLMNOPQRSTUVWXYZ"].map((l) => Promise.race([
     fs11.stat(`${l}:\\`).then((s) => `${l}${s.dev}`, () => ""),
     new Promise((r) => {
@@ -10744,7 +10980,7 @@ function ask(program, eject) {
 // helper/src/server.mjs
 var OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 var LIMIT = 2e5;
-function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), drives = new Drives(), updates: updates2 = null, apps = null, guesses = new Guesses(path12.join(folder(), "suggested.json"), fs12), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
+function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), drives = new Drives(), updates: updates2 = null, apps = null, page: page2 = getPage, guesses = new Guesses(path12.join(folder(), "suggested.json"), fs12), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
 } }, stop = () => {
 } } = {}) {
   let vault = null;
@@ -10850,6 +11086,27 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
     async "POST /apps"({ start }) {
       return apps.start(String(start));
     },
+    async "GET /read"() {
+      return { items: (await notes().reads()).reverse() };
+    },
+    async "POST /read"({ do: what, raw, url }) {
+      const v = notes();
+      if (what === "done" || what === "undone") {
+        await v.finishRead(String(raw ?? ""), what === "done");
+        return {};
+      }
+      if (what !== "open") throw new Problem("Ondah doesn't know that.", 400);
+      const item = (await v.reads()).find((r) => r.url === url);
+      if (!item) throw new Problem("That is no longer on your list.", 404);
+      const had = await v.savedPage(url);
+      if (had?.body) return had;
+      if (!isPage(url)) return { why: "This is a video or a post, so there is no text to take out." };
+      const got = await page2(url);
+      if (!got) return { why: "The site didn't give the page. It may be gone, or only for people who are signed in." };
+      const a = read(got.text, got.url);
+      if (!a.readable) return { why: "This page has too little text to read here. It may be a video, a list, or drawn by a script." };
+      return v.savePage(url, { ...a, title: a.title || item.title }, now());
+    },
     async "GET /update"() {
       return updates2 ? updates2.shown() : { here: "", ready: null, busy: "", last: null };
     },
@@ -10870,9 +11127,9 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       return { pins: await notes().pins(isoDay(now())) };
     },
     async "GET /pins/find"(_, q) {
-      const said = (q.get("q") ?? "").trim().toLowerCase();
-      const on = new Set((await notes().pins(isoDay(now()))).map((p) => p.rel));
-      return { notes: said.length < 2 ? [] : (await notes().notes()).filter((n) => n.name.toLowerCase().includes(said) && !on.has(n.rel)).slice(0, 4).map(({ rel, name: name2 }) => ({ rel, name: name2 })) };
+      const said2 = (q.get("q") ?? "").trim().toLowerCase();
+      const on2 = new Set((await notes().pins(isoDay(now()))).map((p) => p.rel));
+      return { notes: said2.length < 2 ? [] : (await notes().notes()).filter((n) => n.name.toLowerCase().includes(said2) && !on2.has(n.rel)).slice(0, 4).map(({ rel, name: name2 }) => ({ rel, name: name2 })) };
     },
     async "POST /pins"({ do: what, rel, words, done }) {
       const v = notes();
@@ -10885,7 +11142,9 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       return { pins: await v.pins(isoDay(now())) };
     },
     async "GET /find"(_, q) {
-      return { notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study2.shown.on, sites: settings2.shown.sites, claude: claude2.there, apps: await apps.shown().catch(() => []) };
+      const said2 = (q.get("q") ?? "").trim().slice(0, 300), today = isoDay(now()), parts = said2.includes(" ") ? parse2(said2, { today, ready: [], notes: [] }) : [];
+      const t = parts.length === 1 && ["To-do", "Calendar"].includes(parts[0].place) && !parts[0].unsure ? todo(parts[0].text, today) : null;
+      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : (/* @__PURE__ */ new Date(`${t.due}T12:00`)).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock2(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study2.shown.on, sites: settings2.shown.sites, claude: claude2.there, apps: await apps.shown().catch(() => []) };
     },
     async "POST /open"({ rel }) {
       if (typeof rel !== "string" || !await finder().has(rel)) throw new Problem("That file is no longer there.");
@@ -11264,7 +11523,7 @@ import { promisify as promisify3 } from "node:util";
 import { gunzip } from "node:zlib";
 var HOME = "rohan123089/Ondah";
 var PACK = "ondah.pack";
-var MOST2 = 4e7;
+var MOST3 = 4e7;
 var ALLOWED = /^(?:(?:dist|theme|licenses)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*|install\.ps1|setup\.ps1|switches\.mjs|VERSION|LICENSE\.txt|ondah\.ico|back\.ico)$/;
 var PAGE = `https://github.com/${HOME}/blob/main/CHANGES.md`;
 var at = (file) => `https://api.github.com/repos/${HOME}/contents/${file}?ref=updates`;
@@ -11277,7 +11536,7 @@ var Updates = class {
   #found = null;
   #login = "";
   #busy = "";
-  constructor({ here: here2 = true ? "0.15.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
+  constructor({ here: here2 = true ? "0.16.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
     Object.assign(this, { here: here2, at: at2, node, get, login, start, dir });
   }
   get #file() {
@@ -11330,10 +11589,10 @@ var Updates = class {
       const { version, sum } = this.#found;
       if (newer(version, this.here) <= 0) throw new Problem("This is already the newest version.");
       const r = await this.#ask(at(PACK), "application/vnd.github.raw+json");
-      if (Number(r.headers.get("content-length")) > MOST2) throw new Problem("The download isn't an Ondah, so nothing was changed.");
+      if (Number(r.headers.get("content-length")) > MOST3) throw new Problem("The download isn't an Ondah, so nothing was changed.");
       const got = Buffer.from(await r.arrayBuffer());
       if (crypto6.createHash("sha256").update(got).digest("hex") !== sum) throw new Problem("The download was damaged, so nothing was changed. Try again.");
-      const { needs, files } = JSON.parse((await promisify3(gunzip)(got, { maxOutputLength: MOST2 * 3 })).toString("utf8"));
+      const { needs, files } = JSON.parse((await promisify3(gunzip)(got, { maxOutputLength: MOST3 * 3 })).toString("utf8"));
       if (needs?.node && newer(needs.node, this.node) > 0) throw new Problem("This version brings newer programs along, so it needs the whole new Setup.");
       const to = path14.join(this.dir, "update");
       await fs14.rm(to, { recursive: true, force: true });

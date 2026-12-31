@@ -14,13 +14,15 @@ import { Search } from "./search.mjs";
 import { Programs } from "./programs.mjs";
 import { Blocker } from "./blocker.mjs";
 import { Tasks } from "./tasks.mjs";
+import { isPage, read as article } from "./article.mjs";
+import { getPage } from "./fetch-page.mjs";
 import { Apps } from "./apps.mjs";
 import { Drives } from "./drives.mjs";
 
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, apps = null, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, apps = null, page = getPage, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -122,6 +124,23 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     async "GET /apps"() { return { apps: await apps.shown() }; },
     async "POST /apps"({ start }) { return apps.start(String(start)); },
 
+    async "GET /read"() { return { items: (await notes().reads()).reverse() }; },
+    async "POST /read"({ do: what, raw, url }) {
+      const v = notes();
+      if (what === "done" || what === "undone") { await v.finishRead(String(raw ?? ""), what === "done"); return {}; }
+      if (what !== "open") throw new Problem("Ondah doesn't know that.", 400);
+      const item = (await v.reads()).find((r) => r.url === url);
+      if (!item) throw new Problem("That is no longer on your list.", 404);
+      const had = await v.savedPage(url);
+      if (had?.body) return had;
+      if (!isPage(url)) return { why: "This is a video or a post, so there is no text to take out." };
+      const got = await page(url);
+      if (!got) return { why: "The site didn't give the page. It may be gone, or only for people who are signed in." };
+      const a = article(got.text, got.url);
+      if (!a.readable) return { why: "This page has too little text to read here. It may be a video, a list, or drawn by a script." };
+      return v.savePage(url, { ...a, title: a.title || item.title }, now());
+    },
+
     async "GET /update"() { return updates ? updates.shown() : { here: "", ready: null, busy: "", last: null }; },
     async "POST /update"({ do: what }) {
       if (!updates || !["check", "put"].includes(what)) throw new Problem("Ondah doesn't know that.", 400);
@@ -151,7 +170,12 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       return { pins: await v.pins(isoDay(now())) };
     },
 
-    async "GET /find"(_, q) { return { notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, claude: claude.there, apps: await apps.shown().catch(() => []) }; },
+    async "GET /find"(_, q) {
+      // Plain words that are clearly a to-do: "call mum tomorrow at 5pm".
+      const said = (q.get("q") ?? "").trim().slice(0, 300), today = isoDay(now()), parts = said.includes(" ") ? parse(said, { today, ready: [], notes: [] }) : [];
+      const t = parts.length === 1 && ["To-do", "Calendar"].includes(parts[0].place) && !parts[0].unsure ? todo(parts[0].text, today) : null;
+      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : new Date(`${t.due}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, claude: claude.there, apps: await apps.shown().catch(() => []) };
+    },
     async "POST /open"({ rel }) {
       if (typeof rel !== "string" || !(await finder().has(rel))) throw new Problem("That file is no longer there.");
       try { await programs.open(path.join(path.resolve(settings.all.notes), rel)); } catch { throw new Problem("That couldn't be opened."); }

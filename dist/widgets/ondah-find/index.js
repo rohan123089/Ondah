@@ -10,6 +10,23 @@ function h(tag, props = {}, ...inside) {
   el.append(...inside.flat().filter((x) => x !== null && x !== void 0 && x !== false));
   return el;
 }
+var kept = {
+  get(name, or) {
+    try {
+      return JSON.parse(localStorage.getItem(`ondah-${name}`)) ?? or;
+    } catch {
+      return or;
+    }
+  },
+  set(name, value) {
+    try {
+      localStorage.setItem(`ondah-${name}`, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+};
 var Off = class extends Error {
 };
 var helper = (() => {
@@ -51,16 +68,123 @@ async function ask(method, path, body, wait = 2e4) {
 }
 var newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
+// screens/find-smart.js
+function sum(raw) {
+  const t = raw.trim();
+  if (!t || t.length > 80 || /^\d{4}-\d{1,2}(-\d{1,2})?$/.test(t) || /^(19|20)\d\d\s*-\s*(19|20)\d\d$/.test(t) || /^\+?[\d ()-]{7,}$/.test(t) && !/[*/×÷]|\d\s+[-+]\s+\d|\+\d/.test(t) || /^\+\d/.test(t)) return null;
+  const pct = /^(-?\d+(?:\.\d+)?)\s*%\s+of\s+(-?\d+(?:\.\d+)?)$/i.exec(t);
+  if (pct) return tidy(pct[1] / 100 * pct[2]);
+  if (!/^[0-9+\-*/×÷().%\s]+$/.test(t) || !/\d%?\)?\s*[+\-*/×÷]\s*[(0-9.-]/.test(t)) return null;
+  const s = t.replaceAll("\xD7", "*").replaceAll("\xF7", "/").replace(/\s+/g, "");
+  let at = 0, deep = 0;
+  const add = () => {
+    let l = times();
+    while (l !== null && (s[at] === "+" || s[at] === "-")) {
+      const op = s[at++], r = times();
+      if (r === null) return null;
+      l = op === "+" ? l + r : l - r;
+    }
+    return l;
+  };
+  const times = () => {
+    let l = one();
+    while (l !== null && (s[at] === "*" || s[at] === "/")) {
+      const op = s[at++], r = one();
+      if (r === null || op === "/" && r === 0) return null;
+      l = op === "*" ? l * r : l / r;
+    }
+    return l;
+  };
+  function one() {
+    if (deep > 16) return null;
+    if (s[at] === "+") {
+      at++;
+      return one();
+    }
+    if (s[at] === "-") {
+      at++;
+      const v3 = one();
+      return v3 === null ? null : -v3;
+    }
+    let v2;
+    if (s[at] === "(") {
+      at++;
+      deep++;
+      v2 = add();
+      deep--;
+      if (v2 === null || s[at++] !== ")") return null;
+    } else {
+      const m = /^(?:\d+\.?\d*|\.\d+)/.exec(s.slice(at));
+      if (!m) return null;
+      at += m[0].length;
+      v2 = Number(m[0]);
+    }
+    if (s[at] === "%") {
+      at++;
+      v2 /= 100;
+    }
+    return v2;
+  }
+  const v = add();
+  return v === null || at < s.length ? null : tidy(v);
+}
+var tidy = (v) => Number.isFinite(v) ? Math.abs(v) >= 1e15 ? String(v) : String(Number(v.toFixed(8)) || 0) : null;
+function oneSlip(typed, word) {
+  let i = 0;
+  while (i < typed.length && i < word.length && typed[i] === word[i]) i++;
+  if (i === typed.length) return true;
+  if (i === word.length) return typed.length === word.length + 1;
+  return word.startsWith(typed.slice(i + 1), i + 1) || word.startsWith(typed.slice(i + 1), i) || word.startsWith(typed.slice(i), i + 1) || typed[i] === word[i + 1] && typed[i + 1] === word[i] && word.startsWith(typed.slice(i + 2), i + 2);
+}
+var wordsIn = (name) => name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+function almost(name, q) {
+  const w = wordsIn(name), t = wordsIn(q);
+  return t.some((x) => x.length >= 4) && t.every((x) => w.some((y) => y.startsWith(x) || x.length >= 4 && y[0] === x[0] && oneSlip(x, y)));
+}
+var initials = (name, q) => {
+  const w = wordsIn(name);
+  return new RegExp("^\\p{L}{2,5}$", "u").test(q) && w.length > 1 && w.map((x) => x[0]).join("").startsWith(q);
+};
+var DAY = 864e5;
+var MOST = 300;
+var weight = (m, now) => m.uses * 0.5 ** (Math.max(0, now - m.last) / DAY / 14);
+function learned(memory, key, typed, now = Date.now()) {
+  const old = memory[key], next = { ...memory, [key]: { typed: typed.trim().toLowerCase().slice(0, 60), uses: (old?.uses ?? 0) + 1, last: now } };
+  return Object.fromEntries(Object.entries(next).sort((a, b) => weight(b[1], now) - weight(a[1], now)).slice(0, MOST));
+}
+function boost(memory, key, typed, now = Date.now()) {
+  const m = memory[key], q = typed.trim().toLowerCase();
+  if (!m) return 0;
+  return Math.min(25, Math.min(17, 5 * Math.log(1 + weight(m, now))) + (q && m.typed && (m.typed.startsWith(q) || q.startsWith(m.typed)) ? 8 : 0));
+}
+function usual(rows, memory, typed, now = Date.now()) {
+  const q = typed.trim().toLowerCase();
+  const best = rows.filter((r) => r.key && memory[r.key]?.uses >= 2 && memory[r.key].typed && (memory[r.key].typed.startsWith(q) || q.startsWith(memory[r.key].typed)) && weight(memory[r.key], now) >= 1).sort((a, b) => boost(memory, b.key, typed, now) - boost(memory, a.key, typed, now))[0];
+  return best ? [best, ...rows.filter((r) => r !== best)] : rows;
+}
+
 // screens/find.js
 var plain = (s) => s.toLowerCase().normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "");
 function fits(name, q) {
   const n = plain(name);
   if (n.startsWith(q)) return 3;
   if (q.split(/\s+/).every((w) => n.split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w)))) return 2;
-  return n.includes(q) ? 1 : 0;
+  return n.includes(q) ? 1 : initials(name, q) ? 1.5 : 0;
+}
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const t = h("textarea", { value: text });
+    document.body.append(t);
+    t.select();
+    const ok = document.execCommand("copy");
+    t.remove();
+    if (!ok) throw new Error(`It couldn't be copied. The answer is ${text}.`);
+  }
 }
 function finder(root, place) {
-  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], folderApps = [], claude = false, studying = false, sure = null, tidy = false;
+  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], folderApps = [], claude = false, studying = false, sure = null, tidy2 = false, todo = null, memory = kept.get("picked", {});
   const input = h("input", { placeholder: "Find or open", "aria-label": "Find or open", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-controls": "found", "aria-expanded": "true" });
   const list = h("ul", { id: "found", role: "listbox" });
   const said = h("p", { class: "wrong", role: "status", hidden: true });
@@ -74,7 +198,7 @@ function finder(root, place) {
     ...studying ? [] : [{ name: "AI space", more: apps.some((a) => isAi(a.name)) ? "T3 Code, for longer work with Claude and others" : "Its own space. Install T3 Code to fill it", words: "ai space t3 code agents claude", go: () => place.ai(apps.find((a) => isAi(a.name)), windows.find((w) => isAi(w.appName) || isAi(w.title))) }],
     { name: "All windows", more: "Every space at once", words: "all windows overview spaces", go: () => place.poke("windows") },
     { name: "Show Home", more: "Puts every window away, or brings them back", words: "show home desktop", go: () => place.showHome() },
-    { name: tidy ? "Stop tidying windows" : "Tidy windows", more: tidy ? "They stay where they are" : "Side by side, until you turn it off", words: "tidy windows arrange stop", go: () => place.tidy() },
+    { name: tidy2 ? "Stop tidying windows" : "Tidy windows", more: tidy2 ? "They stay where they are" : "Side by side, until you turn it off", words: "tidy windows arrange stop", go: () => place.tidy() },
     { name: "New sticky note", more: "Pinned to the top", words: "new sticky note pin", go: () => place.poke("notes") },
     { name: "Back to Windows", more: "Closes Seelen. The usual taskbar comes back", words: "back to windows quit exit seelen taskbar", sure: "Close Seelen and go back to the usual Windows?", go: () => place.quit() },
     { name: "Exam mode", more: "Closes everything Ondah added", words: "exam mode quit", sure: "Close Seelen, Focuser, Handy and Ondah?", stay: true, go: exam }
@@ -95,7 +219,10 @@ function finder(root, place) {
   const calm = (all, name) => studying ? all.filter((x) => !isAi(name(x))) : all;
   function build() {
     const q = plain(input.value.trim());
-    const best = (all, name, most) => all.map((x) => [fits(name(x), q), x]).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, x]) => x);
+    const best = (all, name, most, make) => all.map((x) => {
+      const s = fits(name(x), q), r = s && make(x);
+      return [s && s + boost(memory, `${r.kind}|${r.name}`, q) / 30, r];
+    }).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, r]) => r);
     const win = (w) => ({ kind: "Open now", name: w.title || w.appName, more: w.appName === w.title ? "" : w.appName, go: () => place.toWindow(w.id) });
     if (!q) return calm(windows, (w) => `${w.appName}`).slice(0, 7).map(win);
     const app = (a) => ({ kind: "Apps", name: a.name, go: () => place.toApp(a) });
@@ -103,13 +230,22 @@ function finder(root, place) {
     const own = (a) => ({ kind: "Your apps", name: a.name, more: a.rel, go: () => ask("POST", "/apps", { start: a.rel }) });
     const note = (n) => ({ kind: "Notes and files", name: n.name, more: n.line || n.folder, go: () => ask("POST", "/open", { rel: n.rel }) });
     const act = (a) => ({ kind: "Ondah", ...a });
-    return [
-      ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 4).map(win),
-      ...best(calm(apps, (a) => a.name), (a) => a.name, 4).map(app),
-      ...best(sites.filter((s) => !studying || s.study), (s) => s.name, 3).map(site),
-      ...best(folderApps.filter((a) => !a.inKula), (a) => `${a.name} ${a.rel.split("/").at(-1)}`, 3).map(own),
+    const total = sum(input.value);
+    let found = [
+      ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 4, win),
+      ...best(calm(apps, (a) => a.name), (a) => a.name, 4, app),
+      ...best(sites.filter((s) => !studying || s.study), (s) => s.name, 3, site),
+      ...best(folderApps.filter((a) => !a.inKula), (a) => `${a.name} ${a.rel.split("/").at(-1)}`, 3, own),
       ...notes.slice(0, 5).map(note),
-      ...q.length > 1 ? best(actions(), (a) => `${a.name} ${a.words}`, 3).map(act) : [],
+      ...q.length > 1 ? best(actions(), (a) => `${a.name} ${a.words}`, 3, act) : []
+    ];
+    for (const r of found) r.key = `${r.kind}|${r.name}`;
+    found = usual(found, memory, q);
+    if (!found.length && q.length > 3) found = [...windows.map((w) => [`${w.title} ${w.appName}`, win(w)]), ...apps.map((a) => [a.name, app(a)]), ...sites.map((s) => [s.name, site(s)]), ...folderApps.filter((a) => !a.inKula).map((a) => [a.name, own(a)]), ...actions().map((a) => [a.name, act(a)])].filter(([n, r]) => almost(n, q) && !(studying && (isAi(n) || r.kind === "Sites" && !sites.find((s) => s.name === r.name)?.study))).slice(0, 4).map(([, r]) => ({ ...r, key: `${r.kind}|${r.name}` }));
+    return [
+      ...total !== null ? [{ kind: "Sum", name: total, more: "Press Enter to copy", go: () => copy(total) }] : [],
+      ...found,
+      ...todo?.for === input.value.trim() ? [{ kind: "To-do", name: todo.title, more: `Add it to your to-dos${todo.when ? `, ${todo.when}` : ""}`, go: () => ask("POST", "/memo", { id: newId(), parts: [{ text: todo.text, place: "To-do" }] }) }] : [],
       { kind: "Memo", name: input.value.trim(), more: "Save as a memo", go: () => place.memo(input.value.trim()) },
       ...claude && q.length > 1 ? [{ kind: "Claude", name: input.value.trim(), more: "Give to Claude", go: () => ask("POST", "/memo", { id: newId(), parts: [{ text: input.value.trim(), place: "Claude" }] }) }] : []
     ];
@@ -145,6 +281,10 @@ function finder(root, place) {
       place.fit();
       return list.querySelector("button").focus();
     }
+    if (r.key) {
+      memory = learned(memory, r.key, input.value);
+      kept.set("picked", memory);
+    }
     try {
       await r.go();
       if (!r.stay) {
@@ -169,6 +309,7 @@ function finder(root, place) {
       if (mine !== asked) return;
       ({ notes, sites, claude } = got);
       folderApps = got.apps ?? [];
+      todo = got.todo ? { ...got.todo, for: q } : null;
       studying = got.study;
     } catch {
       if (mine !== asked) return;
@@ -211,10 +352,11 @@ function finder(root, place) {
       sure = null;
       at = 0;
       notes = [];
+      todo = null;
       say("");
       draw();
       input.focus();
-      ({ windows, apps, tidy } = await place.open());
+      ({ windows, apps, tidy: tidy2 } = await place.open());
       if (!input.value) at = windows.length > 1 ? 1 : 0;
       draw();
       ask("GET", "/find?q=").then((g) => {

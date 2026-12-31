@@ -213,6 +213,150 @@ async function inboxSheet({ show, head, panel, changed, failed }) {
   panel.querySelector("button").focus();
 }
 
+// screens/prose.js
+var marks = /\*\*(.+?)\*\*|`([^`]+)`|\[\[([^\]|]+)(?:\|([^\]]+))?]]|\[([^\]]+)]\((?:[^()\s]|\([^()\s]*\))+\)|(?<![*\w])\*([^*\s](?:[^*]*[^*\s])?)\*(?![*\w])/g;
+function words(text) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(marks)) {
+    out.push(text.slice(at, m.index));
+    out.push(m[1] ? h("b", {}, words(m[1])) : m[2] ? h("code", {}, m[2]) : m[3] ? h("cite", {}, m[4] ?? m[3].split("/").at(-1).replace(/\.md$/, "")) : m[5] ?? h("em", {}, m[6]));
+    at = m.index + m[0].length;
+  }
+  return [...out, text.slice(at)].filter((x) => x !== "");
+}
+var cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+function prose(text) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n"), out = [];
+  for (let i = 0; i < lines.length; ) {
+    const l = lines[i];
+    const kind = /^\s*(?:([-*+])|\d+[.)])\s+/;
+    if (!l.trim() || /^\s*(?:-{3,}|\*{3,})\s*$/.test(l)) i++;
+    else if (/^\s*```/.test(l)) {
+      const from = ++i;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) i++;
+      out.push(h("pre", {}, lines.slice(from, i++).join("\n")));
+    } else if (/^#{1,6}\s/.test(l)) {
+      out.push(h("h4", {}, words(l.replace(/^#+\s*/, ""))));
+      i++;
+    } else if (l.includes("|") && /^[\s|:-]+$/.test(lines[i + 1] ?? "") && lines[i + 1].includes("-")) {
+      const top = cells(l), rows = [];
+      i += 2;
+      while (i < lines.length && lines[i].includes("|")) rows.push(cells(lines[i++]));
+      out.push(h("div", { class: "wide" }, h("table", {}, h("tr", {}, top.map((c) => h("th", {}, words(c)))), rows.map((r) => h("tr", {}, r.map((c) => h("td", {}, words(c))))))));
+    } else if (kind.test(l)) {
+      const list = h(kind.exec(l)[1] ? "ul" : "ol", {});
+      while (i < lines.length && kind.test(lines[i])) {
+        list.append(h("li", { class: /^\s{2,}/.test(lines[i]) ? "in" : null }, words(lines[i].replace(kind, "").replace(/^\[[ xX]] /, ""))));
+        i++;
+      }
+      out.push(list);
+    } else {
+      const from = i++;
+      while (i < lines.length && lines[i].trim() && !kind.test(lines[i]) && !/^\s*(?:#{1,6}\s|```)/.test(lines[i])) i++;
+      out.push(h("p", {}, words(lines.slice(from, i).map((x) => x.replace(/^>\s?/, "")).join(" "))));
+    }
+  }
+  return out;
+}
+
+// screens/reader.js
+function readerSheet({ show, head, root, failed, close }) {
+  const wrong = h("p", { class: "wrong", role: "status" }), list = h("section", { class: "reads" });
+  let undo = null;
+  const when = (iso) => {
+    if (!iso) return "";
+    const [y, m, d] = iso.split("-");
+    return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  };
+  async function fill() {
+    let got;
+    try {
+      got = await ask("GET", "/read");
+    } catch (e) {
+      wrong.textContent = e.message;
+      return;
+    }
+    list.replaceChildren(...[
+      undo && h("p", { class: "did" }, h("span", {}, `Done: ${undo.title}`), h("button", { onclick: async () => {
+        const r = undo;
+        undo = null;
+        await tick(r, false);
+      } }, "Undo")),
+      !got.items.length && h("p", {}, "Nothing waiting. Put a link in Memo and it lands here."),
+      h("ul", {}, got.items.map((r) => h(
+        "li",
+        { class: "read" },
+        h("button", { class: "what", onclick: () => open(r) }, h("b", {}, r.title), h("small", {}, [r.from || (r.file ? "File" : ""), when(r.added)].filter(Boolean).join(", "))),
+        h("button", { class: "quiet", "aria-label": `Done with ${r.title}`, onclick: () => tick(r, true) }, "Done")
+      )))
+    ].filter(Boolean));
+  }
+  async function tick(r, done) {
+    try {
+      await ask("POST", "/read", { do: done ? "done" : "undone", raw: r.raw });
+      undo = done ? r : null;
+      wrong.textContent = "";
+    } catch (e) {
+      wrong.textContent = e.message;
+    }
+    ease(fill);
+  }
+  const outside = (url) => window.open(url, "_blank", "noopener");
+  async function open(r) {
+    if (r.file) return ask("POST", "/open", { rel: r.file }).catch((e) => {
+      wrong.textContent = e.message;
+    });
+    if (!r.url) return;
+    if (!r.page) return outside(r.url);
+    page(r);
+  }
+  function page(r) {
+    const places = kept.get("places", {}), body = h("article", {}, h("h1", {}, r.title), h("p", { class: "about", role: "status" }, "Getting the page"));
+    const sheet = h(
+      "div",
+      { class: "reader", role: "dialog", "aria-modal": "true", "aria-label": r.title, tabindex: "-1" },
+      h("header", {}, h("button", { onclick: leave }, "Back"), h("span", {}), h("button", { onclick: () => outside(r.url) }, "Original"), h("button", { onclick: async () => {
+        await tick(r, true);
+        leave(true);
+      } }, "Done")),
+      body
+    );
+    function leave(done) {
+      const all = kept.get("places", {});
+      if (done === true || sheet.scrollTop < 200) delete all[r.url];
+      else all[r.url] = [sheet.scrollTop / Math.max(1, sheet.scrollHeight), Date.now()];
+      kept.set("places", Object.fromEntries(Object.entries(all).sort((a, b) => b[1][1] - a[1][1]).slice(0, 100)));
+      document.removeEventListener("keydown", keys, true);
+      ease(() => sheet.remove());
+    }
+    const keys = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        leave();
+      }
+    };
+    document.addEventListener("keydown", keys, true);
+    ease(() => {
+      root.append(sheet);
+      sheet.focus();
+    });
+    ask("POST", "/read", { do: "open", url: r.url }, 4e4).then((got) => {
+      if (!sheet.isConnected && !root.contains(sheet)) return;
+      if (!got.body) return body.replaceChildren(h("h1", {}, r.title), h("p", { class: "about" }, got.why), h("button", { class: "go", onclick: () => outside(r.url) }, "Open the original"));
+      body.replaceChildren(h("h1", {}, got.title), h("p", { class: "about" }, got.about), ...prose(got.body), h("div", { class: "end" }, h("button", { class: "go", onclick: async () => {
+        await tick(r, true);
+        leave(true);
+      } }, "Done"), h("button", { onclick: () => outside(r.url) }, "Original")));
+      if (places[r.url]) sheet.scrollTop = places[r.url][0] * sheet.scrollHeight;
+    }, (e) => {
+      body.querySelector(".about").textContent = e.message;
+    });
+  }
+  show(head("To read"), wrong, list);
+  fill();
+}
+
 // screens/memo-box.js
 var PLACES2 = ["To-do", "Calendar", "To read", "Keep"];
 var SAID = { "To-do": "Added to To-do", Calendar: "Opened in your calendar to save there", "To read": "Added to To read", Keep: "Kept", Claude: "Given to Claude" };
@@ -399,53 +543,6 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
   } };
 }
 
-// screens/prose.js
-var marks = /\*\*(.+?)\*\*|`([^`]+)`|\[\[([^\]|]+)(?:\|([^\]]+))?]]|\[([^\]]+)]\((?:[^()\s]|\([^()\s]*\))+\)|(?<![*\w])\*([^*\s](?:[^*]*[^*\s])?)\*(?![*\w])/g;
-function words(text) {
-  const out = [];
-  let at = 0;
-  for (const m of text.matchAll(marks)) {
-    out.push(text.slice(at, m.index));
-    out.push(m[1] ? h("b", {}, words(m[1])) : m[2] ? h("code", {}, m[2]) : m[3] ? h("cite", {}, m[4] ?? m[3].split("/").at(-1).replace(/\.md$/, "")) : m[5] ?? h("em", {}, m[6]));
-    at = m.index + m[0].length;
-  }
-  return [...out, text.slice(at)].filter((x) => x !== "");
-}
-var cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
-function prose(text) {
-  const lines = text.replace(/\r\n/g, "\n").split("\n"), out = [];
-  for (let i = 0; i < lines.length; ) {
-    const l = lines[i];
-    const kind = /^\s*(?:([-*+])|\d+[.)])\s+/;
-    if (!l.trim() || /^\s*(?:-{3,}|\*{3,})\s*$/.test(l)) i++;
-    else if (/^\s*```/.test(l)) {
-      const from = ++i;
-      while (i < lines.length && !/^\s*```/.test(lines[i])) i++;
-      out.push(h("pre", {}, lines.slice(from, i++).join("\n")));
-    } else if (/^#{1,6}\s/.test(l)) {
-      out.push(h("h4", {}, words(l.replace(/^#+\s*/, ""))));
-      i++;
-    } else if (l.includes("|") && /^[\s|:-]+$/.test(lines[i + 1] ?? "") && lines[i + 1].includes("-")) {
-      const top = cells(l), rows = [];
-      i += 2;
-      while (i < lines.length && lines[i].includes("|")) rows.push(cells(lines[i++]));
-      out.push(h("div", { class: "wide" }, h("table", {}, h("tr", {}, top.map((c) => h("th", {}, words(c)))), rows.map((r) => h("tr", {}, r.map((c) => h("td", {}, words(c))))))));
-    } else if (kind.test(l)) {
-      const list = h(kind.exec(l)[1] ? "ul" : "ol", {});
-      while (i < lines.length && kind.test(lines[i])) {
-        list.append(h("li", { class: /^\s{2,}/.test(lines[i]) ? "in" : null }, words(lines[i].replace(kind, "").replace(/^\[[ xX]] /, ""))));
-        i++;
-      }
-      out.push(list);
-    } else {
-      const from = i++;
-      while (i < lines.length && lines[i].trim() && !kind.test(lines[i]) && !/^\s*(?:#{1,6}\s|```)/.test(lines[i])) i++;
-      out.push(h("p", {}, words(lines.slice(from, i).map((x) => x.replace(/^>\s?/, "")).join(" "))));
-    }
-  }
-  return out;
-}
-
 // screens/home.js
 var SLOTS = [["first", "First"], ["then", "Then"], ["later", "Later"]];
 var two = (n) => String(n).padStart(2, "0");
@@ -479,9 +576,10 @@ function home(root, { poke: poke2 = () => {
   const wait = h("button", { class: "wait inbox", hidden: true, onclick: () => openInbox() });
   const apart = h("button", { class: "quiet apart", hidden: true, onclick: () => openSettings("phone") });
   const jobs = h("button", { class: "wait jobs", hidden: true, onclick: () => openJobs() });
+  const reads = h("button", { class: "wait still", onclick: () => readerSheet({ show, head, root, close }) }, "To read");
   const memo = memoBox({ onSaved: () => load() });
   const panel = h("div", { class: "panel", role: "dialog", "aria-modal": "true" });
-  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, apart, jobs, wait)), h("div", { class: "veil", onclick: close }), panel);
+  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, apart, jobs, reads, wait)), h("div", { class: "veil", onclick: close }), panel);
   root.replaceChildren(page);
   async function load() {
     try {

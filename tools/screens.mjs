@@ -36,8 +36,11 @@ const pages = Object.fromEntries([["/", "home"], ["/see/memo", "memo"], ["/see/s
 const own = path.join(dir, "School/Study Dashboard"); fs.mkdirSync(own, { recursive: true });
 fs.writeFileSync(path.join(own, "space.md"), "---\ntype: space\nview: dashboard.html\n---\n"); fs.writeFileSync(path.join(own, "state.json"), '{"lectures":{}}');
 fs.writeFileSync(path.join(own, "dashboard.html"), `<!doctype html><html><head><title>Understory</title></head><body><h1>Lectures</h1><label><input type="checkbox" onchange="fetch('/api/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unit:'L1',field:'watched',value:this.checked})}).then(r=>document.title=r.status)"> Hypertension</label><p id="b"></p><script>window.kulaBridge.list().then(l=>{b.textContent=l.entries.length+' files'})</script></body></html>`);
+put("Read/To read.md", "---\ntype: reading-list\n---\n\n- [ ] [Why the river turned green](https://www.smallpaper.org/2026/12/28/why-the-river-turned-green) ➕ 2026-12-28\n- [ ] [A clip about heart sounds](https://youtu.be/abcdefg) ➕ 2026-12-29\n- [ ] [Closed club](https://closed.org/a) ➕ 2026-12-30\n");
+const para = "The river was green again on Saturday, and nobody on the bridge seemed surprised by it. Every year the same two boats go out before sunrise, and every year someone asks whether it is safe for the fish. ";
+const page = async (u) => (u.includes("closed") ? null : { url: u, text: `<title>Why the river turned green</title><meta name="author" content="A. Writer"><article><p>${para}</p><h2>The dye</h2><p>It is orange at first, and then it turns. ${para.repeat(2)}</p><ul><li>Forty pounds of powder</li><li>Two boats</li></ul>${Array.from({ length: 12 }, (_, i) => `<p>Part ${i + 1}. ${para}</p>`).join("")}</article>` });
 const windowsShown = [], programs = { async open() {}, async window(u) { windowsShown.push(u); }, async examMode() { return []; } };
-const server = serve(settings, { programs, pages, calendars: new Calendars(async () => new Response(ics)), now: () => now, blocker, claude, sync });
+const server = serve(settings, { page, programs, pages, calendars: new Calendars(async () => new Response(ics)), now: () => now, blocker, claude, sync });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -97,6 +100,14 @@ await shot(p, "3-home-day");
 const [tab] = await Promise.all([p.context().waitForEvent("page"), p.getByRole("button", { name: "Canvas" }).click()]);
 assert.match(tab.url(), /canvas\.edu/); await tab.close();
 
+// To read, and a page as only its words.
+await p.getByRole("button", { name: "To read" }).click(); await p.getByText("Closed club").waitFor(); await p.waitForTimeout(350); await shot(p, "8-to-read");
+await p.getByRole("button", { name: /^Closed club/ }).click(); await p.getByText("The site didn't give the page").waitFor(); await p.getByRole("button", { name: "Open the original" }).waitFor(); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+await p.getByRole("button", { name: /^Why the river/ }).click(); await p.getByText("A. Writer, smallpaper.org").waitFor(); await p.waitForTimeout(300); await shot(p, "8b-reader");
+await p.locator(".reader").evaluate((x) => x.scrollTo(0, 900)); await p.waitForTimeout(100); await p.keyboard.press("Escape"); await p.waitForTimeout(300); assert.equal(await p.locator(".reader").count(), 0); assert.ok(await p.locator(".open").count(), "Escape closes only the page");
+await p.getByRole("button", { name: /^Why the river/ }).click(); await p.getByText("A. Writer, smallpaper.org").waitFor(); await p.waitForTimeout(300); assert.ok(Math.abs(await p.locator(".reader").evaluate((x) => x.scrollTop) - 900) < 40, "your place is kept");
+await p.locator(".reader header").getByRole("button", { name: "Done" }).click(); await p.waitForTimeout(400); assert.match(get("Read/To read.md"), /- \[x] \[Why the river/); assert.equal(fs.readdirSync(path.join(dir, "Saved")).length, 1);
+await p.getByRole("button", { name: "Undo" }).click(); await p.waitForTimeout(400); assert.match(get("Read/To read.md"), /- \[ ] \[Why the river/); await p.keyboard.press("Escape"); await p.waitForTimeout(350);
 // Working through the plan.
 await p.getByRole("button", { name: "Start" }).click();
 await p.getByText("25:00").waitFor();

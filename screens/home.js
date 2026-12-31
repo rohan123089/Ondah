@@ -2,6 +2,7 @@
 import { ask, clockLeft, ease, h, kept, Off } from "./tools.js";
 import { leaveButton } from "./leave.js";
 import { inboxSheet } from "./inbox.js";
+import { readerSheet } from "./reader.js";
 import { memoBox } from "./memo-box.js";
 import { prose } from "./prose.js";
 
@@ -29,9 +30,10 @@ export function home(root, { poke = () => {} } = {}) {
   const wait = h("button", { class: "wait inbox", hidden: true, onclick: () => openInbox() });
   const apart = h("button", { class: "quiet apart", hidden: true, onclick: () => openSettings("phone") });
   const jobs = h("button", { class: "wait jobs", hidden: true, onclick: () => openJobs() });
+  const reads = h("button", { class: "wait still", onclick: () => readerSheet({ show, head, root, close }) }, "To read");
   const memo = memoBox({ onSaved: () => load() });
   const panel = h("div", { class: "panel", role: "dialog", "aria-modal": "true" });
-  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, apart, jobs, wait)), h("div", { class: "veil", onclick: close }), panel);
+  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, apart, jobs, reads, wait)), h("div", { class: "veil", onclick: close }), panel);
   root.replaceChildren(page);
 
   // ---- getting and saving ----

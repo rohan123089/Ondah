@@ -1,5 +1,10 @@
 # What's new
 
+## 0.16.0
+
+- **To read** on Home: your saved links open as plain, clean text, and your place is kept.
+- Find does sums, adds to-dos from plain words, forgives a slip of the finger, and puts what you usually pick first.
+
 ## 0.15.0
 
 - The media player is back in the bottom bar: the song, play or pause, previous and next.
