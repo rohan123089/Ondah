@@ -1,7 +1,10 @@
-# Started by hand: tests, builds the whole Setup, and puts it on the Releases page if setup/VERSION isn't there yet.
+# Tests every push. Started by hand, it also builds the whole Setup and puts it on the Releases page if setup/VERSION isn't there yet.
 # The Update button in Ondah doesn't need this. It uses the branch that tools/publish.sh pushes.
 name: release
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: write
@@ -21,7 +24,7 @@ jobs:
       - run: npm run build
       - id: new
         name: Is this version out already?
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -47,7 +47,7 @@ Day and night follow the Windows light and dark setting.
 
 **To update:** open the ink drop, choose **More**, then **Check for updates** under **Ondah**. It gets the small update from the
 `updates` branch on GitHub, checks it, and puts it on in about a minute. If anything goes wrong, the version you had comes back.
-While this repository is private, it uses the GitHub login that git keeps on the laptop.
+It needs no GitHub login.
 
 **To put out a new version:** write what changed in `CHANGES.md`, raise `setup/VERSION`, commit and push `main`, then run
 `tools/publish.sh`. It tests, builds and pushes the update. The workflow in `.github/workflows` makes a GitHub release with the
