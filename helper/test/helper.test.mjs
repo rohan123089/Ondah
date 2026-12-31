@@ -171,7 +171,7 @@ test("finds today and the next exam, and keeps the last copy when offline", asyn
 
 test("a site needs only its address", () => {
   assert.deepEqual(site({ url: "canvas.edu" }), { name: "Canvas", url: "https://canvas.edu/" });
-  assert.equal(site({ url: "www.my.midwestern.edu/x" }).name, "Midwestern");
+  assert.equal(site({ url: "www.my.college.edu/x" }).name, "College");
   assert.equal(site({ url: "localhost:3000" }).url, "https://localhost:3000/");
   for (const bad of ["", "hello", "javascript:alert(1)", "file:///c:/x"]) assert.throws(() => site({ url: bad }), bad);
 });

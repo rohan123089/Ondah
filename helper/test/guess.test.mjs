@@ -28,13 +28,13 @@ test("near exams come first", () => {
 });
 test("only real exams count", () => {
   for (const t of ["Path Exam 2", "Exam No. 3", "OSCE", "Midterm", "COMLEX Level 1", "OMEDD 1671 Practical Exam 1"]) assert.ok(isExam(t), t);
-  for (const t of ["Eye exam", "Exam review session", "Example lecture", "COMLEX registration", "Final fitting", "No exam today", "Final Exam Week [CCOM 2029]", "OSCE Placeholder [CLIND 1663]", "Study for path exam", "PHYSD 1501 Post-Exam Review [Optional]"]) assert.ok(!isExam(t), t);
+  for (const t of ["Eye exam", "Exam review session", "Example lecture", "COMLEX registration", "Final fitting", "No exam today", "Final Exam Week [2029]", "OSCE Placeholder [CLIND 1663]", "Study for path exam", "PHYSD 1501 Post-Exam Review [Optional]"]) assert.ok(!isExam(t), t);
   assert.ok(isQuiz("Bug quiz 3"));
 });
 test("other people's exams are not yours", () => {
   const cal = (name, mine = true) => ({ name, mine });
-  const from = sources([cal("Assessments"), cal("Lectures"), cal("CCOM Class of 2029", false), cal("My Calendar (Canvas)", false)]);
-  const theirs = event("ANATD 1555 Written Exam 2", 1, { source: "CCOM Class of 2029" }), yours = event("PATHD 1602 Exam", 2, { source: "Assessments" });
+  const from = sources([cal("Assessments"), cal("Lectures"), cal("Class of 2029", false), cal("My Calendar (Canvas)", false)]);
+  const theirs = event("ANATD 1555 Written Exam 2", 1, { source: "Class of 2029" }), yours = event("PATHD 1602 Exam", 2, { source: "Assessments" });
   assert.equal(first([theirs, yours], { from }).title, "PATHD 1602 Exam");
   assert.equal(first([theirs], { from }).key, REST);
   assert.deepEqual([...sources([cal("Me"), cal("Feed", false)]).exams], ["Me"]);
