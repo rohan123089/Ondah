@@ -1,5 +1,5 @@
 {
-  "version": "0.16.0",
-  "words": "- **To read** on Home: your saved links open as plain, clean text, and your place is kept.\n- Find does sums, adds to-dos from plain words, forgives a slip of the finger, and puts what you usually pick first.",
-  "sha256": "7c2173dcff483504a3649dd4e9f850c0d34f6974434e4935870f0849b36552d9"
+  "version": "0.17.0",
+  "words": "- **App speed**, under More in the corner: apps you haven't used for a while can run quietly. It is off until you pick a time.\n- You choose which apps are left alone. Those are never slowed or quit.\n- **Quit** now asks an app's windows to close first, so unsaved work isn't lost.",
+  "sha256": "c20e473cf6df2a7b8a8ec70d6c52f9bbe512af85161ef11b88386c38d0a5885f"
 }
