@@ -1,5 +1,5 @@
 {
-  "version": "0.20.0",
-  "words": "- A first start for anyone: a few short questions, one at a time, all of them skippable. If you already set up Home, you won't see them.",
-  "sha256": "862534e981969c0152138517fdd28b65f80da6c479144c7adbd23b15e72cc9c5"
+  "version": "0.21.0",
+  "words": "- How long you study is beside **Start** now. Click it to pick another length or type your own.\n- **Change** on Home has light or dark, and can ask the first questions again.",
+  "sha256": "457a781d88fe5f54653e66c7a20abddcb4c446f8d548383c7cd2c4e32c5c8a2b"
 }
