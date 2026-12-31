@@ -55,11 +55,12 @@ async function blocked() {
     return false;
   }
 }
-async function ask(method, path, body, wait = 2e4) {
+async function ask(method, path, body, wait = 2e4, stop = null) {
   let r;
   try {
-    r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(wait) });
-  } catch {
+    r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: stop ? AbortSignal.any([stop, AbortSignal.timeout(wait)]) : AbortSignal.timeout(wait) });
+  } catch (e) {
+    if (stop?.aborted) throw e;
     throw new Off(await blocked() ? "Home isn't allowed to reach your notes on this laptop. If it asks at the top, choose Allow." : "Your notes can't be reached right now.");
   }
   const answer = await r.json().catch(() => ({}));
@@ -67,6 +68,45 @@ async function ask(method, path, body, wait = 2e4) {
   return answer;
 }
 var newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+// screens/windows-settings.js
+var P = "ms-settings:";
+var SETTINGS = [
+  ["File extensions", "Show the .pdf or .docx at the end of names", "show hide file name extensions types hidden files explorer folder options", "control.exe folders"],
+  ["Default apps", "What opens which file", "default apps open with program file type browser", `${P}defaultapps`],
+  ["Display", "Size, brightness, screens", "display screen resolution scale brightness monitor external", `${P}display`],
+  ["Night light", "", "night light blue warm", `${P}nightlight`],
+  ["Sound", "", "sound volume speaker microphone output input", `${P}sound`],
+  ["Wi-Fi", "", "wifi wireless internet network", `${P}network-wifi`],
+  ["VPN", "", "vpn", `${P}network-vpn`],
+  ["Bluetooth and devices", "", "bluetooth headphones devices pair", `${P}bluetooth`],
+  ["Printers and scanners", "", "printer scanner print", `${P}printers`],
+  ["Mouse", "", "mouse pointer scroll", `${P}mousetouchpad`],
+  ["Touchpad", "", "touchpad gestures swipe", `${P}devices-touchpad`],
+  ["Typing", "", "typing keyboard autocorrect spelling", `${P}typing`],
+  ["Language", "", "language region keyboard layout", `${P}regionlanguage`],
+  ["Date and time", "", "date time clock zone", `${P}dateandtime`],
+  ["Notifications", "", "notifications do not disturb focus", `${P}notifications`],
+  ["Power and battery", "", "power battery sleep saver", `${P}powersleep`],
+  ["Storage", "What takes up room", "storage space disk full clean", `${P}storagesense`],
+  ["Installed apps", "Remove or change an app", "installed apps uninstall remove program", `${P}appsfeatures`],
+  ["Startup apps", "What starts with Windows", "startup apps start boot", `${P}startupapps`],
+  ["Windows Update", "", "windows update updates", `${P}windowsupdate`],
+  ["Windows Security", "", "security virus defender firewall threat protection", "windowsdefender:"],
+  ["Privacy", "", "privacy permissions camera location", `${P}privacy`],
+  ["Accounts", "", "account sign in password email user", `${P}yourinfo`],
+  ["Sign-in options", "", "pin fingerprint face password hello sign in", `${P}signinoptions`],
+  ["Colors", "Light and dark", "colors theme dark light mode accent", `${P}colors`],
+  ["Background", "", "background wallpaper picture", `${P}personalization-background`],
+  ["Fonts", "", "fonts typeface", `${P}fonts`],
+  ["Clipboard", "History of what you copied", "clipboard history copy paste", `${P}clipboard`],
+  ["About this laptop", "", "about system specs ram processor name version", `${P}about`],
+  ["Accessibility", "", "accessibility text size magnifier narrator", `${P}easeofaccess`],
+  ["Recovery", "", "recovery reset restore", `${P}recovery`],
+  ["Task Manager", "", "task manager processes memory cpu", "taskmgr.exe"],
+  ["Device Manager", "", "device manager drivers", "devmgmt.msc"],
+  ["Control Panel", "The older settings", "control panel", "control.exe"]
+].map(([name, more, words, open]) => ({ name, more, words: `${name} ${words}`, open }));
 
 // screens/find-smart.js
 function sum(raw) {
@@ -165,11 +205,13 @@ function usual(rows, memory, typed, now = Date.now()) {
 
 // screens/find.js
 var plain = (s) => s.toLowerCase().normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "");
+var tight = (s) => plain(s).replace(/[^\p{L}\p{N}]+/gu, "");
 function fits(name, q) {
   const n = plain(name);
   if (n.startsWith(q)) return 3;
   if (q.split(/\s+/).every((w) => n.split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w)))) return 2;
-  return n.includes(q) ? 1 : initials(name, q) ? 1.5 : 0;
+  const one = tight(q);
+  return n.includes(q) || q.includes(" ") && q.split(/\s+/).every((w) => n.includes(w)) ? 1 : initials(name, q) ? 1.5 : one.length > 2 && tight(name).includes(one) ? 0.5 : 0;
 }
 async function copy(text) {
   try {
@@ -184,11 +226,12 @@ async function copy(text) {
   }
 }
 function finder(root, place) {
-  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], folderApps = [], tabs = [], pages = [], claude = false, studying = false, sure = null, tidy2 = false, todo = null, memory = kept.get("picked", {});
+  let rows = [], side = [], at = 0, col = 0, moved = false, asked = 0, stop = null, slow = 0, all = false, windows = [], apps = [], files = null, inside = null, state = null, sites = [], folderApps = [], tabs = [], pages = [], claude = false, studying = false, sure = null, tidy2 = false, todo = null, memory = kept.get("picked", {});
   const input = h("input", { placeholder: "Find or open", "aria-label": "Find or open", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-controls": "found", "aria-expanded": "true" });
-  const list = h("ul", { id: "found", role: "listbox" });
+  const list = h("ul", { id: "found", role: "listbox", "aria-label": "Found at once" });
+  const right = h("ul", { id: "inside", role: "listbox", "aria-label": "Inside files, or all apps" }), hint = h("p", { class: "hint" });
   const said = h("p", { class: "wrong", role: "status", hidden: true });
-  root.replaceChildren(h("section", { class: "find" }, input, said, list));
+  root.replaceChildren(h("section", { class: "find" }, input, said, h("div", { class: "two" }, list, right), hint));
   const say = (t) => {
     said.textContent = t;
     said.hidden = !t;
@@ -213,38 +256,48 @@ function finder(root, place) {
     if (!left.length) return place.quit();
     sure = null;
     input.hidden = true;
+    right.hidden = hint.hidden = true;
     say(`Still running: ${left.join(", ")}. Close ${left.length > 1 ? "them" : "it"} from the icons at the bottom right once Seelen is gone, then restart.`);
     list.replaceChildren(h("li", {}, h("button", { class: "go", onclick: () => place.quit() }, "Close Seelen")));
     place.fit();
   }
-  const calm = (all, name) => studying ? all.filter((x) => !isAi(name(x))) : all;
+  const app = (a) => ({ kind: "Apps", name: a.name, go: () => place.toApp(a) });
+  const more = () => {
+    all = true;
+    look();
+  };
+  const calm = (all2, name) => studying ? all2.filter((x) => !isAi(name(x))) : all2;
   function build() {
     const q = plain(input.value.trim());
-    const best = (all, name, most, make) => all.map((x) => {
+    const best = (all2, name, most, make) => all2.map((x) => {
       const s = fits(name(x), q), r = s && make(x);
       return [s && s + boost(memory, `${r.kind}|${r.name}`, q) / 30, r];
     }).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, r]) => r);
     const win = (w) => ({ kind: "Open now", name: w.title || w.appName, more: w.appName === w.title ? "" : w.appName, go: () => place.toWindow(w.id) });
-    if (!q) return calm(windows, (w) => `${w.appName}`).slice(0, 7).map(win);
+    if (!q) return calm(windows, (w) => `${w.appName}`).slice(0, 12).map(win);
     const tab = (t) => ({ kind: "Tabs", name: t.title || t.host, more: t.host, go: () => toTab(t) });
-    const app = (a) => ({ kind: "Apps", name: a.name, go: () => place.toApp(a) });
     const site = (s) => ({ kind: "Sites", name: s.name, more: new URL(s.url).host.replace(/^www\./, ""), go: () => place.toSite(s.url) });
     const page = (p) => ({ kind: "Pages", name: p.name, more: p.group, go: () => ask("POST", "/pages", { open: p.url }) });
     const own = (a) => ({ kind: "Your apps", name: a.name, more: a.rel, go: () => ask("POST", "/apps", { start: a.rel }) });
-    const note = (n) => ({ kind: "Notes and files", name: n.name, more: n.line || n.folder, go: () => ask("POST", "/open", { rel: n.rel }) });
+    const file = (f) => ({ kind: "Files", name: f.name.replace(/\.md$/i, ""), more: f.dir ? `Folder in ${f.folder}` : f.folder, go: () => ask("POST", "/open", { path: f.path }), show: () => ask("POST", "/open", { path: f.path, show: true }) });
+    const setting = (x) => ({ kind: "Windows settings", name: x.name, more: x.more, go: () => place.runWindows(x.open) });
     const act = (a) => ({ kind: "Ondah", ...a });
     const total = sum(input.value);
     let found = [
-      ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 4, win),
-      ...best(tabs, (t) => `${t.title} ${t.host}`, 4, tab),
+      ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 3, win),
+      ...best(tabs, (t) => `${t.title} ${t.host}`, 3, tab),
       ...best(calm(apps, (a) => a.name), (a) => a.name, 4, app),
       ...best(pages, (p) => `${p.name} ${p.group}`, 4, page),
       ...best(sites.filter((s) => (!studying || s.study) && !pages.some((p) => p.url === s.url)), (s) => s.name, 3, site),
       ...best(folderApps.filter((a) => !a.inKula), (a) => `${a.name} ${a.rel.split("/").at(-1)}`, 3, own),
-      ...notes.slice(0, 5).map(note),
+      ...q.length > 3 ? best(SETTINGS, (x) => x.name, 1, setting) : [],
+      ...files?.near ? [] : (files?.files ?? []).map(file),
+      ...files?.more && !all ? [{ kind: "Files", name: "Show more files", more: "", stay: true, plainly: true, go: more }] : [],
+      ...q.length > 2 ? best(SETTINGS.filter((x) => q.length < 4 || !fits(x.name, q)), (x) => x.words, 2, setting) : [],
       ...q.length > 1 ? best(actions(), (a) => `${a.name} ${a.words}`, 3, act) : []
     ];
-    for (const r of found) r.key = `${r.kind}|${r.name}`;
+    if (!found.length && files?.near) found = files.files.map(file);
+    for (const r of found) if (!r.plainly) r.key = `${r.kind}|${r.name}`;
     found = usual(found, memory, q);
     if (!found.length && q.length > 3) found = [...windows.map((w) => [`${w.title} ${w.appName}`, win(w)]), ...apps.map((a) => [a.name, app(a)]), ...sites.map((s) => [s.name, site(s)]), ...folderApps.filter((a) => !a.inKula).map((a) => [a.name, own(a)]), ...actions().map((a) => [a.name, act(a)])].filter(([n, r]) => almost(n, q) && !(studying && (isAi(n) || r.kind === "Sites" && !sites.find((s) => s.name === r.name)?.study))).slice(0, 4).map(([, r]) => ({ ...r, key: `${r.kind}|${r.name}` }));
     return [
@@ -255,25 +308,76 @@ function finder(root, place) {
       ...claude && q.length > 1 ? [{ kind: "Claude", name: input.value.trim(), more: "Give to Claude", go: () => ask("POST", "/memo", { id: newId(), parts: [{ text: input.value.trim(), place: "Claude" }] }) }] : []
     ];
   }
+  function buildSide() {
+    if (!input.value.trim()) return calm(apps, (a) => a.name).toSorted((a, b) => a.name.localeCompare(b.name, void 0, { sensitivity: "base" })).map((a) => ({ ...app(a), kind: "All apps", key: `Apps|${a.name}` }));
+    return [
+      ...(inside?.inside ?? []).map((f) => ({ kind: "Inside files", name: f.name.replace(/\.md$/i, ""), more: [f.page > 1 || /\.(?:pdf|pptx)$/i.test(f.name) ? `page ${f.page}` : "", f.scan ? "scan" : "", f.near ? `\u201C${f.near}\u201D` : ""].filter(Boolean).join(", "), line: f.line, key: `Files|${f.path}`, go: () => ask("POST", "/open", { path: f.path }), show: () => ask("POST", "/open", { path: f.path, show: true }) })),
+      ...inside?.more && !all ? [{ kind: "Inside files", name: "Show more", more: "", stay: true, go: more }] : []
+    ];
+  }
+  const count = (n) => n.toLocaleString("en-US");
+  function about() {
+    const q = input.value.trim();
+    if (q.length < 2) return "";
+    if (!inside) return "Looking inside your files";
+    const s = state ?? {}, parts = [];
+    if (!s.files) return "Your files are being looked through for the first time. This side fills up as it goes.";
+    if (s.left) parts.push(s.battery ? `${count(s.left)} files are still to be read, once the laptop is plugged in.` : `${count(s.left)} files are still to be read.`);
+    if (s.scans) parts.push(`${s.scans === 1 ? "1 scan" : `${count(s.scans)} scans`} ${s.hub ? "being read by Organizer." : "can be read once Organizer is open."}`);
+    if (!inside.inside.length) parts.unshift("No other files have these words inside.");
+    return parts.join(" ");
+  }
+  const marked = (t) => t.split(/(\u0001[^\u0002]*\u0002)/).map((x) => x.startsWith("") ? h("mark", {}, x.slice(1, -1)) : x);
+  const lists = () => [rows, side];
+  const row = () => lists()[col][at];
   function draw() {
+    const was = moved ? row() : null;
     rows = build();
-    at = Math.min(at, Math.max(rows.length - 1, 0));
-    let kind = "";
-    list.replaceChildren(...rows.flatMap((r, i) => {
-      const head = r.kind === kind ? [] : [h("li", { class: "kind", role: "presentation" }, r.kind)];
-      kind = r.kind;
-      return [...head, h("li", { id: `row-${i}`, role: "option", "aria-selected": String(i === at), onpointermove: () => pick(i), onclick: () => go(r) }, h("span", {}, r.name), r.more && h("small", {}, r.more))];
-    }));
-    input.setAttribute("aria-activedescendant", rows.length ? `row-${at}` : "");
+    side = buildSide();
+    if (was) {
+      const i = lists()[col].findIndex((r) => r.name === was.name && r.kind === was.kind && r.more === was.more);
+      if (i >= 0) at = i;
+    } else if (!moved && input.value.trim()) {
+      at = 0;
+      col = /^(?:To-do|Memo|Claude)$/.test(rows[0]?.kind) && side[0]?.line && !inside.inside[0].near ? 1 : 0;
+    }
+    if (!lists()[col].length) col = rows.length ? 0 : 1;
+    at = Math.min(at, Math.max(lists()[col].length - 1, 0));
+    lists().forEach((all_, c) => {
+      const ul = c ? right : list, top = ul.scrollTop;
+      let kind = "";
+      ul.replaceChildren(...all_.flatMap((r, i) => {
+        const head = r.kind === kind ? [] : [h("li", { class: "kind", role: "presentation" }, r.kind)];
+        kind = r.kind;
+        return [...head, h("li", { id: `row-${c}-${i}`, class: r.line ? "deep" : null, role: "option", "aria-selected": String(c === col && i === at), onpointermove: (e) => {
+          if (e.movementX || e.movementY) pick(c, i);
+        }, onclick: () => go(r) }, h("span", {}, r.name), r.more && h("small", {}, r.more), r.line && h("p", {}, marked(r.line)))];
+      }), ...c && input.value.trim() && about() ? [h("li", { class: "about", role: "presentation" }, ...side.length ? [] : [h("b", {}, "Inside files")], about())] : []);
+      ul.scrollTop = moved || !input.value.trim() ? top : 0;
+    });
+    right.hidden = false;
+    right.classList.toggle("waiting", Boolean(input.value.trim()) && !inside);
+    point();
     place.fit();
   }
-  function pick(i, show) {
-    if (!rows.length) return;
-    at = (i + rows.length) % rows.length;
-    for (const el of list.querySelectorAll("[role=option]")) el.setAttribute("aria-selected", String(el.id === `row-${at}`));
-    input.setAttribute("aria-activedescendant", `row-${at}`);
-    if (show) list.querySelector(`#row-${at}`).scrollIntoView({ block: "nearest" });
+  function point() {
+    const r = row();
+    input.setAttribute("aria-activedescendant", r ? `row-${col}-${at}` : "");
+    input.setAttribute("aria-controls", col ? "inside" : "found");
+    hint.hidden = false;
+    hint.textContent = r?.show ? "Enter opens it. Ctrl Enter shows it in its folder." : side.length ? "Tab goes to the other side." : "";
   }
+  function pick(c, i, show) {
+    const all_ = lists()[c];
+    if (!all_.length) return;
+    col = c;
+    at = (i + all_.length) % all_.length;
+    moved = true;
+    for (const el of root.querySelectorAll("[role=option]")) el.setAttribute("aria-selected", String(el.id === `row-${col}-${at}`));
+    point();
+    if (show) root.querySelector(`#row-${col}-${at}`).scrollIntoView({ block: "nearest" });
+  }
+  const cross = () => pick(1 - col, 0, true);
   async function toTab(t) {
     await ask("POST", "/tabs", { go: t.id });
     for (let i = 0; i < 10; i++) {
@@ -286,6 +390,7 @@ function finder(root, place) {
     if (r.sure && sure !== r.name) {
       sure = r.name;
       say("");
+      right.hidden = hint.hidden = true;
       list.replaceChildren(h("li", { class: "ask" }, h("p", {}, r.sure), h("div", { class: "row" }, h("button", { class: "go", onclick: () => go(r) }, "Yes"), h("button", { onclick: () => {
         sure = null;
         input.focus();
@@ -310,44 +415,62 @@ function finder(root, place) {
       draw();
     }
   }
-  async function look() {
-    const mine = ++asked;
-    const q = input.value.trim();
+  function look() {
+    const mine = ++asked, q = input.value.trim(), said_ = `q=${encodeURIComponent(input.value.trimStart())}${all ? "&all=1" : ""}`;
+    stop?.abort();
+    stop = new AbortController();
+    clearTimeout(slow);
     if (q.length < 2) {
-      notes = [];
-      return;
+      files = inside = null;
+      return draw();
     }
-    try {
-      const got = await ask("GET", `/find?q=${encodeURIComponent(q)}`);
+    const get = (at_, then) => ask("GET", `${at_}?${said_}`, void 0, 2e4, stop.signal).then((got) => {
       if (mine !== asked) return;
-      ({ notes, sites, claude } = got);
+      then(got);
+      if (!sure) draw();
+    }, () => {
+    });
+    get("/names", (got) => {
+      files = got;
+    });
+    get("/find", (got) => {
+      ({ sites, claude } = got);
       folderApps = got.apps ?? [];
       tabs = got.tabs ?? [];
       pages = got.pages ?? [];
       todo = got.todo ? { ...got.todo, for: q } : null;
       studying = got.study;
-    } catch {
-      if (mine !== asked) return;
-      notes = [];
-    }
-    if (!sure) draw();
+    });
+    slow = setTimeout(() => get("/inside", (got) => {
+      inside = got;
+      state = got.state;
+    }), 130);
   }
   input.addEventListener("input", () => {
     at = 0;
+    col = 0;
+    moved = false;
+    all = false;
+    inside = null;
     say("");
     draw();
     look();
   });
   input.addEventListener("keydown", (e) => {
+    const end = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      pick(at + 1, true);
+      pick(col, at + 1, true);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      pick(at - 1, true);
+      pick(col, at - 1, true);
+    } else if (e.key === "Tab" && !e.altKey || e.key === "ArrowRight" && end && col === 0 && side.length || e.key === "ArrowLeft" && col === 1) {
+      e.preventDefault();
+      if (lists()[1 - col].length) cross();
     } else if (e.key === "Enter" && !e.isComposing) {
       e.preventDefault();
-      if (rows[at]) go(rows[at]);
+      const r = row();
+      if (r) go(e.ctrlKey && r.show ? { ...r, go: r.show } : r);
     }
   });
   document.addEventListener("keydown", (e) => {
@@ -365,10 +488,11 @@ function finder(root, place) {
       input.hidden = false;
       input.value = "";
       sure = null;
-      at = 0;
-      notes = [];
-      todo = null;
+      at = col = 0;
+      moved = all = false;
+      files = inside = todo = null;
       say("");
+      list.scrollTop = right.scrollTop = 0;
       draw();
       input.focus();
       ({ windows, apps, tidy: tidy2 } = await place.open());
@@ -6078,6 +6202,10 @@ var reach = {
   },
   toWindow: (id) => invoke2(SeelenCommand.WegToggleWindowState, { id, wasFocused: false }),
   toApp: (app) => invoke2(SeelenCommand.OpenFile, { path: app.path }),
+  runWindows: (program) => {
+    const [p, ...args] = program.split(" ");
+    return invoke2(SeelenCommand.Run, { program: p, args: args.length ? args.join(" ") : null, workingDir: null, elevated: false });
+  },
   toSite: (url) => void window.open(url, "_blank", "noopener"),
   toSpace: (id) => invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: id }),
   close: (id) => invoke2(SeelenCommand.WegCloseApp, { id }),

@@ -7,7 +7,7 @@ import { cleanLink } from "./calendar.mjs";
 import { Problem } from "./vault.mjs";
 
 export const folder = () => process.env.ONDAH_HOME || path.join(process.env.APPDATA || path.join(os.homedir(), ".config"), "Ondah");
-const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false, studyPages: [], welcomed: false };
+const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false, studyPages: [], welcomed: false, lookOff: [], lookAlso: [] };
 
 export class Settings {
   #file = path.join(folder(), "settings.json");
@@ -53,6 +53,7 @@ export class Settings {
     if ("slowAfter" in want) { if (![0, 15, 30, 60].includes(want.slowAfter)) throw new Problem("Pick one of the times.", 400); next.slowAfter = want.slowAfter; }
     if (want.studyPages) next.studyPages = want.studyPages.map(String).slice(0, 200);
     if (typeof want.welcomed === "boolean") next.welcomed = want.welcomed;
+    for (const k of ["lookOff", "lookAlso"]) if (Array.isArray(want[k])) next[k] = [...new Set(want[k].map((p) => String(p).trim()).filter((p) => path.isAbsolute(p)).map((p) => path.resolve(p)))].slice(0, 200);
     if (want.chrome === true) next.chrome = true;
     if ("alone" in want) {
       if (!Array.isArray(want.alone) || want.alone.length > 200) throw new Problem("Those apps can't be saved.", 400);

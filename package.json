@@ -9,6 +9,7 @@
   "devDependencies": {
     "@seelen-ui/lib": "2.9.0",
     "esbuild": "^0.25.0",
-    "ical.js": "^2.1.0"
+    "ical.js": "^2.1.0",
+    "unpdf": "^0.12.2"
   }
 }

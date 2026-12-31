@@ -234,6 +234,9 @@ try {
             Stop-Seelen $at
             Set-Switches 'off'
             & (Join-Path $here 'install.ps1') -Remove -Node $node -Quiet
+            # What Find knew about your files. The reader may need a moment to let go of it.
+            $index = Join-Path $env:LOCALAPPDATA 'OndahIndex'
+            for ($i = 0; $i -lt 10 -and (Test-Path -LiteralPath $index); $i++) { Remove-Item -LiteralPath $index -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $index) { Start-Sleep -Milliseconds 600 } }
             if ($Seelen -and $at -and -not $at.Store) {
                 Say 'Removing Seelen UI. Windows will ask for permission'
                 try { Start-Process (Join-Path $at.Dir 'uninstall.exe') -ArgumentList '/S' -Verb RunAs -Wait } catch { Say 'Seelen UI is still there. You can remove it in Windows Settings.' }

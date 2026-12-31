@@ -426,7 +426,7 @@ export function home(root, { poke = () => {}, apps = null, toApp = () => {} } = 
       try { data = { ...data, settings: (await ask("PUT", "/settings", want)).settings }; kept.set("today", data); say(at, ""); draw(); return true; }
       catch (e) { say(at, e.message); return false; }
     }
-    for (const at of ["you", "sites", "calendar", "phone"]) wrong[at] = h("p", { class: "wrong", role: "status" });
+    for (const at of ["you", "sites", "calendar", "phone", "files"]) wrong[at] = h("p", { class: "wrong", role: "status" });
 
     const rows = h("div", {});
     async function saveSites(next) {
@@ -498,11 +498,24 @@ export function home(root, { poke = () => {}, apps = null, toApp = () => {} } = 
         h("form", { class: "add", onsubmit: (e) => (code.value.trim() ? pair(e, { do: "pair", code: code.value }) : e.preventDefault()) }, code, h("button", { class: "plain" }, "Connect"))].filter(Boolean));
     }
     fillPhone();
+    // Where Find looks. Off means its files are forgotten.
+    const folders = h("div", {}), known = h("p", { class: "none" });
+    async function fillFolders(body) {
+      let got; try { got = body ? await ask("POST", "/places", body) : await ask("GET", "/places"); say("files", ""); } catch (e) { say("files", e.message); return false; }
+      const n = (x) => x.toLocaleString("en-US"), s = got.state;
+      known.textContent = s.files ? `Knows ${n(s.files)} files.${s.left ? ` ${n(s.left)} are still to be read.` : ""}${s.scans ? ` ${n(s.scans)} scans wait for Organizer.` : ""}` : "Your files haven't been looked through yet.";
+      folders.replaceChildren(h("div", { class: "row" }, got.places.map((p) => h("button", { class: "allow", title: p.path, "aria-pressed": String(p.on), onclick: () => fillFolders(p.own ? { remove: p.path } : { path: p.path, on: !p.on }) }, p.name))));
+      return true;
+    }
+    fillFolders();
+    const folder = h("input", { class: "field", placeholder: "C:\\Projects", "aria-label": "Another folder", autocomplete: "off", spellcheck: "false" });
+    const addFolder = h("form", { class: "add", onsubmit: async (e) => { e.preventDefault(); if (folder.value.trim() && await fillFolders({ add: folder.value })) folder.value = ""; } }, folder, h("button", { class: "plain" }, "Add"));
     show(head("Settings"),
       h("section", { id: "sites" }, h("h3", {}, "Your sites"), h("p", {}, "Mark the ones you need while studying. The rest of the web closes until you are done."), rows, addSite, wrong.sites,
         inChrome, field("Minutes in one session", "studyMinutes", "sites"), forStudy),
       h("section", { id: "calendar" }, h("h3", {}, "Your calendars"), h("p", {}, "In Google Calendar: Settings, pick a calendar, then “Secret address in iCal format”. The link stays on this laptop, and Ondah only reads from it."), cals, addCal, wrong.calendar, field("Count the days to events with this word", "examWord", "calendar")),
       h("section", { id: "phone" }, h("h3", {}, "Your phone"), h("p", {}, "Keep, your to-dos, the Inbox, To read, your day plan and Claude’s answers stay the same on both, even when Kula is closed. In Kula: Settings, “Pair phone or another computer”, then “Copy pairing text”. Treat that code like a password."), phone, wrong.phone),
+      h("section", { id: "files" }, h("h3", {}, "Where Find looks"), h("p", {}, "Names and the words inside, scans too. It all stays on this laptop. Files that are only in OneDrive’s cloud are found by name."), folders, addFolder, wrong.files, known),
       h("section", { id: "you" }, h("h3", {}, "You"), field("Name in the greeting", "name", "you"), looks, wrong.you,
         h("button", { class: "quiet again", onclick: async () => { if (await put("you", { welcomed: false })) { first.again(); close(); drawNow(true); } } }, "Ask me the first questions again")));
     (where === "calendar" ? link : address).focus({ preventScroll: true });

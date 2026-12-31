@@ -19,13 +19,14 @@ import { getPage } from "./fetch-page.mjs";
 import { Apps } from "./apps.mjs";
 import { Chrome, chromeKey, closedTo, EXTENSION, within } from "./chrome.mjs";
 import { changePages, isStudy, openTab, shownPages } from "./pages.mjs";
+import { Library, places } from "./library.mjs";
 import { Speed } from "./speed.mjs";
 import { Drives } from "./drives.mjs";
 
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, apps = null, speed = new Speed(settings), chrome = new Chrome(), version = "", page = getPage, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, apps = null, speed = new Speed(settings), chrome = new Chrome(), version = "", library = new Library(), keeper = null, page = getPage, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
   study.chrome = chrome; study.changed = () => chrome.changed();
   let vault = null;
   const notes = () => {
@@ -237,9 +238,41 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       // Plain words that are clearly a to-do: "call mum tomorrow at 5pm".
       const said = (q.get("q") ?? "").trim().slice(0, 300), today = isoDay(now()), parts = said.includes(" ") ? parse(said, { today, ready: [], notes: [] }) : [];
       const t = parts.length === 1 && ["To-do", "Calendar"].includes(parts[0].place) && !parts[0].unsure ? todo(parts[0].text, today) : null;
-      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : new Date(`${t.due}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, pages: (await lookAtPages().catch(() => ({ groups: [] }))).groups.flatMap((g) => g.pages.filter((p) => !p.closed).map((p) => ({ name: p.name, url: p.url, group: g.name }))), claude: claude.there, apps: await apps.shown().catch(() => []), tabs: chrome.tabs(study.shown.on ? closedTo(study) : null) };
+      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : new Date(`${t.due}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock(t.at)}`].filter(Boolean).join(" ") }, study: study.shown.on, sites: settings.shown.sites, pages: (await lookAtPages().catch(() => ({ groups: [] }))).groups.flatMap((g) => g.pages.filter((p) => !p.closed).map((p) => ({ name: p.name, url: p.url, group: g.name }))), claude: claude.there, apps: await apps.shown().catch(() => []), tabs: chrome.tabs(study.shown.on ? closedTo(study) : null) };
     },
-    async "POST /open"({ rel }) {
+    /** By name: quick, so it can be asked at every key. */
+    async "GET /names"(_, q) {
+      const said = (q.get("q") ?? "").slice(0, 200), most = q.get("all") ? 60 : 8, { files, near, more } = await library.names(said, most);
+      if (files.length || (await library.state()).files) return { files, near, more };
+      // The first time, before the files were looked through, the notes can already be found.
+      return { files: (await finder().find(said, most).catch(() => [])).filter((n) => !n.line).map((n) => ({ path: path.join(path.resolve(settings.all.notes), n.rel), name: path.basename(n.rel), folder: n.folder, dir: false, time: 0 })), more: false };
+    },
+    /** By what is inside, which may take a little longer. */
+    async "GET /inside"(_, q) {
+      const said = (q.get("q") ?? "").slice(0, 200), all = Boolean(q.get("all")), named = new Set((await library.names(said, 8)).files.map((f) => f.path));
+      const state = await library.state();
+      if (!state.files) return { inside: said.trim().length < 2 ? [] : (await finder().find(said, 8).catch(() => [])).filter((n) => n.line).map((n) => ({ path: path.join(path.resolve(settings.all.notes), n.rel), name: path.basename(n.rel), page: 1, scan: false, near: "", line: n.line })), more: false, state };
+      return { ...(await library.inside(said, { most: all ? 60 : 8, skip: (p) => named.has(p) })), state };
+    },
+    async "GET /places"() { return { places: places(settings.all), state: await library.state() }; },
+    async "POST /places"({ path: at, on, add, remove }) {
+      const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase(), { lookOff, lookAlso } = settings.all;
+      if (add !== undefined) {
+        const p = String(add).trim().replace(/^"|"$/g, ""); let is = null; try { is = await fs.stat(p); } catch { /* not there */ }
+        if (!path.isAbsolute(p) || !is?.isDirectory()) throw new Problem("That folder wasn't found. Copy its address from File Explorer.", 400);
+        await settings.change({ lookAlso: [...lookAlso, p], lookOff: lookOff.filter((x) => !same(x, p)) });
+      } else if (remove !== undefined) await settings.change({ lookAlso: lookAlso.filter((x) => !same(x, String(remove))) });
+      else if (typeof at === "string") await settings.change({ lookOff: on ? lookOff.filter((x) => !same(x, at)) : [...lookOff, at] });
+      keeper?.changed();
+      return { places: places(settings.all), state: await library.state() };
+    },
+    async "POST /open"({ rel, path: file, show }) {
+      if (typeof file === "string") {
+        if (!(await library.has(file)) && !(await finder().has(path.relative(path.resolve(settings.all.notes), file).split(path.sep).join("/")).catch(() => false))) throw new Problem("That file is no longer there.");
+        // A script would run, so its folder opens with it selected.
+        try { await (show || /\.(?:bat|cmd|ps1|vbs|vbe|js|jse|wsf|reg|scr|com|hta)$/i.test(file) ? programs.show(file) : programs.open(file)); } catch { throw new Problem("That couldn't be opened."); }
+        return {};
+      }
       if (typeof rel !== "string" || !(await finder().has(rel))) throw new Problem("That file is no longer there.");
       try { await programs.open(path.join(path.resolve(settings.all.notes), rel)); } catch { throw new Problem("That couldn't be opened."); }
       return {};
@@ -289,7 +322,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     async "POST /look"({ dark }) { if (typeof dark !== "boolean") throw new Problem("Ondah doesn't know that.", 400); try { await programs.look(dark); } catch { throw new Problem("That couldn't be changed. It is in Windows Settings, under Personalization, Colors."); } return {}; },
     async "PUT /settings"(want) {
       delete want.notes; delete want.slowAfter; delete want.alone; // Only the installer says where the notes are.
-      delete want.chrome; delete want.studyPages;
+      delete want.chrome; delete want.studyPages; delete want.lookOff; delete want.lookAlso;
       await settings.change(want);
       chrome.changed();
       return { settings: settings.shown };
@@ -340,7 +373,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       if (!res.headersSent) send(e.status ?? 500, { problem: e instanceof Problem ? e.message : "Something went wrong while saving. Nothing was lost; try again." });
     }
   });
-  server.pages = lookAtPages;
+  server.pages = lookAtPages; server.library = library;
   server.tasks = tasks;
   server.apps = apps;
   return server;

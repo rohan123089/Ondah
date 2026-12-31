@@ -12,6 +12,7 @@ import { serve } from "./server.mjs";
 import { Study } from "./study.mjs";
 import { kulaState, Sync } from "./sync.mjs";
 import { Blocker } from "./blocker.mjs";
+import { Keeper } from "./keeper.mjs";
 import { putExtension } from "./chrome.mjs";
 import { Speed } from "./speed.mjs";
 import { Updates } from "./updates.mjs";
@@ -60,14 +61,15 @@ const updates = new Updates();
 updates.tidy();
 const version = typeof ONDAH_VERSION === "undefined" ? "0.0.0" : ONDAH_VERSION;
 await putExtension(path.join(here, "chrome"), path.join(folder(), "chrome"), { ...settings.all, version }).catch((e) => console.error(`The Chrome extension wasn't put in place: ${e.message}`));
+const keeper = new Keeper(settings, { reader: path.join(here, "reader.mjs") });
 const page = (name) => fs.readFileSync(path.join(here, "pages", `${name}.html`), "utf8");
-const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes"), "/see/pages": page("pages") }, blocker, study, claude, sync, updates, speed, version, stop: () => process.exit(0) });
+const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes"), "/see/pages": page("pages") }, blocker, study, claude, sync, updates, speed, version, keeper, stop: () => { keeper.stop(); process.exit(0); } });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);
 });
 server.listen(settings.all.port, "127.0.0.1", () => {
-  server.tasks.wake();
+  server.tasks.wake(); keeper.start();
   server.pages().catch(() => {});
   server.apps.listen(settings.all.port + 1).then(() => server.apps.list().catch(() => {}));
   // The key goes after "#", which browsers never send anywhere.

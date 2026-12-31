@@ -207,6 +207,15 @@ leaves the note in Keep. Sticky notes and the study clock don't show in shared s
 
 ## Find or open
 
+Press the **Windows key** (or Alt+Space). Left is there at once: windows, apps, pages, files by name and Windows' own settings.
+Right fills in a moment later with the words inside your files, scans too. Tab goes across, Enter opens, Ctrl+Enter shows a file in its folder.
+
+- A space parts words. A space at the end means the word is finished. The same spacing comes first.
+- It looks in your own folders, your folders on C: and your notes. Change that in **Ondah settings**, Where Find looks.
+- A separate reader fills the list at the lowest priority (`helper/src/reader.mjs`). On battery it only reads names. The list is `%LOCALAPPDATA%\OndahIndex`, and goes when Ondah goes.
+- Scans come from Organizer's shared store. Without Organizer they are found by name only.
+- Not read: files that are only in the cloud, photos, notes marked `privacy: local`, and anything named like a password or key.
+
 Press Alt+Space and type. It looks through open windows, apps, your sites, and the names and words of
 your notes, and tabs in Chrome. Enter opens the first one. The last line always saves what you typed as a memo. Notes open
 in Kula. While you study, only your study sites show.

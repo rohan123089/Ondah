@@ -23,6 +23,7 @@ const reach = {
   },
   toWindow: (id) => invoke(SeelenCommand.WegToggleWindowState, { id, wasFocused: false }),
   toApp: (app) => invoke(SeelenCommand.OpenFile, { path: app.path }),
+  runWindows: (program) => { const [p, ...args] = program.split(" "); return invoke(SeelenCommand.Run, { program: p, args: args.length ? args.join(" ") : null, workingDir: null, elevated: false }); },
   toSite: (url) => void window.open(url, "_blank", "noopener"),
   toSpace: (id) => invoke(SeelenCommand.SwitchWorkspace, { workspaceId: id }),
   close: (id) => invoke(SeelenCommand.WegCloseApp, { id }),
@@ -73,7 +74,7 @@ export async function asPopup(start, { down = 0.28 } = {}) {
   await widget.init({ autoSizeByContent: root, closeOnHide: false });
   const box = start({ hide: () => widget.hide(), fit() {}, poke, ...reach });
   widget.onVisibilityChange((visible) => { if (visible) setTimeout(() => box.start(), 30); });
-  // In the middle of the screen the mouse is on, a little above halfway.
+  // In the middle of the screen the mouse is on, a little above halfway. Seelen's library puts it away when the key comes again.
   widget.onTrigger(async ({ customArgs } = {}) => {
     if (customArgs?.text) box.fill?.(customArgs.text);
     const [x, y] = await invoke(SeelenCommand.GetMousePosition);

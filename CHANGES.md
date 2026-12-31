@@ -1,5 +1,14 @@
 # What's new
 
+## 0.23.0
+
+- **The Windows key opens Find.** Before, it opened a list that only knew apps. Alt+Space still works, and pressing again closes it.
+- **Find has two sides.** Left is there at once: windows, apps, pages and files by name. Right fills in a moment later with the words inside your files. With nothing typed, the right side is every app, A to Z.
+- **It looks through your whole laptop:** your own folders, folders of yours on C:, and your notes. It reads PDFs, Word, PowerPoint, Excel and text, and scans that Organizer has read.
+- **Several words work.** A space parts words, in any order, and the same spacing comes first. A slip of one letter is forgiven when nothing fits.
+- Windows' own settings are in Find too, such as File extensions.
+- Which folders it looks in is under More, **Ondah settings**, Where Find looks. The list stays on this laptop.
+
 ## 0.22.0
 
 - **A calmer Home.** One thing to do and one Start button. Plan, Today, Pages, Apps and Memo are along the bottom, and each opens on the right.

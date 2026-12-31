@@ -11,6 +11,11 @@ shortcuts:
     command: ["widget", "trigger", "${self.id}"]
     label: Find or open
     defaultKeys: ["Alt", "Space"]
+  # Seelen's own list of apps has this key and only knows apps. Setup turns that one off, and back on when Ondah goes.
+  - id: ondah-find-win
+    command: ["widget", "trigger", "${self.id}"]
+    label: Find or open, with the Windows key
+    defaultKeys: ["Win"]
 html: !include index.html
 js: !include index.js
 css: !include index.css

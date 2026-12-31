@@ -20,6 +20,8 @@ What Ondah uses from others. Seelen UI and the Windhawk mods are installed on th
 | Day plan | calm ports | Rohan's own | One note, the same rules here (`helper/src/kula.mjs`) and there (`PlanNote.kt`) |
 | Folder apps | Kula, `electron/folderApps.cjs` | Rohan's own | The same `space.md` and page tools, rewritten for the helper in `helper/src/apps.mjs` |
 | Kula's sync | `ba453f8` | Rohan's own | Copied unchanged into `helper/src/kula-sync/` |
+| [unpdf](https://github.com/unjs/unpdf) | 0.12.2, with Mozilla's PDF.js inside | MIT, Apache-2.0 | Reads the words in PDFs for Find. Built into `dist/helper/reader.mjs`, unchanged |
+| Organizer | `0f9287b` | Rohan's own | How Find looks inside files follows its `text-index.mjs`, rewritten with a database in `helper/src/library.mjs` and `reader.mjs`. Scans come from the store it shares (contract v1), read only |
 | Kula | read in December 2026 | Rohan's own | The privacy rules in `helper/src/privacy.mjs` follow its `privacyZones.cjs` |
 | [Newsreader](https://github.com/productiontype/Newsreader) | `@fontsource-variable/newsreader` 6.0.2, Latin | OFL-1.1 | Font, inside `theme/shared/_fonts.scss` |
 | [IBM Plex Sans](https://github.com/IBM/plex) | `@fontsource-variable/ibm-plex-sans` 6.0.1, Latin | OFL-1.1 | Font, inside `theme/shared/_fonts.scss` |

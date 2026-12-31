@@ -35,7 +35,11 @@ test("the bars go away, and come back exactly as they were", () => {
   run("on"); run("on");
   assert.deepEqual(get().byWidget["@seelen/fancy-toolbar"], { enabled: false, position: "Top" });
   assert.deepEqual(get().byWidget["@seelen/weg"], { enabled: true, size: 40, hideMode: "Always" });
+  assert.equal(get().byWidget["@seelen/apps-menu"].enabled, false, "the Windows key is Find's now");
   run("off"); assert.deepEqual(get(), was);
+  // Version 0.22 was here: it knew the bars, and not yet the list of apps.
+  fs.writeFileSync(f, JSON.stringify({ ...was, byWidget: { ...was.byWidget, "@seelen/apps-menu": { enabled: true, x: 1 } } })); run("on"); const memo = JSON.parse(fs.readFileSync(memory, "utf8")); delete memo.bars["@seelen/apps-menu"]; fs.writeFileSync(memory, JSON.stringify(memo));
+  const s2 = get(); s2.byWidget["@seelen/apps-menu"].enabled = true; fs.writeFileSync(f, JSON.stringify(s2)); run("on"); assert.deepEqual(get().byWidget["@seelen/apps-menu"], { enabled: false, x: 1 }); run("off"); assert.deepEqual(get().byWidget["@seelen/apps-menu"], { enabled: true, x: 1 }); assert.deepEqual(get().byWidget["@seelen/weg"], was.byWidget["@seelen/weg"]);
   // An older Ondah was here, and remembered nothing about the bars.
   fs.writeFileSync(f, JSON.stringify({ ...was, activeThemes: ["@default/theme", "@ondah/paper"] })); fs.writeFileSync(memory, JSON.stringify({ activeThemes: ["mine"], seasonEvents: true }));
   run("on"); assert.equal(get().byWidget["@seelen/fancy-toolbar"].enabled, false);

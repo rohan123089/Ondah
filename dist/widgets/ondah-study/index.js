@@ -38,11 +38,12 @@ async function blocked() {
     return false;
   }
 }
-async function ask(method, path, body, wait = 2e4) {
+async function ask(method, path, body, wait = 2e4, stop = null) {
   let r;
   try {
-    r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(wait) });
-  } catch {
+    r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: stop ? AbortSignal.any([stop, AbortSignal.timeout(wait)]) : AbortSignal.timeout(wait) });
+  } catch (e) {
+    if (stop?.aborted) throw e;
     throw new Off(await blocked() ? "Home isn't allowed to reach your notes on this laptop. If it asks at the top, choose Allow." : "Your notes can't be reached right now.");
   }
   const answer = await r.json().catch(() => ({}));

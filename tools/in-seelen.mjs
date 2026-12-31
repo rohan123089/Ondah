@@ -26,12 +26,19 @@ const opened = [];
 fs.mkdirSync(path.join(dir, "Medical School"));
 fs.writeFileSync(path.join(dir, "Medical School/Hypertension.md"), "Two or more readings on two or more visits.\n");
 let stopped = false;
-const programs = { async open(f) { opened.push(path.basename(f)); }, async examMode() { return ["Windhawk"]; } };
+const programs = { async open(f) { opened.push(path.basename(f)); }, async show(f) { opened.push(`in its folder: ${path.basename(f)}`); }, async examMode() { return ["Windhawk"]; } };
 let pace = { there: true, after: 0, alone: [], slowed: [] }; const paced = [], ended = [];
 let plugged = [], ejects = [], up = { here: "0.13.0", ready: null, busy: "", last: { ok: true, version: "0.13.0" }, page: "https://github.com/x" };
 let appWindow = ""; fs.mkdirSync(path.join(dir, "School/Study"), { recursive: true }); fs.writeFileSync(path.join(dir, "School/Study/space.md"), "---\ntype: space\nview: d.html\n---\n"); fs.writeFileSync(path.join(dir, "School/Study/d.html"), "<title>Understory</title>");
 programs.window = async (u) => { appWindow = u; };
-const server = serve(settings, { blocker, pages, programs, updates: { shown: async () => up, check: async () => (up = { ...up, ready: { version: "0.14.0", words: "- **Study** has Understory\n- Faster start" } }), apply: async () => (up = { ...up, busy: "placing" }) }, speed: { get shown() { return pace; }, async idle(p) { paced.push(p); return (pace = { ...pace, slowed: pace.after ? p : [] }); }, async change({ after, alone }) { return (pace = { ...pace, ...(after === undefined ? {} : { after }), ...(alone ? { alone } : {}) }); }, async end(p) { ended.push(p); return { ended: true }; }, async wakeAll() {} }, drives: { list: async () => plugged, eject: async (id) => { const how = ejects.shift(); if (how === "out") plugged = plugged.filter((d) => d.id !== id); return how; } }, stop: () => { stopped = true; } });
+// Real files, read by the real reader.
+const laptop = fs.mkdtempSync(path.join(os.tmpdir(), "ondah-")), put = (f, t) => { fs.mkdirSync(path.dirname(path.join(laptop, f)), { recursive: true }); fs.writeFileSync(path.join(laptop, f), t); };
+process.env.SHARED_OCR_ROOT = path.join(laptop, "..", "ondah-no-scans");
+put("Projects/file extensions/list of types.txt", "docx, pdf"); put("Downloads/FileExtensions.reg", "x"); put("Downloads/file-extensions guide.md", "How to show file extensions in File Explorer."); put("Documents/Renal/Week 3 renal physiology.md", "The thick ascending limb reabsorbs sodium, potassium and chloride. Loop diuretics act here."); put("Documents/Renal/Diuretics table.csv", "Loop diuretics,furosemide\nThiazides,distal tubule"); put("Downloads/syllabus.txt", "Week 3: renal physiology and loop diuretics. Quiz on Friday."); put("Downloads/scan.png", Buffer.alloc(20_000, 3));
+const { Library, openLibrary } = await import("../helper/src/library.mjs"), { Reader } = await import("../helper/src/reader.mjs");
+const index = await openLibrary(path.join(laptop, "../", `${path.basename(laptop)}.db`), { write: true }); { const r = new Reader(index, { battery: async () => false, find: async () => null, pace: 0 }); await r.walk([laptop, dir]); await r.read(); await r.scans(); }
+const library = new Library({ file: path.join(laptop, "../", `${path.basename(laptop)}.db`) });
+const server = serve(settings, { library, blocker, pages, programs, updates: { shown: async () => up, check: async () => (up = { ...up, ready: { version: "0.14.0", words: "- **Study** has Understory\n- Faster start" } }), apply: async () => (up = { ...up, busy: "placing" }) }, speed: { get shown() { return pace; }, async idle(p) { paced.push(p); return (pace = { ...pace, slowed: pace.after ? p : [] }); }, async change({ after, alone }) { return (pace = { ...pace, ...(after === undefined ? {} : { after }), ...(alone ? { alone } : {}) }); }, async end(p) { ended.push(p); return { ended: true }; }, async wakeAll() {} }, drives: { list: async () => plugged, eject: async (id) => { const how = ejects.shift(); if (how === "out") plugged = plugged.filter((d) => d.id !== id); return how; } }, stop: () => { stopped = true; } });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
 const loader = (await build({ entryPoints: [path.join(seelen, "src/ui/vanilla/third_party/index.ts")], bundle: true, write: false, outdir: "x", format: "esm" })).outputFiles;
@@ -228,6 +235,8 @@ const find = await open("@ondah/find");
 await find.p.waitForTimeout(500); await fire(find);
 const ask = find.p.getByRole("combobox");
 await find.p.getByText("Lecture 14, acid-base").waitFor(); await find.p.waitForTimeout(400);
+const shown = () => find.p.evaluate(() => getComputedStyle(document.documentElement).opacity);
+assert.equal(await shown(), "1", "it can be seen"); await fire(find); await find.p.waitForTimeout(500); assert.equal(await shown(), "0", "the same key puts it away"); await fire(find); await find.p.waitForTimeout(500); assert.equal(await shown(), "1");
 await find.p.screenshot({ path: path.join(out, "find-open.png") });
 await ask.fill("spot"); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(300);
 assert.equal(find.asked("weg_toggle_window_state")[0][1].id, "spotify", "an open window comes before its app");
@@ -247,6 +256,16 @@ await fire(find); await find.p.waitForTimeout(400);
 await fire(find); await find.p.waitForTimeout(400);
 await ask.fill("two or more"); await find.p.getByText("Two or more readings").waitFor(); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(400);
 assert.deepEqual(opened, ["Hypertension.md"]);
+{ // Left at once, right when it is there. Tab goes across, and a script is only shown in its folder.
+  await fire(find); await find.p.waitForTimeout(400); const left = find.p.locator("#found"), right = find.p.locator("#inside");
+  await right.getByRole("option", { name: /Spotify/ }).first().waitFor(); assert.ok(await right.getByText("All apps", { exact: true }).count(), "every app while nothing is typed");
+  await ask.fill("file extensions"); await left.getByRole("option", { name: /^file extensions/ }).waitFor(); await right.getByRole("option", { name: /guide/ }).or(left.getByRole("option", { name: /guide/ })).first().waitFor(); await left.getByRole("option", { name: /^File extensions ?Show the/ }).waitFor(); assert.equal(await left.getByText("FileExtensions.reg").count(), 0, "a space parts words");
+  await find.p.waitForTimeout(400); await find.p.screenshot({ path: path.join(out, "find-files.png") });
+  await ask.fill("loop diuretics"); await right.locator("mark").first().waitFor(); assert.equal(await right.getByRole("option").count(), 3); await right.getByText("1 scan can be read once Organizer is open.").waitFor();
+  assert.equal(await right.getByRole("option", { selected: true }).count(), 1, "nothing on the left fits, so Enter means the right"); await find.p.keyboard.press("Tab"); assert.equal(await left.getByRole("option", { selected: true }).count(), 1); await find.p.keyboard.press("Tab"); await find.p.keyboard.press("ArrowDown"); assert.equal(await right.getByRole("option", { selected: true }).count(), 1); await find.p.waitForTimeout(250); await find.p.screenshot({ path: path.join(out, "find-inside.png") });
+  await find.p.keyboard.press("Control+Enter"); await find.p.waitForTimeout(400); assert.match(opened.at(-1), /^in its folder: /);
+  await fire(find); await find.p.waitForTimeout(400); await ask.fill("fileextensions"); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(300); assert.deepEqual([find.asked("run").at(-1)[1].program, find.asked("run").at(-1)[1].args], ["control.exe", "folders"]); await fire(find); await find.p.waitForTimeout(400); await ask.fill("fileextensions"); await left.getByRole("option", { name: /FileExtensions\.reg/ }).click(); await find.p.waitForTimeout(400); assert.equal(opened.at(-1), "in its folder: FileExtensions.reg");
+}
 await fire(find); await find.p.waitForTimeout(400);
 await ask.fill("s"); await ask.fill("hyper"); await find.p.getByRole("option", { name: /Hypertension/ }).first().waitFor(); await find.p.waitForTimeout(300);
 await find.p.screenshot({ path: path.join(out, "find-typed.png") });

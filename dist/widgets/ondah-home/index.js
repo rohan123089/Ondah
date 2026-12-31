@@ -55,11 +55,12 @@ async function blocked() {
     return false;
   }
 }
-async function ask(method, path, body, wait = 2e4) {
+async function ask(method, path, body, wait = 2e4, stop = null) {
   let r;
   try {
-    r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(wait) });
-  } catch {
+    r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: stop ? AbortSignal.any([stop, AbortSignal.timeout(wait)]) : AbortSignal.timeout(wait) });
+  } catch (e) {
+    if (stop?.aborted) throw e;
     throw new Off(await blocked() ? "Home isn't allowed to reach your notes on this laptop. If it asks at the top, choose Allow." : "Your notes can't be reached right now.");
   }
   const answer = await r.json().catch(() => ({}));
@@ -1271,7 +1272,7 @@ function home(root, { poke: poke2 = () => {
         return false;
       }
     }
-    for (const at of ["you", "sites", "calendar", "phone"]) wrong[at] = h("p", { class: "wrong", role: "status" });
+    for (const at of ["you", "sites", "calendar", "phone", "files"]) wrong[at] = h("p", { class: "wrong", role: "status" });
     const rows = h("div", {});
     async function saveSites(next) {
       if (!await put("sites", { sites: next })) return false;
@@ -1328,8 +1329,8 @@ function home(root, { poke: poke2 = () => {
     fillApps2();
     const inChrome = h("div", {});
     async function fillChrome() {
-      const { there, folder } = await ask("GET", "/chrome").catch(() => ({}));
-      if (!folder || !inChrome.isConnected && inChrome.childElementCount) return;
+      const { there, folder: folder2 } = await ask("GET", "/chrome").catch(() => ({}));
+      if (!folder2 || !inChrome.isConnected && inChrome.childElementCount) return;
       if (there) return inChrome.replaceChildren(h("p", { class: "none" }, "Chrome is connected."));
       if (data.canBlock) return inChrome.replaceChildren(h("p", { class: "none" }, "Sites close while Chrome is open with Ondah in it."));
       const copy = (text, label) => h("button", { class: "plain", onclick: async (e) => {
@@ -1342,7 +1343,7 @@ function home(root, { poke: poke2 = () => {
       } }, label);
       inChrome.replaceChildren(
         h("p", {}, "To close other sites and sort your tabs, add Ondah to Chrome once:"),
-        h("ol", { class: "steps" }, h("li", {}, "Paste this address in Chrome. ", copy("chrome://extensions", "Copy address")), h("li", {}, "Turn on Developer mode, at the top right, and leave it on."), h("li", {}, "Choose Load unpacked, and paste this folder at the top of the window. ", copy(folder, "Copy folder")))
+        h("ol", { class: "steps" }, h("li", {}, "Paste this address in Chrome. ", copy("chrome://extensions", "Copy address")), h("li", {}, "Turn on Developer mode, at the top right, and leave it on."), h("li", {}, "Choose Load unpacked, and paste this folder at the top of the window. ", copy(folder2, "Copy folder")))
       );
     }
     fillChrome();
@@ -1429,6 +1430,27 @@ function home(root, { poke: poke2 = () => {
       ].filter(Boolean));
     }
     fillPhone();
+    const folders = h("div", {}), known = h("p", { class: "none" });
+    async function fillFolders(body) {
+      let got;
+      try {
+        got = body ? await ask("POST", "/places", body) : await ask("GET", "/places");
+        say("files", "");
+      } catch (e) {
+        say("files", e.message);
+        return false;
+      }
+      const n = (x) => x.toLocaleString("en-US"), s = got.state;
+      known.textContent = s.files ? `Knows ${n(s.files)} files.${s.left ? ` ${n(s.left)} are still to be read.` : ""}${s.scans ? ` ${n(s.scans)} scans wait for Organizer.` : ""}` : "Your files haven't been looked through yet.";
+      folders.replaceChildren(h("div", { class: "row" }, got.places.map((p) => h("button", { class: "allow", title: p.path, "aria-pressed": String(p.on), onclick: () => fillFolders(p.own ? { remove: p.path } : { path: p.path, on: !p.on }) }, p.name))));
+      return true;
+    }
+    fillFolders();
+    const folder = h("input", { class: "field", placeholder: "C:\\Projects", "aria-label": "Another folder", autocomplete: "off", spellcheck: "false" });
+    const addFolder = h("form", { class: "add", onsubmit: async (e) => {
+      e.preventDefault();
+      if (folder.value.trim() && await fillFolders({ add: folder.value })) folder.value = "";
+    } }, folder, h("button", { class: "plain" }, "Add"));
     show(
       head("Settings"),
       h(
@@ -1445,6 +1467,7 @@ function home(root, { poke: poke2 = () => {
       ),
       h("section", { id: "calendar" }, h("h3", {}, "Your calendars"), h("p", {}, "In Google Calendar: Settings, pick a calendar, then \u201CSecret address in iCal format\u201D. The link stays on this laptop, and Ondah only reads from it."), cals, addCal, wrong.calendar, field("Count the days to events with this word", "examWord", "calendar")),
       h("section", { id: "phone" }, h("h3", {}, "Your phone"), h("p", {}, "Keep, your to-dos, the Inbox, To read, your day plan and Claude\u2019s answers stay the same on both, even when Kula is closed. In Kula: Settings, \u201CPair phone or another computer\u201D, then \u201CCopy pairing text\u201D. Treat that code like a password."), phone, wrong.phone),
+      h("section", { id: "files" }, h("h3", {}, "Where Find looks"), h("p", {}, "Names and the words inside, scans too. It all stays on this laptop. Files that are only in OneDrive\u2019s cloud are found by name."), folders, addFolder, wrong.files, known),
       h(
         "section",
         { id: "you" },
@@ -7175,6 +7198,10 @@ var reach = {
   },
   toWindow: (id) => invoke2(SeelenCommand.WegToggleWindowState, { id, wasFocused: false }),
   toApp: (app) => invoke2(SeelenCommand.OpenFile, { path: app.path }),
+  runWindows: (program) => {
+    const [p, ...args] = program.split(" ");
+    return invoke2(SeelenCommand.Run, { program: p, args: args.length ? args.join(" ") : null, workingDir: null, elevated: false });
+  },
   toSite: (url) => void window.open(url, "_blank", "noopener"),
   toSpace: (id) => invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: id }),
   close: (id) => invoke2(SeelenCommand.WegCloseApp, { id }),
