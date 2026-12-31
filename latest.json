@@ -1,5 +1,5 @@
 {
-  "version": "0.21.0",
-  "words": "- How long you study is beside **Start** now. Click it to pick another length or type your own.\n- **Change** on Home has light or dark, and can ask the first questions again.",
-  "sha256": "457a781d88fe5f54653e66c7a20abddcb4c446f8d548383c7cd2c4e32c5c8a2b"
+  "version": "0.22.0",
+  "words": "- **A calmer Home.** One thing to do and one Start button. Plan, Today, Pages, Apps and Memo are along the bottom, and each opens on the right.\n- **Memo:** one click and you can write.\n- **Apps:** everything installed, A to Z, to scroll through or search.\n- Done, Not this one and how long you study are under Plan. Your sites are under Pages. Inbox and To read are under Memo.\n- Settings are under More in the corner, as **Ondah settings**.",
+  "sha256": "215c3869772919764101789c7f8a036e369db0e3ed7d16c74b8e12c4722951cb"
 }
