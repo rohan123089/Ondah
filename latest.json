@@ -1,5 +1,5 @@
 {
-  "version": "0.19.0",
-  "words": "- **Pages**, first in the row on Home: a blank page where you add any web pages, name them, and sort them into groups by dragging. Each opens in a window of its own, without tabs.\n- Pages in a group called **Study** stay open while you study.\n- Ondah sorts those windows for you: by name in the bottom bar, and under your own groups in All windows. Find looks through your pages too.\n- **Quit** on Chrome no longer disturbs pages that are open in windows of their own.",
-  "sha256": "2aa1f28d18013df56e02695d173f970c18677399cb4d6d74e61962852de27a55"
+  "version": "0.20.0",
+  "words": "- A first start for anyone: a few short questions, one at a time, all of them skippable. If you already set up Home, you won't see them.",
+  "sha256": "862534e981969c0152138517fdd28b65f80da6c479144c7adbd23b15e72cc9c5"
 }
