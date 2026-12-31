@@ -623,7 +623,7 @@ function home(root, { poke: poke2 = () => {
   const open = () => data.plan.filter(isOpen);
   const ownName = (i) => SLOTS.some(([s]) => s === i.slot) ? "" : i.slot;
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today, data?.app?.name]);
+    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name]);
     if (!force && (view === shownNow || now.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) return;
     shownNow = view;
     const parts = [h("p", { class: "hello" }, hello())];
@@ -1034,6 +1034,36 @@ function home(root, { poke: poke2 = () => {
       } }, a.name))));
     }
     fillApps();
+    const inChrome = h("div", {});
+    async function fillChrome() {
+      const { there, folder } = await ask("GET", "/chrome").catch(() => ({}));
+      if (!folder || !inChrome.isConnected && inChrome.childElementCount) return;
+      if (there) return inChrome.replaceChildren(h("p", { class: "none" }, "Chrome is connected."));
+      if (data.canBlock) return inChrome.replaceChildren(h("p", { class: "none" }, "Sites close while Chrome is open with Ondah in it."));
+      const copy = (text, label) => h("button", { class: "plain", onclick: async (e) => {
+        try {
+          await navigator.clipboard.writeText(text);
+          e.target.textContent = "Copied";
+        } catch {
+          e.target.replaceWith(h("span", {}, text));
+        }
+      } }, label);
+      inChrome.replaceChildren(
+        h("p", {}, "To close other sites and sort your tabs, add Ondah to Chrome once:"),
+        h("ol", { class: "steps" }, h("li", {}, "Paste this address in Chrome. ", copy("chrome://extensions", "Copy address")), h("li", {}, "Turn on Developer mode, at the top right, and leave it on."), h("li", {}, "Choose Load unpacked, and paste this folder at the top of the window. ", copy(folder, "Copy folder")))
+      );
+    }
+    fillChrome();
+    const watch = setInterval(() => {
+      if (!inChrome.isConnected) clearInterval(watch);
+      else if (!inChrome.querySelector(".none")) ask("GET", "/chrome").then((c) => {
+        if (c.there) {
+          data.canBlock = true;
+          fillChrome();
+        }
+      }, () => {
+      });
+    }, 4e3);
     const address = h("input", { class: "field", placeholder: "canvas.edu", "aria-label": "Address of a new site", autocomplete: "off" });
     const addSite = h("form", { class: "add", onsubmit: async (e) => {
       e.preventDefault();
@@ -1103,7 +1133,7 @@ function home(root, { poke: poke2 = () => {
         rows,
         addSite,
         wrong.sites,
-        !data.canBlock && h("p", {}, "Closing sites needs Focuser, which isn\u2019t on this laptop yet."),
+        inChrome,
         field("Minutes in one session", "studyMinutes", "sites"),
         forStudy
       ),

@@ -17,7 +17,7 @@ async function copy(text) {
 }
 
 export function finder(root, place) {
-  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], folderApps = [], claude = false, studying = false, sure = null, tidy = false, todo = null, memory = kept.get("picked", {});
+  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], folderApps = [], tabs = [], claude = false, studying = false, sure = null, tidy = false, todo = null, memory = kept.get("picked", {});
   const input = h("input", { placeholder: "Find or open", "aria-label": "Find or open", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-controls": "found", "aria-expanded": "true" });
   const list = h("ul", { id: "found", role: "listbox" });
   const said = h("p", { class: "wrong", role: "status", hidden: true });
@@ -51,6 +51,7 @@ export function finder(root, place) {
     const best = (all, name, most, make) => all.map((x) => { const s = fits(name(x), q), r = s && make(x); return [s && s + boost(memory, `${r.kind}|${r.name}`, q) / 30, r]; }).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, r]) => r);
     const win = (w) => ({ kind: "Open now", name: w.title || w.appName, more: w.appName === w.title ? "" : w.appName, go: () => place.toWindow(w.id) });
     if (!q) return calm(windows, (w) => `${w.appName}`).slice(0, 7).map(win);
+    const tab = (t) => ({ kind: "Tabs", name: t.title || t.host, more: t.host, go: () => toTab(t) });
     const app = (a) => ({ kind: "Apps", name: a.name, go: () => place.toApp(a) });
     const site = (s) => ({ kind: "Sites", name: s.name, more: new URL(s.url).host.replace(/^www\./, ""), go: () => place.toSite(s.url) });
     const own = (a) => ({ kind: "Your apps", name: a.name, more: a.rel, go: () => ask("POST", "/apps", { start: a.rel }) });
@@ -59,6 +60,7 @@ export function finder(root, place) {
     const total = sum(input.value);
     let found = [
       ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 4, win),
+      ...best(tabs, (t) => `${t.title} ${t.host}`, 4, tab),
       ...best(calm(apps, (a) => a.name), (a) => a.name, 4, app),
       ...best(sites.filter((s) => !studying || s.study), (s) => s.name, 3, site),
       ...best(folderApps.filter((a) => !a.inKula), (a) => `${a.name} ${a.rel.split("/").at(-1)}`, 3, own),
@@ -99,6 +101,16 @@ export function finder(root, place) {
     if (show) list.querySelector(`#row-${at}`).scrollIntoView({ block: "nearest" });
   }
 
+  /** Chrome picks the tab, and then its window comes to the front. */
+  async function toTab(t) {
+    await ask("POST", "/tabs", { go: t.id });
+    for (let i = 0; i < 10; i++) {
+      const w = (await place.open()).windows.find((x) => /chrome|edge|brave/i.test(x.appName) && x.title.startsWith(t.title));
+      if (w) return place.toWindow(w.id);
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+  }
+
   async function go(r) {
     if (r.sure && sure !== r.name) {
       sure = r.name; say("");
@@ -117,7 +129,7 @@ export function finder(root, place) {
     try {
       const got = await ask("GET", `/find?q=${encodeURIComponent(q)}`);
       if (mine !== asked) return;
-      ({ notes, sites, claude } = got); folderApps = got.apps ?? []; todo = got.todo ? { ...got.todo, for: q } : null; studying = got.study;
+      ({ notes, sites, claude } = got); folderApps = got.apps ?? []; tabs = got.tabs ?? []; todo = got.todo ? { ...got.todo, for: q } : null; studying = got.study;
     } catch { if (mine !== asked) return; notes = []; }
     if (!sure) draw();
   }
@@ -138,7 +150,7 @@ export function finder(root, place) {
       // The window you are in is the one you don't need to find.
       if (!input.value) at = windows.length > 1 ? 1 : 0;
       draw();
-      ask("GET", "/find?q=").then((g) => { sites = g.sites; folderApps = g.apps ?? []; claude = g.claude; studying = g.study; if (studying && !sure) draw(); }).catch(() => {});
+      ask("GET", "/find?q=").then((g) => { sites = g.sites; folderApps = g.apps ?? []; tabs = g.tabs ?? []; claude = g.claude; studying = g.study; if (studying && !sure) draw(); }).catch(() => {});
     },
   };
 }

@@ -7,7 +7,7 @@ import { cleanLink } from "./calendar.mjs";
 import { Problem } from "./vault.mjs";
 
 export const folder = () => process.env.ONDAH_HOME || path.join(process.env.APPDATA || path.join(os.homedir(), ".config"), "Ondah");
-const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [] };
+const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false };
 
 export class Settings {
   #file = path.join(folder(), "settings.json");
@@ -47,6 +47,7 @@ export class Settings {
     }
     if ("studyApp" in want) next.studyApp = String(want.studyApp ?? "").slice(0, 400);
     if ("slowAfter" in want) { if (![0, 15, 30, 60].includes(want.slowAfter)) throw new Problem("Pick one of the times.", 400); next.slowAfter = want.slowAfter; }
+    if (want.chrome === true) next.chrome = true;
     if ("alone" in want) {
       if (!Array.isArray(want.alone) || want.alone.length > 200) throw new Problem("Those apps can't be saved.", 400);
       next.leaveAlone = [...new Map(want.alone.filter((a) => typeof a?.path === "string" && a.path).map((a) => { const p = a.path.toLowerCase().slice(0, 500); return [p, { path: p, name: String(a.name ?? "").trim().slice(0, 60) || p.split("\\").at(-1) }]; })).values()];

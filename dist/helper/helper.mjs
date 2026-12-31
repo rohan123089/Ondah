@@ -94,16 +94,16 @@ var require_merge3 = __commonJS({
 // helper/src/kula-sync/seal.cjs
 var require_seal = __commonJS({
   "helper/src/kula-sync/seal.cjs"(exports, module) {
-    var crypto7 = __require("node:crypto");
+    var crypto8 = __require("node:crypto");
     function seal(key2, data, aad = "") {
-      const iv = crypto7.randomBytes(12);
-      const c = crypto7.createCipheriv("aes-256-gcm", key2, iv);
+      const iv = crypto8.randomBytes(12);
+      const c = crypto8.createCipheriv("aes-256-gcm", key2, iv);
       c.setAAD(Buffer.from(String(aad)));
       const ct = Buffer.concat([c.update(data), c.final()]);
       return Buffer.concat([iv, ct, c.getAuthTag()]);
     }
     function open(key2, sealed, aad = "") {
-      const d = crypto7.createDecipheriv("aes-256-gcm", key2, sealed.subarray(0, 12));
+      const d = crypto8.createDecipheriv("aes-256-gcm", key2, sealed.subarray(0, 12));
       d.setAAD(Buffer.from(String(aad)));
       d.setAuthTag(sealed.subarray(sealed.length - 16));
       return Buffer.concat([d.update(sealed.subarray(12, sealed.length - 16)), d.final()]);
@@ -115,8 +115,8 @@ var require_seal = __commonJS({
 // helper/src/kulaIgnore.cjs
 var require_kulaIgnore = __commonJS({
   "helper/src/kulaIgnore.cjs"(exports, module) {
-    var fs17 = __require("node:fs");
-    var path17 = __require("node:path");
+    var fs18 = __require("node:fs");
+    var path18 = __require("node:path");
     var HARD_SKIP_DIRS = /* @__PURE__ */ new Set([
       ".git",
       ".obsidian",
@@ -141,14 +141,14 @@ var require_kulaIgnore = __commonJS({
       return String(p || "").replace(/\\/g, "/");
     }
     function findVaultRootSync(start) {
-      let dir = path17.resolve(start || "");
+      let dir = path18.resolve(start || "");
       for (let i = 0; i < 16; i += 1) {
-        if (fs17.existsSync(path17.join(dir, ".obsidian")) || fs17.existsSync(path17.join(dir, ".kulaignore"))) return dir;
-        const up = path17.dirname(dir);
+        if (fs18.existsSync(path18.join(dir, ".obsidian")) || fs18.existsSync(path18.join(dir, ".kulaignore"))) return dir;
+        const up = path18.dirname(dir);
         if (up === dir) break;
         dir = up;
       }
-      return path17.resolve(start || "");
+      return path18.resolve(start || "");
     }
     function compilePattern(rawLine) {
       let line = String(rawLine || "").trim();
@@ -204,16 +204,16 @@ var require_kulaIgnore = __commonJS({
       return rules;
     }
     function loadIgnore(vaultRoot) {
-      const root = path17.resolve(vaultRoot || "");
+      const root = path18.resolve(vaultRoot || "");
       if (!root) {
         return { root: "", rules: parseRules(DEFAULT_PATTERNS.join("\n")), fromFile: false };
       }
       const recent = cache.get(root);
       if (recent && Date.now() - recent.checkedAt < IGNORE_RECHECK_MS) return recent;
-      const file = path17.join(root, ".kulaignore");
+      const file = path18.join(root, ".kulaignore");
       let st = null;
       try {
-        st = fs17.statSync(file);
+        st = fs18.statSync(file);
       } catch {
         st = null;
       }
@@ -226,7 +226,7 @@ var require_kulaIgnore = __commonJS({
       let rules;
       let fromFile = false;
       if (st?.isFile()) {
-        const text = fs17.readFileSync(file, "utf8");
+        const text = fs18.readFileSync(file, "utf8");
         rules = parseRules(text);
         fromFile = true;
       } else {
@@ -263,14 +263,14 @@ var require_kulaIgnore = __commonJS({
     }
     function isIgnored(abs, vaultRoot, opts = {}) {
       if (!abs) return false;
-      const resolved = path17.resolve(abs);
-      const name2 = path17.basename(resolved);
+      const resolved = path18.resolve(abs);
+      const name2 = path18.basename(resolved);
       if (HARD_SKIP_DIRS.has(name2.toLowerCase())) return true;
       if (name2.startsWith(".") && name2 !== "." && name2 !== "..") {
-        if (opts.isDir !== false && !path17.extname(name2)) return true;
+        if (opts.isDir !== false && !path18.extname(name2)) return true;
       }
-      const root = path17.resolve(vaultRoot || findVaultRootSync(resolved));
-      const rel = toPosix(path17.relative(root, resolved));
+      const root = path18.resolve(vaultRoot || findVaultRootSync(resolved));
+      const rel = toPosix(path18.relative(root, resolved));
       if (!rel || rel.startsWith("..")) {
         return isDefaultBackupName(name2) || rel.split("/").some((seg) => isDefaultBackupName(seg));
       }
@@ -283,7 +283,7 @@ var require_kulaIgnore = __commonJS({
     }
     function tryIsDir(abs) {
       try {
-        return fs17.statSync(abs).isDirectory();
+        return fs18.statSync(abs).isDirectory();
       } catch {
         return false;
       }
@@ -298,13 +298,13 @@ var require_kulaIgnore = __commonJS({
       if (n.startsWith(".")) return true;
       if (HARD_SKIP_DIRS.has(n.toLowerCase())) return true;
       if (vaultRoot) {
-        return isIgnored(path17.join(path17.resolve(vaultRoot), n), vaultRoot, { isDir: true });
+        return isIgnored(path18.join(path18.resolve(vaultRoot), n), vaultRoot, { isDir: true });
       }
       return isDefaultBackupName(n);
     }
     function isRelIgnored(relPosix, vaultRoot, opts = {}) {
       if (!relPosix) return false;
-      const abs = path17.join(path17.resolve(vaultRoot || ""), ...String(relPosix).split("/").filter(Boolean));
+      const abs = path18.join(path18.resolve(vaultRoot || ""), ...String(relPosix).split("/").filter(Boolean));
       return isIgnored(abs, vaultRoot, opts);
     }
     module.exports = {
@@ -326,9 +326,9 @@ var require_kulaIgnore = __commonJS({
 // helper/src/kula-sync/cardSync.cjs
 var require_cardSync = __commonJS({
   "helper/src/kula-sync/cardSync.cjs"(exports, module) {
-    var crypto7 = __require("node:crypto");
-    var fs17 = __require("node:fs");
-    var path17 = __require("node:path");
+    var crypto8 = __require("node:crypto");
+    var fs18 = __require("node:fs");
+    var path18 = __require("node:path");
     var { seal, open } = require_seal();
     var { merge3 } = require_merge3();
     var { isIgnored } = require_kulaIgnore();
@@ -340,11 +340,11 @@ var require_cardSync = __commonJS({
     var EXT = /\.(md|png|jpe?g|webp|gif)$/i;
     var TOMBSTONE_MS = 30 * 24 * 3600 * 1e3;
     var SALT = Buffer.from("kula-cardsync/v1");
-    var hex32 = (keys, label) => crypto7.createHmac("sha256", keys.files).update(label).digest("hex").slice(0, 32);
+    var hex32 = (keys, label) => crypto8.createHmac("sha256", keys.files).update(label).digest("hex").slice(0, 32);
     var ledgerId = (keys, slot, prefix = CARDS.prefix) => hex32(keys, `${prefix}:${slot}`);
     var fileId = (keys, sha) => hex32(keys, "cardsync-file:" + sha);
-    var fileKey = (keys, id) => Buffer.from(crypto7.hkdfSync("sha256", keys.files, SALT, id, 32));
-    var sha256 = (buf) => crypto7.createHash("sha256").update(buf).digest("hex");
+    var fileKey = (keys, id) => Buffer.from(crypto8.hkdfSync("sha256", keys.files, SALT, id, 32));
+    var sha256 = (buf) => crypto8.createHash("sha256").update(buf).digest("hex");
     function inScope(rel) {
       const parts = rel.split("/");
       if (parts.length < 2 || !ROOTS.includes(parts[0]) || !EXT.test(rel)) return false;
@@ -372,13 +372,13 @@ var require_cardSync = __commonJS({
       const walk = (dirAbs, relDir) => {
         let ents = [];
         try {
-          ents = fs17.readdirSync(dirAbs, { withFileTypes: true });
+          ents = fs18.readdirSync(dirAbs, { withFileTypes: true });
         } catch {
           return;
         }
         if (ents.some((e) => e.isFile() && e.name === ".kula-private")) return;
         for (const e of ents) {
-          const rel = `${relDir}/${e.name}`, abs = path17.join(dirAbs, e.name);
+          const rel = `${relDir}/${e.name}`, abs = path18.join(dirAbs, e.name);
           if (e.isDirectory()) {
             if (!e.name.startsWith(".") && !BACKUP_DIR.test(e.name) && !isIgnored(abs, root, { isDir: true })) walk(abs, rel);
             continue;
@@ -386,14 +386,14 @@ var require_cardSync = __commonJS({
           if (!e.isFile() || !noteInScope(rel, folders) || isIgnored(abs, root, { isDir: false })) continue;
           let st;
           try {
-            st = fs17.statSync(abs);
+            st = fs18.statSync(abs);
           } catch {
             continue;
           }
           if (st.size <= MAX_BYTES) out[rel] = { abs, size: st.size, mtime: Math.round(st.mtimeMs) };
         }
       };
-      for (const f of folders) if (!ROOTS.includes(f)) walk(path17.join(root, f), f);
+      for (const f of folders) if (!ROOTS.includes(f)) walk(path18.join(root, f), f);
       return out;
     }
     function plan({ local, mine, seen, remote }) {
@@ -434,21 +434,21 @@ var require_cardSync = __commonJS({
       const walk = (dirAbs, relDir) => {
         let ents = [];
         try {
-          ents = fs17.readdirSync(dirAbs, { withFileTypes: true });
+          ents = fs18.readdirSync(dirAbs, { withFileTypes: true });
         } catch {
           return;
         }
         for (const e of ents) {
           const rel = relDir ? `${relDir}/${e.name}` : e.name;
           if (e.isDirectory()) {
-            walk(path17.join(dirAbs, e.name), rel);
+            walk(path18.join(dirAbs, e.name), rel);
             continue;
           }
           if (!e.isFile() || !inScope(rel)) continue;
-          const abs = path17.join(dirAbs, e.name);
+          const abs = path18.join(dirAbs, e.name);
           let st;
           try {
-            st = fs17.statSync(abs);
+            st = fs18.statSync(abs);
           } catch {
             continue;
           }
@@ -456,7 +456,7 @@ var require_cardSync = __commonJS({
           out[rel] = { abs, size: st.size, mtime: Math.round(st.mtimeMs) };
         }
       };
-      for (const r of ROOTS) walk(path17.join(root, r), r);
+      for (const r of ROOTS) walk(path18.join(root, r), r);
       return out;
     }
     function thinFolder(ledger, found2) {
@@ -467,7 +467,7 @@ var require_cardSync = __commonJS({
     }
     var joinHist = (cur, ...lists) => [...new Set(lists.flat().filter((x) => x && x !== cur))].slice(0, HIST_MAX);
     var isText = (rel) => /\.md$/i.test(rel);
-    var empty = () => ({ v: 2, uuid: crypto7.randomUUID(), slot: -1, mine: {}, seen: {}, ledger: {}, uploaded: {}, shaCache: {} });
+    var empty = () => ({ v: 2, uuid: crypto8.randomUUID(), slot: -1, mine: {}, seen: {}, ledger: {}, uploaded: {}, shaCache: {} });
     function readLedger(keys, slot, buf, prefix = CARDS.prefix) {
       const j = JSON.parse(open(keys.files, buf, `${prefix}:${slot}`).toString("utf8"));
       return { uuid: j.uuid, updated: j.updated || 0, files: j.files || {}, folders: Array.isArray(j.folders) ? j.folders : null };
@@ -494,22 +494,22 @@ var require_cardSync = __commonJS({
       throw new Error("Eight devices already use this online copy.");
     }
     function writeAtomic(abs, buf, mtime) {
-      fs17.mkdirSync(path17.dirname(abs), { recursive: true });
+      fs18.mkdirSync(path18.dirname(abs), { recursive: true });
       const tmp = `${abs}.kula-sync-${process.pid}.tmp`;
-      fs17.writeFileSync(tmp, buf);
-      fs17.renameSync(tmp, abs);
+      fs18.writeFileSync(tmp, buf);
+      fs18.renameSync(tmp, abs);
       if (mtime) {
         try {
-          fs17.utimesSync(abs, mtime / 1e3, mtime / 1e3);
+          fs18.utimesSync(abs, mtime / 1e3, mtime / 1e3);
         } catch {
         }
       }
     }
     function stash(root, sub, rel, buf, now) {
       const stamp = new Date(now).toISOString().replace(/[:.]/g, "-");
-      const abs = path17.join(root, "_Quarantine", sub, `${stamp}__${rel.replace(/\//g, "__")}`);
-      fs17.mkdirSync(path17.dirname(abs), { recursive: true });
-      fs17.writeFileSync(abs, buf);
+      const abs = path18.join(root, "_Quarantine", sub, `${stamp}__${rel.replace(/\//g, "__")}`);
+      fs18.mkdirSync(path18.dirname(abs), { recursive: true });
+      fs18.writeFileSync(abs, buf);
     }
     async function runCardSync({ root, client, keys, state, readable = [], track = CARDS, keepOff = [], now = Date.now() }) {
       const st = state;
@@ -540,7 +540,7 @@ var require_cardSync = __commonJS({
       const local = {};
       for (const [rel, f] of Object.entries(found2)) {
         const c = st.shaCache[rel];
-        const sha = c && c.mtime === f.mtime && c.size === f.size ? c.sha : sha256(fs17.readFileSync(f.abs));
+        const sha = c && c.mtime === f.mtime && c.size === f.size ? c.sha : sha256(fs18.readFileSync(f.abs));
         st.shaCache[rel] = { sha, mtime: f.mtime, size: f.size };
         local[rel] = { sha, mtime: f.mtime, size: f.size, abs: f.abs };
       }
@@ -568,7 +568,7 @@ var require_cardSync = __commonJS({
       const untouched = (rel) => {
         const L = local[rel];
         try {
-          return L ? sha256(fs17.readFileSync(L.abs)) === L.sha : !fs17.existsSync(path17.join(root, rel));
+          return L ? sha256(fs18.readFileSync(L.abs)) === L.sha : !fs18.existsSync(path18.join(root, rel));
         } catch {
           return false;
         }
@@ -580,13 +580,13 @@ var require_cardSync = __commonJS({
         const baseSha = ours.find((x) => x === R.sha || (R.hist || []).includes(x));
         const base = baseSha ? await fetchSha(baseSha) : null;
         if (!base) return null;
-        const mineText = fs17.readFileSync(L.abs, "utf8"), theirText = theirs.toString("utf8");
+        const mineText = fs18.readFileSync(L.abs, "utf8"), theirText = theirs.toString("utf8");
         return L.sha < R.sha ? merge3(base.toString("utf8"), mineText, theirText) : merge3(base.toString("utf8"), theirText, mineText);
       };
       const put = (rel, buf, mtime) => {
-        const abs = path17.join(root, rel);
+        const abs = path18.join(root, rel);
         writeAtomic(abs, buf, mtime);
-        const stt = fs17.statSync(abs);
+        const stt = fs18.statSync(abs);
         local[rel] = { sha: sha256(buf), mtime: Math.round(stt.mtimeMs), size: buf.length, abs };
         st.shaCache[rel] = { sha: local[rel].sha, mtime: local[rel].mtime, size: buf.length };
         st.mine[rel] = local[rel].sha;
@@ -622,7 +622,7 @@ var require_cardSync = __commonJS({
         res.conflicts++;
         history[c.rel] = joinHist(c.remoteWins ? R.sha : L.sha, both);
         if (c.remoteWins) {
-          stash(root, "sync-conflicts", c.rel, fs17.readFileSync(L.abs), now);
+          stash(root, "sync-conflicts", c.rel, fs18.readFileSync(L.abs), now);
           put(c.rel, buf, R.mtime);
           res.changed.push(c.rel);
           stampOf[c.rel] = R.mtime;
@@ -633,8 +633,8 @@ var require_cardSync = __commonJS({
       }
       for (const rel of p.dropLocal) {
         if (!untouched(rel)) continue;
-        stash(root, "sync-deleted", rel, fs17.readFileSync(local[rel].abs), now);
-        fs17.unlinkSync(local[rel].abs);
+        stash(root, "sync-deleted", rel, fs18.readFileSync(local[rel].abs), now);
+        fs18.unlinkSync(local[rel].abs);
         delete local[rel];
         delete st.mine[rel];
         delete st.shaCache[rel];
@@ -664,7 +664,7 @@ var require_cardSync = __commonJS({
         if (files[rel]) continue;
         if (e.gone) {
           if (now - e.mtime < TOMBSTONE_MS) files[rel] = e;
-        } else if (fs17.existsSync(path17.join(root, rel))) {
+        } else if (fs18.existsSync(path18.join(root, rel))) {
           delete st.mine[rel];
           delete st.seen[rel];
         } else {
@@ -675,7 +675,7 @@ var require_cardSync = __commonJS({
       for (const [rel, e] of Object.entries(files)) {
         if (e.gone || st.uploaded[e.sha]) continue;
         const id = fileId(keys, e.sha);
-        const buf = fs17.readFileSync(local[rel].abs);
+        const buf = fs18.readFileSync(local[rel].abs);
         if (sha256(buf) !== e.sha) {
           delete files[rel];
           continue;
@@ -702,15 +702,15 @@ var require_cardSync = __commonJS({
     }
     function loadState(file) {
       try {
-        return { ...empty(), ...JSON.parse(fs17.readFileSync(file, "utf8")) };
+        return { ...empty(), ...JSON.parse(fs18.readFileSync(file, "utf8")) };
       } catch {
         return empty();
       }
     }
     function saveState(file, st) {
-      fs17.mkdirSync(path17.dirname(file), { recursive: true });
-      fs17.writeFileSync(file + ".tmp", JSON.stringify(st));
-      fs17.renameSync(file + ".tmp", file);
+      fs18.mkdirSync(path18.dirname(file), { recursive: true });
+      fs18.writeFileSync(file + ".tmp", JSON.stringify(st));
+      fs18.renameSync(file + ".tmp", file);
     }
     module.exports = { plan, mergeRemote, inScope, scanLocal, runCardSync, loadState, saveState, ledgerId, fileId, fileKey, SLOTS: SLOTS2, ROOTS, MAX_BYTES, CARDS, notesTrack, noteInScope };
   }
@@ -795,11 +795,11 @@ var require_client = __commonJS({
 // helper/src/kula-sync/keys.cjs
 var require_keys = __commonJS({
   "helper/src/kula-sync/keys.cjs"(exports, module) {
-    var crypto7 = __require("node:crypto");
+    var crypto8 = __require("node:crypto");
     var SALT = Buffer.from("kula-cloud-vault/v1");
     var A32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    var newMaster = () => crypto7.randomBytes(32);
-    var subkey = (master, label) => Buffer.from(crypto7.hkdfSync("sha256", master, SALT, label, 32));
+    var newMaster = () => crypto8.randomBytes(32);
+    var subkey = (master, label) => Buffer.from(crypto8.hkdfSync("sha256", master, SALT, label, 32));
     function deriveAll(master) {
       return { content: subkey(master, "readable/content/v1"), search: subkey(master, "readable/search/v1"), files: subkey(master, "files/v1") };
     }
@@ -833,13 +833,13 @@ var require_keys = __commonJS({
       return Buffer.from(out);
     }
     function toRecovery(master) {
-      const check = crypto7.createHash("sha256").update(master).digest().subarray(0, 2);
+      const check = crypto8.createHash("sha256").update(master).digest().subarray(0, 2);
       return "KULA-" + b32(Buffer.concat([master, check])).match(/.{1,4}/g).join("-");
     }
     function fromRecovery(text) {
       const raw = unb32(String(text).toUpperCase().replace(/^KULA-/, "").replace(/[^A-Z2-7]/g, ""));
       const master = raw.subarray(0, 32), check = raw.subarray(32, 34);
-      const want = crypto7.createHash("sha256").update(master).digest().subarray(0, 2);
+      const want = crypto8.createHash("sha256").update(master).digest().subarray(0, 2);
       if (master.length !== 32 || !check.equals(want)) throw new Error("That recovery key doesn't check out. Look for a typo.");
       return master;
     }
@@ -848,8 +848,8 @@ var require_keys = __commonJS({
 });
 
 // helper/src/main.mjs
-import fs16 from "node:fs";
-import path16 from "node:path";
+import fs17 from "node:fs";
+import path17 from "node:path";
 import { spawn as spawn4 } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -8785,6 +8785,7 @@ function readLine(text, subject, today) {
   if (hit) return `- [ ] [${title || linkLabel(shortUrl(whole(hit)))}](${whole(hit).replace(/\(/g, "%28").replace(/\)/g, "%29")}) \u2795 ${today}`;
   return words ? `- [ ] ${words.slice(0, 400)} \u2795 ${today}` : null;
 }
+var readPage = (title, url, today) => readLine(url, title || " ", today);
 function readLines(text, today) {
   const seen = /* @__PURE__ */ new Set();
   const hits = found(text).filter((m) => {
@@ -9722,6 +9723,9 @@ var Vault = class {
   async reads() {
     return readList(await this.read(READ_PATH));
   }
+  async addReads(pages, now = /* @__PURE__ */ new Date()) {
+    return this.#alone(() => this.#change(READ_PATH, (t) => pages.map((p) => readPage(p.title, p.url, isoDay(now))).reduce(addRead, t)));
+  }
   async finishRead(raw, done) {
     return this.#alone(async () => {
       if (!await this.#change(READ_PATH, (t) => tickRead(t, raw, done))) throw new Problem("That line changed on another device. Look again.");
@@ -10060,7 +10064,7 @@ var Vault = class {
 
 // helper/src/settings.mjs
 var folder = () => process.env.ONDAH_HOME || path6.join(process.env.APPDATA || path6.join(os3.homedir(), ".config"), "Ondah");
-var START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [] };
+var START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false };
 var Settings = class {
   #file = path6.join(folder(), "settings.json");
   #all = { ...START };
@@ -10108,6 +10112,7 @@ var Settings = class {
       if (![0, 15, 30, 60].includes(want.slowAfter)) throw new Problem("Pick one of the times.", 400);
       next.slowAfter = want.slowAfter;
     }
+    if (want.chrome === true) next.chrome = true;
     if ("alone" in want) {
       if (!Array.isArray(want.alone) || want.alone.length > 200) throw new Problem("Those apps can't be saved.", 400);
       next.leaveAlone = [...new Map(want.alone.filter((a) => typeof a?.path === "string" && a.path).map((a) => {
@@ -10141,9 +10146,9 @@ function site({ name: name2 = "", url = "", study: study2 = false }) {
 
 // helper/src/server.mjs
 import http2 from "node:http";
-import crypto4 from "node:crypto";
-import fs13 from "node:fs/promises";
-import path13 from "node:path";
+import crypto5 from "node:crypto";
+import fs14 from "node:fs/promises";
+import path14 from "node:path";
 
 // helper/src/guess.mjs
 var REST = "rest";
@@ -10226,9 +10231,9 @@ function choose(all, offered) {
 }
 var Guesses = class {
   #days = null;
-  constructor(file, fs17) {
+  constructor(file, fs18) {
     this.file = file;
-    this.fs = fs17;
+    this.fs = fs18;
   }
   async #all() {
     return this.#days ??= await this.fs.readFile(this.file, "utf8").then(JSON.parse).catch(() => ({}));
@@ -10271,6 +10276,11 @@ var Study = class {
   #file = path7.join(folder(), "study.json");
   #now = null;
   #turn = Promise.resolve();
+  /** Told whenever a session starts, stops, or closes other sites than before. */
+  changed = () => {
+  };
+  /** The extension in Chrome, once the server has one. */
+  chrome = { there: false };
   constructor(settings2, blocker2, clock3 = () => /* @__PURE__ */ new Date()) {
     this.settings = settings2;
     this.blocker = blocker2;
@@ -10298,10 +10308,28 @@ var Study = class {
     const s = this.#now;
     if (!s) return { on: false };
     const left = s.paused ? s.left : s.until - this.clock();
-    return { on: true, task: s.task, started: s.started, paused: s.paused, left: Math.max(0, left), problem: s.problem, blocking: s.blocking && !s.paused };
+    return { on: true, task: s.task, started: s.started, paused: s.paused, left: Math.max(0, left), problem: s.problem, blocking: !s.paused && (s.blocking || this.chrome.there && this.#hosts().length > 0) };
   }
   #hosts() {
-    return this.settings.all.sites.filter((s) => s.study).map((s) => new URL(s.url).hostname.replace(/^www\./, ""));
+    const mine = this.settings.all.sites.filter((s) => s.study).map((s) => new URL(s.url).hostname.replace(/^www\./, ""));
+    return mine.length ? [.../* @__PURE__ */ new Set([...mine, ...this.#now?.extra ?? []])] : [];
+  }
+  /** The only sites that open now, or null when every site does. */
+  get hosts() {
+    return this.#now && !this.#now.paused ? this.#hosts() : null;
+  }
+  /** One more site, until this session ends. */
+  allow(host2) {
+    const work = this.#turn.then(async () => {
+      if (!this.#now) return;
+      if (!/^[a-z\d.-]{3,200}$/i.test(host2)) throw new Problem("That site can't be opened.", 400);
+      this.#now.extra = [.../* @__PURE__ */ new Set([...this.#now.extra ?? [], host2.toLowerCase()])].slice(-50);
+      await this.#save();
+      if (this.#now.blocking) await this.#block();
+    });
+    this.#turn = work.catch(() => {
+    });
+    return work.finally(() => this.changed());
   }
   async #block() {
     const hosts = this.#hosts();
@@ -10344,7 +10372,7 @@ var Study = class {
     });
     this.#turn = work.catch(() => {
     });
-    return work;
+    return work.finally(() => this.changed());
   }
 };
 
@@ -10871,10 +10899,90 @@ function withBridge(html) {
   return BRIDGE + html;
 }
 
-// helper/src/speed.mjs
-import { execFile as execFile3 } from "node:child_process";
+// helper/src/chrome.mjs
+import crypto4 from "node:crypto";
 import fs11 from "node:fs/promises";
 import path11 from "node:path";
+var EXTENSION = "ggnkjojcbkgoinbgphjljalakbbikdao";
+var chromeKey = (key2) => crypto4.createHmac("sha256", key2).update("chrome").digest("hex");
+var SIGN_IN2 = ["accounts.google.com", "login.microsoftonline.com", "127.0.0.1", "localhost"];
+var within = (host2, sites) => sites.some((s) => host2 === s || host2.endsWith(`.${s}`));
+var Chrome = class {
+  #n = 1;
+  #all = /* @__PURE__ */ new Map();
+  #waiting = /* @__PURE__ */ new Set();
+  #going = /* @__PURE__ */ new Map();
+  constructor({ now = () => Date.now(), hold = 2e4 } = {}) {
+    this.now = now;
+    this.hold = hold;
+  }
+  get there() {
+    return [...this.#all.values()].some((b) => this.now() - b.seen < 45e3);
+  }
+  /** Something it needs to know has changed. */
+  changed() {
+    this.#n++;
+    for (const go of [...this.#waiting]) go();
+  }
+  async ask({ who, was, tabs, went }, state) {
+    if (typeof who !== "string" || !/^[\w-]{8,60}$/.test(who)) return state();
+    const b = this.#all.get(who) ?? { tabs: [], go: [] };
+    b.seen = this.now();
+    this.#all.set(who, b);
+    if (Array.isArray(tabs)) b.tabs = tabs.slice(0, 400).filter((t) => Number.isInteger(t?.id) && /^https?:/.test(t.url)).map((t) => ({ id: `${who}:${t.id}`, title: String(t.title ?? "").slice(0, 200), url: String(t.url).slice(0, 2e3), on: t.on === true }));
+    for (const id of Array.isArray(went) ? went : []) {
+      b.go = b.go.filter((g) => g !== id);
+      this.#going.get(`${who}:${id}`)?.();
+    }
+    if (was === this.#n && !b.go.length) await new Promise((ok) => {
+      const done = () => {
+        clearTimeout(t);
+        this.#waiting.delete(done);
+        ok();
+      }, t = setTimeout(done, this.hold);
+      this.#waiting.add(done);
+    });
+    b.seen = this.now();
+    return { ...state(), n: this.#n, go: [...b.go] };
+  }
+  /** Tabs you could go to. The one already in front of its window is left out, since that window is in the list itself. */
+  tabs(open = null) {
+    return [...this.#all.values()].filter((b) => this.now() - b.seen < 45e3).flatMap((b) => b.tabs).filter((t) => !t.on).map((t) => ({ id: t.id, title: t.title, host: new URL(t.url).hostname.replace(/^www\./, "") })).filter((t) => !open || within(t.host, open));
+  }
+  /** Asks Chrome to bring a tab forward, and waits until it did. */
+  go(id) {
+    const at2 = String(id).lastIndexOf(":"), b = this.#all.get(String(id).slice(0, at2));
+    if (!b || !b.tabs.some((t) => t.id === id)) return Promise.resolve(false);
+    return new Promise((ok) => {
+      const tab = Number(id.slice(at2 + 1)), done = (yes) => {
+        clearTimeout(t);
+        b.go = b.go.filter((g) => g !== tab);
+        this.#going.delete(id);
+        ok(yes);
+      }, t = setTimeout(() => done(false), 4e3);
+      this.#going.set(id, () => done(true));
+      b.go.push(tab);
+      this.changed();
+    });
+  }
+};
+var closedTo2 = (study2) => {
+  const hosts = study2.hosts;
+  return hosts?.length ? [.../* @__PURE__ */ new Set([...hosts, ...SIGN_IN2])] : null;
+};
+async function putExtension(from, to, { port, key: key2, version: version2 }) {
+  await fs11.mkdir(to, { recursive: true });
+  for (const name2 of await fs11.readdir(from)) {
+    const next = await fs11.readFile(path11.join(from, name2)), had = await fs11.readFile(path11.join(to, name2)).catch(() => null);
+    if (!had?.equals(next)) await fs11.writeFile(path11.join(to, name2), next);
+  }
+  await fs11.writeFile(path11.join(to, "here.json"), JSON.stringify({ port, key: chromeKey(key2), version: version2 }), { mode: 384 });
+}
+
+// helper/src/speed.mjs
+import { execFile as execFile3 } from "node:child_process";
+import fs12 from "node:fs/promises";
+import path12 from "node:path";
 var QUIET = 3 * 6e4;
 var SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
@@ -10925,7 +11033,7 @@ var Speed = class {
     Object.assign(this, { settings: settings2, there, run: run3, dir, now });
   }
   get #file() {
-    return path11.join(this.dir, "slowed.json");
+    return path12.join(this.dir, "slowed.json");
   }
   #alone(work) {
     const next = this.#turn.then(work);
@@ -10937,7 +11045,7 @@ var Speed = class {
   async load() {
     let left = [];
     try {
-      left = JSON.parse(await fs11.readFile(this.#file, "utf8"));
+      left = JSON.parse(await fs12.readFile(this.#file, "utf8"));
     } catch {
     }
     if (this.there && Array.isArray(left) && left.length) await this.#set([], left).catch((e) => console.error(e.message));
@@ -10953,12 +11061,12 @@ var Speed = class {
   }
   async #set(slow, wake) {
     if (!slow.length && !wake.length) return;
-    await fs11.mkdir(this.dir, { recursive: true });
-    await fs11.writeFile(this.#file, JSON.stringify([.../* @__PURE__ */ new Set([...this.#slow, ...slow, ...wake])]));
+    await fs12.mkdir(this.dir, { recursive: true });
+    await fs12.writeFile(this.#file, JSON.stringify([.../* @__PURE__ */ new Set([...this.#slow, ...slow, ...wake])]));
     await this.run({ slow, wake, end: [] });
     for (const p of wake) this.#slow.delete(p);
     for (const p of slow) this.#slow.add(p);
-    await fs11.writeFile(this.#file, JSON.stringify([...this.#slow]));
+    await fs12.writeFile(this.#file, JSON.stringify([...this.#slow]));
   }
   /** The dock says which apps are idle now. Everything else that was slowed gets its full speed back. */
   idle(paths) {
@@ -10993,7 +11101,7 @@ var Speed = class {
   }
 };
 function powershell(apps) {
-  const at2 = path11.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const at2 = path12.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   return ask(at2, apps);
 }
 function ask(program, apps) {
@@ -11012,8 +11120,8 @@ function ask(program, apps) {
 
 // helper/src/drives.mjs
 import { execFile as execFile4 } from "node:child_process";
-import fs12 from "node:fs/promises";
-import path12 from "node:path";
+import fs13 from "node:fs/promises";
+import path13 from "node:path";
 var SCRIPT2 = String.raw`
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -11103,7 +11211,7 @@ var Drives = class {
 };
 async function letters2() {
   const all = await Promise.all([..."DEFGHIJKLMNOPQRSTUVWXYZ"].map((l) => Promise.race([
-    fs12.stat(`${l}:\\`).then((s) => `${l}${s.dev}`, () => ""),
+    fs13.stat(`${l}:\\`).then((s) => `${l}${s.dev}`, () => ""),
     new Promise((r) => {
       setTimeout(r, 1500, "").unref();
     })
@@ -11111,7 +11219,7 @@ async function letters2() {
   return all.join(" ").trim();
 }
 function powershell2(eject) {
-  const at2 = path12.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const at2 = path13.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   return ask2(at2, eject);
 }
 function ask2(program, eject) {
@@ -11130,9 +11238,11 @@ function ask2(program, eject) {
 // helper/src/server.mjs
 var OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 var LIMIT = 2e5;
-function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), drives = new Drives(), updates: updates2 = null, apps = null, speed: speed2 = new Speed(settings2), page: page2 = getPage, guesses = new Guesses(path13.join(folder(), "suggested.json"), fs13), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
+function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), drives = new Drives(), updates: updates2 = null, apps = null, speed: speed2 = new Speed(settings2), chrome = new Chrome(), version: version2 = "", page: page2 = getPage, guesses = new Guesses(path14.join(folder(), "suggested.json"), fs14), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
 } }, stop = () => {
 } } = {}) {
+  study2.chrome = chrome;
+  study2.changed = () => chrome.changed();
   let vault = null;
   const notes = () => {
     if (!settings2.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -11147,7 +11257,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
   let search = null;
   const finder = () => {
     notes();
-    return search ??= new Search(path13.resolve(settings2.all.notes));
+    return search ??= new Search(path14.resolve(settings2.all.notes));
   };
   const saved = /* @__PURE__ */ new Map();
   const answers = {
@@ -11167,7 +11277,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       }
       const jobs = study2.shown.on ? [] : (await v.tasks()).map((t) => t.status);
       if (jobs.includes("waiting")) tasks.kick();
-      return { day: day2, today, plan, ideas, waiting: waiting.length, ...shown, guess, jobs, sync: sync2.shown, study: study2.shown, canBlock: blocker2.there, app: await apps.forStudy(settings2.all.studyApp).catch(() => null), settings: settings2.shown };
+      return { day: day2, today, plan, ideas, waiting: waiting.length, ...shown, guess, jobs, sync: sync2.shown, study: study2.shown, canBlock: blocker2.there || settings2.all.chrome, app: await apps.forStudy(settings2.all.studyApp).catch(() => null), settings: settings2.shown };
     },
     async "PUT /today"({ day: day2, items, was }) {
       if (!isDay(day2 ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
@@ -11236,6 +11346,29 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
     async "POST /apps"({ start }) {
       return apps.start(String(start));
     },
+    /** Everything the extension in Chrome may ask. */
+    async "POST /chrome"(want) {
+      if (!settings2.all.chrome) await settings2.change({ chrome: true });
+      const state = () => ({ version: version2, open: closedTo2(study2), task: study2.shown.task ?? "", sites: settings2.all.sites.map((s) => ({ name: s.name, host: new URL(s.url).hostname.replace(/^www\./, ""), study: s.study === true })) });
+      if (want.do === "allow") {
+        await study2.allow(String(want.host ?? ""));
+        return state();
+      }
+      if (want.do === "later") {
+        const pages2 = (Array.isArray(want.tabs) ? want.tabs : []).slice(0, 400).filter((t) => /^https?:\/\/[^\s]+$/.test(t?.url)).map((t) => ({ url: t.url, title: String(t.title ?? "").slice(0, 200) }));
+        if (pages2.length) await notes().addReads(pages2, now());
+        return { saved: pages2.map((p) => p.url) };
+      }
+      if (want.do) throw new Problem("Ondah doesn't know that.", 400);
+      return chrome.ask(want, state);
+    },
+    async "GET /chrome"() {
+      return { there: chrome.there, folder: path14.join(folder(), "chrome") };
+    },
+    async "POST /tabs"({ go }) {
+      if (!await chrome.go(go)) throw new Problem("Chrome didn't answer. The tab may be closed.");
+      return {};
+    },
     async "GET /speed"() {
       return speed2.shown;
     },
@@ -11303,12 +11436,12 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
     async "GET /find"(_, q) {
       const said2 = (q.get("q") ?? "").trim().slice(0, 300), today = isoDay(now()), parts = said2.includes(" ") ? parse2(said2, { today, ready: [], notes: [] }) : [];
       const t = parts.length === 1 && ["To-do", "Calendar"].includes(parts[0].place) && !parts[0].unsure ? todo(parts[0].text, today) : null;
-      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : (/* @__PURE__ */ new Date(`${t.due}T12:00`)).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock2(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study2.shown.on, sites: settings2.shown.sites, claude: claude2.there, apps: await apps.shown().catch(() => []) };
+      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : (/* @__PURE__ */ new Date(`${t.due}T12:00`)).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock2(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study2.shown.on, sites: settings2.shown.sites, claude: claude2.there, apps: await apps.shown().catch(() => []), tabs: chrome.tabs(study2.shown.on ? closedTo2(study2) : null) };
     },
     async "POST /open"({ rel }) {
       if (typeof rel !== "string" || !await finder().has(rel)) throw new Problem("That file is no longer there.");
       try {
-        await programs.open(path13.join(path13.resolve(settings2.all.notes), rel));
+        await programs.open(path14.join(path14.resolve(settings2.all.notes), rel));
       } catch {
         throw new Problem("That couldn't be opened.");
       }
@@ -11361,15 +11494,18 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       delete want.notes;
       delete want.slowAfter;
       delete want.alone;
+      delete want.chrome;
       await settings2.change(want);
+      chrome.changed();
       return { settings: settings2.shown };
     }
   };
   const key2 = Buffer.from(settings2.all.key);
-  const knows = (given) => {
+  const same2 = (given, k) => {
     const g = Buffer.from(String(given ?? ""));
-    return g.length === key2.length && crypto4.timingSafeEqual(g, key2);
+    return g.length === k.length && crypto5.timingSafeEqual(g, k);
   };
+  const small = Buffer.from(chromeKey(settings2.all.key)), knows = (given, at2) => same2(given, key2) || at2 === "/chrome" && same2(given, small);
   const server2 = http2.createServer(async (req, res) => {
     const send = (status, body, type = "application/json; charset=utf-8") => {
       res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
@@ -11384,7 +11520,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
         res.setHeader("Access-Control-Allow-Headers", "x-ondah-key, content-type");
         res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST");
         res.setHeader("Access-Control-Allow-Private-Network", "true");
-      } else if (origin && origin !== `http://${req.headers.host}`) return send(403, { problem: "Not from here." });
+      } else if (origin && origin !== `http://${req.headers.host}` && !(origin === `chrome-extension://${EXTENSION}` && req.method === "POST" && req.url === "/chrome")) return send(403, { problem: "Not from here." });
       if (req.method === "OPTIONS") {
         res.writeHead(204);
         return res.end();
@@ -11394,7 +11530,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
         res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
         return send(200, pages[url.pathname], "text/html; charset=utf-8");
       }
-      if (!knows(req.headers["x-ondah-key"])) return send(401, { problem: "Ondah's key is wrong. Run install.ps1 again." });
+      if (!knows(req.headers["x-ondah-key"], url.pathname)) return send(401, { problem: "Ondah's key is wrong. Run install.ps1 again." });
       const answer2 = answers[`${req.method} ${url.pathname}`];
       if (!answer2) return send(404, { problem: "Ondah doesn't know that." });
       let body = "";
@@ -11439,10 +11575,10 @@ function eventLink(t, today) {
 var import_cardSync = __toESM(require_cardSync(), 1);
 var import_client = __toESM(require_client(), 1);
 var import_keys = __toESM(require_keys(), 1);
-import fs14 from "node:fs";
-import path14 from "node:path";
+import fs15 from "node:fs";
+import path15 from "node:path";
 import os4 from "node:os";
-import crypto5 from "node:crypto";
+import crypto6 from "node:crypto";
 import { execFile as execFile5 } from "node:child_process";
 var EVERY2 = 6e4;
 var SOON2 = 700;
@@ -11465,7 +11601,7 @@ function readCode(text) {
 var lock = {
   async run(how, text) {
     if (process.platform !== "win32") return text;
-    const ps = path14.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const ps = path15.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     const script = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::${how}($b,$null,'CurrentUser'))`;
     return new Promise((ok, no) => {
       const p = execFile5(ps, ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 3e4 }, (e, out) => e ? no(new Error("Windows couldn't lock the code.")) : ok(out.trim()));
@@ -11479,18 +11615,18 @@ var lock = {
     return Buffer.from(await this.run("Unprotect", sealed), "base64").toString();
   }
 };
-function kulaState(home = process.env.APPDATA || path14.join(os4.homedir(), ".config")) {
+function kulaState(home = process.env.APPDATA || path15.join(os4.homedir(), ".config")) {
   for (const name2 of ["Kula", "chrome_like_offline_pdf_editor_with_ocr"]) {
-    const file = path14.join(home, name2, "cloud-vault", "card-sync.json");
+    const file = path15.join(home, name2, "cloud-vault", "card-sync.json");
     try {
-      return { state: JSON.parse(fs14.readFileSync(file, "utf8")), at: Math.round(fs14.statSync(file).mtimeMs) };
+      return { state: JSON.parse(fs15.readFileSync(file, "utf8")), at: Math.round(fs15.statSync(file).mtimeMs) };
     } catch {
     }
   }
   return null;
 }
 var same = (a, b) => {
-  const n = (p) => path14.resolve(p).replace(/[\\/]+$/, "");
+  const n = (p) => path15.resolve(p).replace(/[\\/]+$/, "");
   return process.platform === "win32" ? n(a).toLowerCase() === n(b).toLowerCase() : n(a) === n(b);
 };
 function problem(e) {
@@ -11510,8 +11646,8 @@ function mend(before, state) {
   }
 }
 var Sync = class {
-  #file = path14.join(folder(), "sync.json");
-  #state = path14.join(folder(), "sync-state.json");
+  #file = path15.join(folder(), "sync.json");
+  #state = path15.join(folder(), "sync-state.json");
   #code = null;
   #busy = null;
   #next = null;
@@ -11526,12 +11662,12 @@ var Sync = class {
     Object.assign(this, { settings: settings2, client, locker, kula: kula2 });
   }
   get #root() {
-    return this.settings.all.notes ? path14.resolve(this.settings.all.notes) : "";
+    return this.settings.all.notes ? path15.resolve(this.settings.all.notes) : "";
   }
   async load() {
     let saved;
     try {
-      saved = JSON.parse(fs14.readFileSync(this.#file, "utf8"));
+      saved = JSON.parse(fs15.readFileSync(this.#file, "utf8"));
     } catch {
       return this;
     }
@@ -11569,8 +11705,8 @@ var Sync = class {
     await this.stop();
     const old = import_cardSync.default.loadState(this.#state), k = kula2?.state;
     const known2 = k?.root ? { mine: k.mine ?? {}, seen: k.seen ?? {}, ledger: k.ledger ?? {} } : { mine: {}, seen: {}, ledger: {} };
-    import_cardSync.default.saveState(this.#state, { ...known2, v: 2, uuid: old.uuid ?? crypto5.randomUUID(), slot: -1, uploaded: {}, shaCache: {}, root: this.#root });
-    fs14.writeFileSync(this.#file, JSON.stringify({ code: sealed }), { mode: 384 });
+    import_cardSync.default.saveState(this.#state, { ...known2, v: 2, uuid: old.uuid ?? crypto6.randomUUID(), slot: -1, uploaded: {}, shaCache: {}, root: this.#root });
+    fs15.writeFileSync(this.#file, JSON.stringify({ code: sealed }), { mode: 384 });
     this.#code = code;
     this.#ok = 0;
     this.#error = "";
@@ -11583,7 +11719,7 @@ var Sync = class {
     this.#code = null;
     this.#error = "";
     this.#ok = 0;
-    fs14.rmSync(this.#file, { force: true });
+    fs15.rmSync(this.#file, { force: true });
   }
   #start() {
     this.#stopped = false;
@@ -11607,7 +11743,7 @@ var Sync = class {
   #watch() {
     for (const r of import_cardSync.default.ROOTS) {
       try {
-        const w = fs14.watch(path14.join(this.#root, r), { recursive: true }, (_, f) => {
+        const w = fs15.watch(path15.join(this.#root, r), { recursive: true }, (_, f) => {
           if (!f || import_cardSync.default.inScope(`${r}/${String(f).replaceAll("\\", "/")}`)) this.soon();
         });
         w.on("error", () => {
@@ -11648,7 +11784,7 @@ var Sync = class {
         });
       }) };
       try {
-        if (!fs14.existsSync(root)) throw new Error("Stopping: your notes folder can't be found.");
+        if (!fs15.existsSync(root)) throw new Error("Stopping: your notes folder can't be found.");
         if (state.root && !same(state.root, root)) Object.assign(state, { mine: {}, seen: {}, ledger: {}, shaCache: {} });
         state.root = root;
         before = { mine: { ...state.mine }, seen: { ...state.seen } };
@@ -11656,8 +11792,8 @@ var Sync = class {
         this.#ok = Date.now();
         this.#error = "";
         try {
-          const s = JSON.parse(fs14.readFileSync(this.#file, "utf8"));
-          if (this.#ok - (s.ok ?? 0) > 10 * 6e4) fs14.writeFileSync(this.#file, JSON.stringify({ ...s, ok: this.#ok }), { mode: 384 });
+          const s = JSON.parse(fs15.readFileSync(this.#file, "utf8"));
+          if (this.#ok - (s.ok ?? 0) > 10 * 6e4) fs15.writeFileSync(this.#file, JSON.stringify({ ...s, ok: this.#ok }), { mode: 384 });
         } catch {
         }
       } catch (e) {
@@ -11679,9 +11815,9 @@ var Sync = class {
 
 // helper/src/updates.mjs
 import { execFile as execFile6, spawn as spawn3 } from "node:child_process";
-import crypto6 from "node:crypto";
-import fs15 from "node:fs/promises";
-import path15 from "node:path";
+import crypto7 from "node:crypto";
+import fs16 from "node:fs/promises";
+import path16 from "node:path";
 import { promisify as promisify3 } from "node:util";
 import { gunzip } from "node:zlib";
 var HOME = "rohan123089/Ondah";
@@ -11699,16 +11835,16 @@ var Updates = class {
   #found = null;
   #login = "";
   #busy = "";
-  constructor({ here: here2 = true ? "0.17.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
+  constructor({ here: here2 = true ? "0.18.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
     Object.assign(this, { here: here2, at: at2, node, get, login, start, dir });
   }
   get #file() {
-    return path15.join(this.dir, "update.json");
+    return path16.join(this.dir, "update.json");
   }
   /** How the last update went, once it has been. */
   async last() {
     try {
-      return JSON.parse((await fs15.readFile(this.#file, "utf8")).replace(/^\uFEFF/, ""));
+      return JSON.parse((await fs16.readFile(this.#file, "utf8")).replace(/^\uFEFF/, ""));
     } catch {
       return null;
     }
@@ -11737,9 +11873,9 @@ var Updates = class {
   }
   async check() {
     const j = await (await this.#ask(at("latest.json"), "application/vnd.github.raw+json")).json().catch(() => ({}));
-    const version = String(j.version ?? "");
-    if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Problem("The newest version couldn't be read.", 503);
-    this.#found = { version, words: String(j.words ?? "").trim().slice(0, 1500), sum: String(j.sha256 ?? "") };
+    const version2 = String(j.version ?? "");
+    if (!/^\d+\.\d+\.\d+$/.test(version2)) throw new Problem("The newest version couldn't be read.", 503);
+    this.#found = { version: version2, words: String(j.words ?? "").trim().slice(0, 1500), sum: String(j.sha256 ?? "") };
     return this.shown();
   }
   /** Gets the pack, checks it, and lets Setup's own script put it in place. That script stops this helper and starts the new one. */
@@ -11749,26 +11885,26 @@ var Updates = class {
     this.#busy = "getting";
     try {
       await this.check();
-      const { version, sum } = this.#found;
-      if (newer(version, this.here) <= 0) throw new Problem("This is already the newest version.");
+      const { version: version2, sum } = this.#found;
+      if (newer(version2, this.here) <= 0) throw new Problem("This is already the newest version.");
       const r = await this.#ask(at(PACK), "application/vnd.github.raw+json");
       if (Number(r.headers.get("content-length")) > MOST3) throw new Problem("The download isn't an Ondah, so nothing was changed.");
       const got = Buffer.from(await r.arrayBuffer());
-      if (crypto6.createHash("sha256").update(got).digest("hex") !== sum) throw new Problem("The download was damaged, so nothing was changed. Try again.");
+      if (crypto7.createHash("sha256").update(got).digest("hex") !== sum) throw new Problem("The download was damaged, so nothing was changed. Try again.");
       const { needs, files } = JSON.parse((await promisify3(gunzip)(got, { maxOutputLength: MOST3 * 3 })).toString("utf8"));
       if (needs?.node && newer(needs.node, this.node) > 0) throw new Problem("This version brings newer programs along, so it needs the whole new Setup.");
-      const to = path15.join(this.dir, "update");
-      await fs15.rm(to, { recursive: true, force: true });
+      const to = path16.join(this.dir, "update");
+      await fs16.rm(to, { recursive: true, force: true });
       const names = Object.keys(files ?? {});
       if (!["setup.ps1", "install.ps1", "dist/helper/helper.mjs"].every((n) => names.includes(n)) || !names.every((n) => ALLOWED.test(n))) throw new Problem("The download isn't an Ondah, so nothing was changed.");
       for (const n of names) {
-        const f = path15.join(to, ...n.split("/"));
-        await fs15.mkdir(path15.dirname(f), { recursive: true });
-        await fs15.writeFile(f, Buffer.from(files[n], "base64"));
+        const f = path16.join(to, ...n.split("/"));
+        await fs16.mkdir(path16.dirname(f), { recursive: true });
+        await fs16.writeFile(f, Buffer.from(files[n], "base64"));
       }
-      await fs15.rm(this.#file, { force: true });
+      await fs16.rm(this.#file, { force: true });
       this.#busy = "placing";
-      this.start(path15.join(to, "setup.ps1"), this.at);
+      this.start(path16.join(to, "setup.ps1"), this.at);
       setTimeout(() => {
         this.#busy = "";
       }, 18e4).unref();
@@ -11783,13 +11919,13 @@ var Updates = class {
   /** What the update was unpacked from is of no use afterwards. */
   tidy(wait2 = 12e4) {
     setTimeout(() => {
-      if (!this.#busy) fs15.rm(path15.join(this.dir, "update"), { recursive: true, force: true }).catch(() => {
+      if (!this.#busy) fs16.rm(path16.join(this.dir, "update"), { recursive: true, force: true }).catch(() => {
       });
     }, wait2).unref();
   }
 };
 function placeOfSetup() {
-  const dir = path15.dirname(process.execPath);
+  const dir = path16.dirname(process.execPath);
   return process.platform === "win32" && /[\\/]Programs[\\/]Ondah$/i.test(dir) ? dir : "";
 }
 async function githubLogin() {
@@ -11803,19 +11939,19 @@ async function githubLogin() {
   return git || promisify3(execFile6)("gh", ["auth", "token"], quiet).then((r) => r.stdout.trim(), () => "");
 }
 function startUpdate(script, to) {
-  const ps = path15.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const ps = path16.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   spawn3("conhost.exe", ["--headless", ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Do", "update", "-To", to], { detached: true, stdio: "ignore", windowsHide: true }).unref();
 }
 
 // helper/src/main.mjs
-var here = path16.dirname(fileURLToPath(import.meta.url));
+var here = path17.dirname(fileURLToPath(import.meta.url));
 var settings = await new Settings().load();
 function findNotes() {
   const synced = kulaState()?.state?.root;
-  if (synced && fs16.existsSync(synced)) return synced;
-  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs16.existsSync(path16.join(dir, f))).length >= 2;
+  if (synced && fs17.existsSync(synced)) return synced;
+  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs17.existsSync(path17.join(dir, f))).length >= 2;
   try {
-    const list = JSON.parse(fs16.readFileSync(path16.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
+    const list = JSON.parse(fs17.readFileSync(path17.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
     const found2 = Object.values(list.vaults ?? {}).map((v) => v.path).filter((p) => p && isOurs(p));
     return found2.length === 1 ? found2[0] : "";
   } catch {
@@ -11825,11 +11961,11 @@ function findNotes() {
 if (process.argv[2] === "--setup") {
   const given = process.argv[3] ?? "";
   const notes = given || settings.all.notes || findNotes();
-  if (notes && !(fs16.existsSync(notes) && fs16.statSync(notes).isDirectory())) {
+  if (notes && !(fs17.existsSync(notes) && fs17.statSync(notes).isDirectory())) {
     console.error(`There is no folder at ${notes}`);
     process.exit(2);
   }
-  if (notes) await settings.change({ notes: path16.resolve(notes) });
+  if (notes) await settings.change({ notes: path17.resolve(notes) });
   console.log(JSON.stringify({ key: settings.all.key, port: settings.all.port, notes: settings.all.notes }));
   process.exit(notes ? 0 : 3);
 }
@@ -11849,14 +11985,16 @@ if (process.argv[2] === "--unblock") {
 }
 var blocker = new Blocker();
 var study = await new Study(settings, blocker).load();
-var claude = new Claude({ folder: path16.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
+var claude = new Claude({ folder: path17.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
 var sync = await new Sync(settings).load();
 var speed = new Speed(settings);
 speed.load().catch((e) => console.error(e.message));
 var updates = new Updates();
 updates.tidy();
-var page = (name2) => fs16.readFileSync(path16.join(here, "pages", `${name2}.html`), "utf8");
-var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, updates, speed, stop: () => process.exit(0) });
+var version = false ? "0.0.0" : "0.18.0";
+await putExtension(path17.join(here, "chrome"), path17.join(folder(), "chrome"), { ...settings.all, version }).catch((e) => console.error(`The Chrome extension wasn't put in place: ${e.message}`));
+var page = (name2) => fs17.readFileSync(path17.join(here, "pages", `${name2}.html`), "utf8");
+var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, updates, speed, version, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);

@@ -20,6 +20,7 @@ Seelen's own styles. None were taken on a real laptop yet.
 | `screens/`, `widgets/` | Home, Memo, the dock and ink drop, the study clock, sticky notes, Find, All windows and Claude's answers | Stages 3 to 6 |
 | `helper/` | The only part that touches your notes. Reachable from this laptop only | Stage 3 |
 | `dist/` | Home, Memo and the helper, built and ready to install | Stage 3 |
+| `chrome/` | The extension: closes other sites while you study, sorts tabs | Stage 7 |
 | `chrome-theme/` | A dark ink band for Chrome and a paper new tab page | Stage 2 |
 | `title-bar/` | Ink-drop pictures for minimize, maximize, restore and close | Stage 7 |
 | `docs/title-bar.md` | How to give every window the dark, thin bar | Stage 2 |
@@ -168,12 +169,21 @@ a space called Study on every screen and lets only messages from your Windows pr
 Done ticks the task in your plan. Leave takes ten seconds, so you can change your mind. Afterwards
 the space and messages from before come back.
 
-To also close other websites, install [Focuser](https://github.com/aadeshrao123/Focuser/releases)
-and its Chrome extension, then press **Change** on Home and mark the sites you need with **Study**.
-Allow the extension in Incognito too, or Focuser closes Chrome. Without a marked site, nothing is
-blocked. Ondah never closes your other apps, so work running there goes on.
+To also close other websites, press **Change** on Home, mark the sites you need with **Study**, and add Ondah to
+Chrome with the steps shown there. It also works in Edge and Brave. Then:
 
-If sites ever stay closed: open Focuser and turn off the list **Ondah study**.
+- Only your study sites, and signing in with Google or Microsoft, open while the clock runs. Without a marked site, nothing is closed.
+- Other tabs fold into a group called **Later**. They are not closed or reloaded, so half-written text stays.
+- **I need this to study** lets one more site through until the session ends.
+- Pause and Done open everything again. So does Ondah stopping: after about a minute without it, nothing stays closed.
+- Private windows are left alone, unless you allow the extension there, which also closes sites in them.
+
+The Ondah button in Chrome sorts tabs into groups and can put them back. Groups you made yourself stay as they are. It also offers to
+save tabs nobody opened for three days to **To read**, and closes a tab only once its link is saved. Titles and addresses of open tabs go
+to Ondah on this laptop, for Find, and are not written down. Leave Developer mode on in Chrome, or it turns the extension off.
+When you take Ondah off, remove the extension in `chrome://extensions` too.
+
+[Focuser](https://github.com/aadeshrao123/Focuser/releases) still works if you have it, but Windows may block it.
 
 ## Sticky notes
 
@@ -184,7 +194,7 @@ leaves the note in Keep. Sticky notes and the study clock don't show in shared s
 ## Find or open
 
 Press Alt+Space and type. It looks through open windows, apps, your sites, and the names and words of
-your notes. Enter opens the first one. The last line always saves what you typed as a memo. Notes open
+your notes, and tabs in Chrome. Enter opens the first one. The last line always saves what you typed as a memo. Notes open
 in Kula. While you study, only your study sites show.
 
 It can also do a few things by name: **All windows**, **Show Home**, **Tidy windows**, **New sticky
@@ -221,6 +231,7 @@ On a real Windows laptop, only the look has been seen so far. What has been chec
 
 - Seelen's own code loads the theme and all seven widgets.
 - The widgets run in Chromium with Seelen's widget library and a stand-in for Seelen itself.
+- The Chrome extension runs in a real Chromium with made-up sites (`tools/in-chrome.mjs`): closing, covering, coming back, sorting, updating itself.
 - Blocking works with Focuser's own command tool, on a scratch list.
 - Syncing works between Ondah, Kula's own engine and the phone app's real sync code, with a stand-in online copy,
   also when the connection drops at any point. Not yet with your real online copy, or with Windows locking the code.

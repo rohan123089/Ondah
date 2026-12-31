@@ -12,6 +12,7 @@ import { serve } from "./server.mjs";
 import { Study } from "./study.mjs";
 import { kulaState, Sync } from "./sync.mjs";
 import { Blocker } from "./blocker.mjs";
+import { putExtension } from "./chrome.mjs";
 import { Speed } from "./speed.mjs";
 import { Updates } from "./updates.mjs";
 
@@ -57,8 +58,10 @@ const speed = new Speed(settings);
 speed.load().catch((e) => console.error(e.message));
 const updates = new Updates();
 updates.tidy();
+const version = typeof ONDAH_VERSION === "undefined" ? "0.0.0" : ONDAH_VERSION;
+await putExtension(path.join(here, "chrome"), path.join(folder(), "chrome"), { ...settings.all, version }).catch((e) => console.error(`The Chrome extension wasn't put in place: ${e.message}`));
 const page = (name) => fs.readFileSync(path.join(here, "pages", `${name}.html`), "utf8");
-const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, updates, speed, stop: () => process.exit(0) });
+const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, updates, speed, version, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);

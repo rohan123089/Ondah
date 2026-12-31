@@ -235,3 +235,6 @@ body { background: var(--paper); overflow: hidden; }
 .reader article ul, .reader article ol { margin: 0 0 1.05em 1.1em; list-style: disc; }
 .reader article li { margin-bottom: 0.4em; }
 .reader .end { display: flex; gap: 8px; margin-top: 40px; font-family: var(--sans); font-size: 16px; }
+
+.steps { margin: 4px 0 16px; padding-left: 22px; display: grid; gap: 8px; }
+.steps button { margin-left: 4px; min-height: 34px; }

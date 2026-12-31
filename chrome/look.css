@@ -1,0 +1,19 @@
+body { background: var(--paper); height: auto; }
+h1 { line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+p { color: var(--quiet); }
+.row { margin-top: 20px; flex-wrap: wrap; }
+.wrong { color: var(--accent); margin-top: 12px; }
+.wrong:empty { display: none; }
+.closed { min-height: 100vh; display: grid; align-content: center; padding: 32px max(32px, 12vw); }
+.closed main { max-width: 640px; }
+.closed h1 { font-size: clamp(36px, 6vw, 60px); margin-bottom: 14px; }
+.closed p { font-size: 18px; }
+.popup { width: 340px; padding: 20px; }
+.popup h1 { font-size: 26px; }
+.popup .row { margin-top: 14px; }
+.popup section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.popup ul { max-height: 220px; overflow-y: auto; margin-top: 8px; }
+.popup li { padding: 6px 0; }
+.popup li b, .popup li small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.popup li b { font-weight: 500; font-size: 15px; }
+.popup li small { font-size: 13px; color: var(--quiet); }

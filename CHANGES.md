@@ -1,5 +1,11 @@
 # What's new
 
+## 0.18.0
+
+- **Ondah for Chrome:** while you study, only the sites you marked open. Your other tabs wait under **Later**, untouched, and come back when you press Done. To add it, press **Change** on Home.
+- The Ondah button in Chrome sorts your tabs, and saves the ones you left for three days to **To read**.
+- Find shows your open Chrome tabs.
+
 ## 0.17.0
 
 - **App speed**, under More in the corner: apps you haven't used for a while can run quietly. It is off until you pick a time.

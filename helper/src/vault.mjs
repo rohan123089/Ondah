@@ -114,6 +114,7 @@ export class Vault {
   // ---- To read ----
 
   async reads() { return readList(await this.read(K.READ_PATH)); }
+  async addReads(pages, now = new Date()) { return this.#alone(() => this.#change(K.READ_PATH, (t) => pages.map((p) => K.readPage(p.title, p.url, K.isoDay(now))).reduce(K.addRead, t))); }
   async finishRead(raw, done) { return this.#alone(async () => { if (!(await this.#change(K.READ_PATH, (t) => tickRead(t, raw, done)))) throw new Problem("That line changed on another device. Look again."); }); }
   #saved = new Map();
   /** A page that was kept before, by Ondah, calm ports or Satchel. */

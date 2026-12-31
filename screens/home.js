@@ -70,7 +70,7 @@ export function home(root, { poke = () => {} } = {}) {
   const ownName = (i) => (SLOTS.some(([s]) => s === i.slot) ? "" : i.slot);
 
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today, data?.app?.name]);
+    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name]);
     // Never redraw under someone's hands.
     if (!force && (view === shownNow || (now.contains(document.activeElement) && document.activeElement.tagName === "INPUT"))) return;
     shownNow = view;
@@ -364,6 +364,19 @@ export function home(root, { poke = () => {} } = {}) {
       if (can.length) forStudy.replaceChildren(h("p", {}, "Opens beside you while you study"), h("div", { class: "row" }, [...can, { rel: "none", name: "Nothing" }].map((a) => h("button", { class: "allow", "aria-pressed": String(a.rel === now), onclick: async () => { if (await put("sites", { studyApp: a.rel })) { await load(); fillApps(); } } }, a.name))));
     }
     fillApps();
+    // Chrome only takes an extension from your own hands, so this says how.
+    const inChrome = h("div", {});
+    async function fillChrome() {
+      const { there, folder } = await ask("GET", "/chrome").catch(() => ({}));
+      if (!folder || !inChrome.isConnected && inChrome.childElementCount) return;
+      if (there) return inChrome.replaceChildren(h("p", { class: "none" }, "Chrome is connected."));
+      if (data.canBlock) return inChrome.replaceChildren(h("p", { class: "none" }, "Sites close while Chrome is open with Ondah in it."));
+      const copy = (text, label) => h("button", { class: "plain", onclick: async (e) => { try { await navigator.clipboard.writeText(text); e.target.textContent = "Copied"; } catch { e.target.replaceWith(h("span", {}, text)); } } }, label);
+      inChrome.replaceChildren(h("p", {}, "To close other sites and sort your tabs, add Ondah to Chrome once:"),
+        h("ol", { class: "steps" }, h("li", {}, "Paste this address in Chrome. ", copy("chrome://extensions", "Copy address")), h("li", {}, "Turn on Developer mode, at the top right, and leave it on."), h("li", {}, "Choose Load unpacked, and paste this folder at the top of the window. ", copy(folder, "Copy folder"))));
+    }
+    fillChrome();
+    const watch = setInterval(() => { if (!inChrome.isConnected) clearInterval(watch); else if (!inChrome.querySelector(".none")) ask("GET", "/chrome").then((c) => { if (c.there) { data.canBlock = true; fillChrome(); } }, () => {}); }, 4000);
     const address = h("input", { class: "field", placeholder: "canvas.edu", "aria-label": "Address of a new site", autocomplete: "off" });
     const addSite = h("form", { class: "add", onsubmit: async (e) => { e.preventDefault(); if (!address.value.trim()) return; if (await saveSites([...list, { url: address.value }])) { address.value = ""; ease(() => fillSites()); address.focus(); } } }, address, h("button", { class: "plain" }, "Add"));
 
@@ -394,7 +407,7 @@ export function home(root, { poke = () => {} } = {}) {
     fillPhone();
     show(head("Change Home"),
       h("section", { id: "sites" }, h("h3", {}, "Your sites"), h("p", {}, "Mark the ones you need while studying. The rest of the web closes until you are done."), rows, addSite, wrong.sites,
-        !data.canBlock && h("p", {}, "Closing sites needs Focuser, which isn’t on this laptop yet."), field("Minutes in one session", "studyMinutes", "sites"), forStudy),
+        inChrome, field("Minutes in one session", "studyMinutes", "sites"), forStudy),
       h("section", { id: "calendar" }, h("h3", {}, "Your calendars"), h("p", {}, "In Google Calendar: Settings, pick a calendar, then “Secret address in iCal format”. The link stays on this laptop, and Ondah only reads from it."), cals, addCal, wrong.calendar, field("Count the days to events with this word", "examWord", "calendar")),
       h("section", { id: "phone" }, h("h3", {}, "Your phone"), h("p", {}, "Keep, your to-dos, the Inbox, To read, your day plan and Claude’s answers stay the same on both, even when Kula is closed. In Kula: Settings, “Pair phone or another computer”, then “Copy pairing text”. Treat that code like a password."), phone, wrong.phone),
       h("section", { id: "you" }, h("h3", {}, "You"), field("Name in the greeting", "name", "you"), wrong.you));

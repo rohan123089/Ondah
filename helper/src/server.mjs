@@ -17,13 +17,15 @@ import { Tasks } from "./tasks.mjs";
 import { isPage, read as article } from "./article.mjs";
 import { getPage } from "./fetch-page.mjs";
 import { Apps } from "./apps.mjs";
+import { Chrome, chromeKey, closedTo, EXTENSION } from "./chrome.mjs";
 import { Speed } from "./speed.mjs";
 import { Drives } from "./drives.mjs";
 
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, apps = null, speed = new Speed(settings), page = getPage, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, apps = null, speed = new Speed(settings), chrome = new Chrome(), version = "", page = getPage, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
+  study.chrome = chrome; study.changed = () => chrome.changed();
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -57,7 +59,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       // Nothing about Claude is shown while you study.
       const jobs = study.shown.on ? [] : (await v.tasks()).map((t) => t.status);
       if (jobs.includes("waiting")) tasks.kick();
-      return { day, today, plan, ideas, waiting: waiting.length, ...shown, guess, jobs, sync: sync.shown, study: study.shown, canBlock: blocker.there, app: await apps.forStudy(settings.all.studyApp).catch(() => null), settings: settings.shown };
+      return { day, today, plan, ideas, waiting: waiting.length, ...shown, guess, jobs, sync: sync.shown, study: study.shown, canBlock: blocker.there || settings.all.chrome, app: await apps.forStudy(settings.all.studyApp).catch(() => null), settings: settings.shown };
     },
     async "PUT /today"({ day, items, was }) {
       if (!isDay(day ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
@@ -125,6 +127,22 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     async "GET /apps"() { return { apps: await apps.shown() }; },
     async "POST /apps"({ start }) { return apps.start(String(start)); },
 
+    /** Everything the extension in Chrome may ask. */
+    async "POST /chrome"(want) {
+      if (!settings.all.chrome) await settings.change({ chrome: true });
+      const state = () => ({ version, open: closedTo(study), task: study.shown.task ?? "", sites: settings.all.sites.map((s) => ({ name: s.name, host: new URL(s.url).hostname.replace(/^www\./, ""), study: s.study === true })) });
+      if (want.do === "allow") { await study.allow(String(want.host ?? "")); return state(); }
+      if (want.do === "later") {
+        const pages = (Array.isArray(want.tabs) ? want.tabs : []).slice(0, 400).filter((t) => /^https?:\/\/[^\s]+$/.test(t?.url)).map((t) => ({ url: t.url, title: String(t.title ?? "").slice(0, 200) }));
+        if (pages.length) await notes().addReads(pages, now());
+        return { saved: pages.map((p) => p.url) };
+      }
+      if (want.do) throw new Problem("Ondah doesn't know that.", 400);
+      return chrome.ask(want, state);
+    },
+    async "GET /chrome"() { return { there: chrome.there, folder: path.join(folder(), "chrome") }; },
+    async "POST /tabs"({ go }) { if (!(await chrome.go(go))) throw new Problem("Chrome didn't answer. The tab may be closed."); return {}; },
+
     async "GET /speed"() { return speed.shown; },
     async "POST /speed"({ do: what, idle, after, alone, path: file }) {
       if (what === "idle" && Array.isArray(idle)) return speed.idle(idle);
@@ -183,7 +201,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       // Plain words that are clearly a to-do: "call mum tomorrow at 5pm".
       const said = (q.get("q") ?? "").trim().slice(0, 300), today = isoDay(now()), parts = said.includes(" ") ? parse(said, { today, ready: [], notes: [] }) : [];
       const t = parts.length === 1 && ["To-do", "Calendar"].includes(parts[0].place) && !parts[0].unsure ? todo(parts[0].text, today) : null;
-      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : new Date(`${t.due}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, claude: claude.there, apps: await apps.shown().catch(() => []) };
+      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : new Date(`${t.due}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, claude: claude.there, apps: await apps.shown().catch(() => []), tabs: chrome.tabs(study.shown.on ? closedTo(study) : null) };
     },
     async "POST /open"({ rel }) {
       if (typeof rel !== "string" || !(await finder().has(rel))) throw new Problem("That file is no longer there.");
@@ -234,13 +252,16 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
 
     async "PUT /settings"(want) {
       delete want.notes; delete want.slowAfter; delete want.alone; // Only the installer says where the notes are.
+      delete want.chrome;
       await settings.change(want);
+      chrome.changed();
       return { settings: settings.shown };
     },
   };
 
   const key = Buffer.from(settings.all.key);
-  const knows = (given) => { const g = Buffer.from(String(given ?? "")); return g.length === key.length && crypto.timingSafeEqual(g, key); };
+  const same = (given, k) => { const g = Buffer.from(String(given ?? "")); return g.length === k.length && crypto.timingSafeEqual(g, k); };
+  const small = Buffer.from(chromeKey(settings.all.key)), knows = (given, at) => same(given, key) || (at === "/chrome" && same(given, small));
 
   const server = http.createServer(async (req, res) => {
     const send = (status, body, type = "application/json; charset=utf-8") => {
@@ -257,7 +278,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
         res.setHeader("Access-Control-Allow-Headers", "x-ondah-key, content-type");
         res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST");
         res.setHeader("Access-Control-Allow-Private-Network", "true");
-      } else if (origin && origin !== `http://${req.headers.host}`) return send(403, { problem: "Not from here." });
+      } else if (origin && origin !== `http://${req.headers.host}` && !(origin === `chrome-extension://${EXTENSION}` && req.method === "POST" && req.url === "/chrome")) return send(403, { problem: "Not from here." });
       if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
 
       const url = new URL(req.url, "http://127.0.0.1");
@@ -265,7 +286,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
         res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
         return send(200, pages[url.pathname], "text/html; charset=utf-8");
       }
-      if (!knows(req.headers["x-ondah-key"])) return send(401, { problem: "Ondah's key is wrong. Run install.ps1 again." });
+      if (!knows(req.headers["x-ondah-key"], url.pathname)) return send(401, { problem: "Ondah's key is wrong. Run install.ps1 again." });
       const answer = answers[`${req.method} ${url.pathname}`];
       if (!answer) return send(404, { problem: "Ondah doesn't know that." });
 

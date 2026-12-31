@@ -197,6 +197,9 @@ function readLine(text, subject, today) {
   return words ? `- [ ] ${words.slice(0, 400)} ➕ ${today}` : null;
 }
 
+/** A line for a page whose title is known. */
+export const readPage = (title, url, today) => readLine(url, title || " ", today);
+
 /** One line for each link in some words, or one line for the words. */
 export function readLines(text, today) {
   const seen = new Set();

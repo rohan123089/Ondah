@@ -237,6 +237,10 @@ await fire(find); await find.p.waitForTimeout(400); await ask.fill("spotfy"); aw
 await ask.fill("call mum tomorrow at 5pm"); await find.p.getByText("Add it to your to-dos, tomorrow at 5:00 PM").waitFor(); await find.p.screenshot({ path: path.join(out, "find-todo.png") }); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(500); assert.match(fs.readFileSync(path.join(dir, "Todo/To-do.md"), "utf8"), /- \[ ] Call mum.*17:00/);
 await fire(find); await find.p.waitForTimeout(400);
 await server.apps.listen(0); await ask.fill("under"); await find.p.getByRole("option", { name: /Understory/ }).waitFor(); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(400); assert.match(appWindow, /^http:\/\/[0-9a-f]{32}\.localhost:\d+\/d\.html$/);
+// A tab in Chrome: Chrome picks it, then its window comes forward.
+await fire(find); await find.p.waitForTimeout(400);
+{ const door = (b) => fetch(`http://127.0.0.1:${server.address().port}/chrome`, { method: "POST", headers: { "x-ondah-key": settings.all.key }, body: JSON.stringify({ who: "chrome-test", ...b }) }).then((r) => r.json()); const first = await door({ was: 0, tabs: [{ id: 5, title: "Lecture 14, acid-base", url: "https://canvas.edu/l14" }] });
+  await ask.fill("canvas.edu"); await find.p.getByRole("option", { name: /Lecture 14, acid-base ?canvas\.edu/ }).waitFor(); await find.p.screenshot({ path: path.join(out, "find-tab.png") }); const had = find.asked("weg_toggle_window_state").length, told = door({ was: first.n }); await find.p.keyboard.press("Enter"); assert.deepEqual((await told).go, [5]); door({ was: 0, went: [5] }); await find.p.waitForTimeout(600); assert.equal(find.asked("weg_toggle_window_state").length, had + 1); assert.equal(find.asked("weg_toggle_window_state").at(-1)[1].id, "lecture"); }
 await fire(find); await find.p.waitForTimeout(400);
 await ask.fill("two or more"); await find.p.getByText("Two or more readings").waitFor(); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(400);
 assert.deepEqual(opened, ["Hypertension.md"]);

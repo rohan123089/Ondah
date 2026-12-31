@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Ondah",
+  "version": "0.18.0",
+  "description": "Sorts your tabs, and keeps other sites closed while you study.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl1aDkaIcy7QXQ2A+4RtOhsi6MzJYq0EN94LUTS/9pP+ZU9MXuEg0YPoH248koBqZI6QfmwRVdtLJ5xpMX1aa/Zvc4GgWtyNdFB+DXXZ6sAkFvSE9NI9mCF9heYgbEbTWijotlYPUgaZr7PoqDZlNfZ99LVmPlvxAfDPhtcjfZG34idB1JVcPl3xo9qzuE+WUpyo5FA1r9hAk0B3BEcSxFKGfazx5kkt+5uLD5Yw4gQRb65zG2mvXoWMNcp26Zw1ojjLPSHLgFTEc0qJNLDRHh1E+Xe/Z66yX4TPHgp/AE2nWC+UyOtukzNT7vLahpyg7BAMQFjIsb4+ShnC+IVQkEwIDAQAB",
+  "minimum_chrome_version": "121",
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "action": {
+    "default_title": "Ondah",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "declarativeNetRequest",
+    "webNavigation",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ]
+}

@@ -13,6 +13,10 @@ export class Study {
   #file = path.join(folder(), "study.json");
   #now = null;
   #turn = Promise.resolve();
+  /** Told whenever a session starts, stops, or closes other sites than before. */
+  changed = () => {};
+  /** The extension in Chrome, once the server has one. */
+  chrome = { there: false };
   constructor(settings, blocker, clock = () => new Date()) { this.settings = settings; this.blocker = blocker; this.clock = clock; }
 
   /** After a restart nothing may stay blocked by mistake. */
@@ -30,10 +34,24 @@ export class Study {
     const s = this.#now;
     if (!s) return { on: false };
     const left = s.paused ? s.left : s.until - this.clock();
-    return { on: true, task: s.task, started: s.started, paused: s.paused, left: Math.max(0, left), problem: s.problem, blocking: s.blocking && !s.paused };
+    return { on: true, task: s.task, started: s.started, paused: s.paused, left: Math.max(0, left), problem: s.problem, blocking: !s.paused && (s.blocking || (this.chrome.there && this.#hosts().length > 0)) };
   }
 
-  #hosts() { return this.settings.all.sites.filter((s) => s.study).map((s) => new URL(s.url).hostname.replace(/^www\./, "")); }
+  #hosts() { const mine = this.settings.all.sites.filter((s) => s.study).map((s) => new URL(s.url).hostname.replace(/^www\./, "")); return mine.length ? [...new Set([...mine, ...(this.#now?.extra ?? [])])] : []; }
+  /** The only sites that open now, or null when every site does. */
+  get hosts() { return this.#now && !this.#now.paused ? this.#hosts() : null; }
+  /** One more site, until this session ends. */
+  allow(host) {
+    const work = this.#turn.then(async () => {
+      if (!this.#now) return;
+      if (!/^[a-z\d.-]{3,200}$/i.test(host)) throw new Problem("That site can't be opened.", 400);
+      this.#now.extra = [...new Set([...(this.#now.extra ?? []), host.toLowerCase()])].slice(-50);
+      await this.#save();
+      if (this.#now.blocking) await this.#block();
+    });
+    this.#turn = work.catch(() => {});
+    return work.finally(() => this.changed());
+  }
   async #block() {
     const hosts = this.#hosts();
     this.#now.problem = await this.blocker.on(hosts);
@@ -67,6 +85,6 @@ export class Study {
       return { ...this.shown, ...(problem ? { problem } : {}) };
     });
     this.#turn = work.catch(() => {});
-    return work;
+    return work.finally(() => this.changed());
   }
 }

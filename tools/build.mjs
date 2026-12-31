@@ -33,4 +33,10 @@ for (const name of ["home", "memo", "study", "notes", "find", "windows", "edge"]
     fs.writeFileSync(path.join(to, "index.js"), js);
   }
 }
+// The extension for Chrome. The helper puts it where Chrome loads it from.
+fs.mkdirSync(at("dist/helper/chrome"), { recursive: true });
+for (const f of fs.readdirSync(at("chrome"))) fs.copyFileSync(at("chrome", f), at("dist/helper/chrome", f));
+fs.writeFileSync(at("dist/helper/chrome/manifest.json"), `${JSON.stringify({ ...JSON.parse(read("chrome/manifest.json")), version: read("setup/VERSION").trim() }, null, 2)}\n`);
+fs.writeFileSync(at("dist/helper/chrome/look.css"), `${fonts}\n${read("screens/base.css").split("/* ---- Memo")[0]}\n.row { display: flex; align-items: center; gap: 8px; }\n${read("chrome/look.css")}`);
+fs.writeFileSync(at("dist/helper/chrome/tools.js"), `${read("screens/tools.js").split("/** Private storage")[0]}`);
 console.log("built");

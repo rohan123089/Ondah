@@ -94,6 +94,9 @@ await p.locator(".site").nth(1).getByRole("button", { name: "Study" }).click();
 await p.waitForTimeout(300);
 assert.equal(settings.all.sites[1].study, true);
 await p.keyboard.press("Escape");
+// Without anything that closes sites, Change says how to add Ondah to Chrome, and notices when it is there.
+blocker.there = false; await p.reload(); await p.waitForTimeout(500); await p.locator(".sites .quiet").click(); await p.getByText("Load unpacked").waitFor(); await p.waitForTimeout(400); await shot(p, "2b-add-to-chrome");
+await fetch(`${base}/chrome`, { method: "POST", headers: { "x-ondah-key": settings.all.key }, body: JSON.stringify({ who: "chrome-test", was: 0 }) }); await p.getByText("Chrome is connected").waitFor({ timeout: 8000 }); await p.keyboard.press("Escape"); blocker.there = true; settings.all.chrome = false;
 await p.getByText("9 days").waitFor();
 await p.mouse.move(0, 0);
 await shot(p, "3-home-day");
