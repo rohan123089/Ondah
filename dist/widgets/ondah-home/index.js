@@ -851,6 +851,7 @@ function home(root, { poke: poke2 = () => {
     if (JSON.stringify(all) === shownSites) return;
     shownSites = JSON.stringify(all);
     sites.replaceChildren(
+      h("button", { onclick: () => ask("POST", "/apps", { start: "@pages" }).catch((e) => note(e.message)) }, "Pages"),
       ...all.map((s) => h("button", { title: s.url, onclick: () => window.open(s.url, "_blank", "noopener") }, s.name)),
       h("button", { class: "quiet", onclick: () => openSettings("sites") }, all.length ? "Change" : "Add the sites you open every day")
     );

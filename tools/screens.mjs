@@ -32,7 +32,7 @@ const claude = { there: false, async run(job) {
 const sync = { shown: { on: false, last: +new Date() - 5 * 86_400_000 }, soon() {}, async pair(code) { if (!code.startsWith("kula-cloud-v1")) throw Object.assign(new (await import("../helper/src/vault.mjs")).Problem("That isn't a Kula code. Copy all of it, from the first line to the last.", 400)); this.shown = { on: true, last: Date.now() }; }, async now() {}, async unpair() { this.shown = { on: false, last: 0 }; } };
 const settings = await new Settings().load();
 await settings.change({ notes: dir, name: "Rohan" });
-const pages = Object.fromEntries([["/", "home"], ["/see/memo", "memo"], ["/see/study", "study"], ["/see/notes", "notes"]].map(([at, n]) => [at, fs.readFileSync(new URL(`../dist/helper/pages/${n}.html`, import.meta.url), "utf8")]));
+const pages = Object.fromEntries([["/", "home"], ["/see/memo", "memo"], ["/see/study", "study"], ["/see/notes", "notes"], ["/see/pages", "pages"]].map(([at, n]) => [at, fs.readFileSync(new URL(`../dist/helper/pages/${n}.html`, import.meta.url), "utf8")]));
 const own = path.join(dir, "School/Study Dashboard"); fs.mkdirSync(own, { recursive: true });
 fs.writeFileSync(path.join(own, "space.md"), "---\ntype: space\nview: dashboard.html\n---\n"); fs.writeFileSync(path.join(own, "state.json"), '{"lectures":{}}');
 fs.writeFileSync(path.join(own, "dashboard.html"), `<!doctype html><html><head><title>Understory</title></head><body><h1>Lectures</h1><label><input type="checkbox" onchange="fetch('/api/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unit:'L1',field:'watched',value:this.checked})}).then(r=>document.title=r.status)"> Hypertension</label><p id="b"></p><script>window.kulaBridge.list().then(l=>{b.textContent=l.entries.length+' files'})</script></body></html>`);
@@ -119,6 +119,22 @@ assert.deepEqual(blocked.splice(0), ["canvas.edu"]);
 await p.getByRole("button", { name: "Open Understory" }).waitFor(); await shot(p, "9-studying");
 await server.apps.listen(0); await p.getByRole("button", { name: "Open Understory" }).click(); for (let i = 0; i < 40 && !windowsShown.length; i++) await p.waitForTimeout(50);
 { const u = await p.context().newPage(); await u.goto(windowsShown[0]); await u.getByText("3 files").waitFor(); await u.getByRole("checkbox").check(); await u.waitForFunction(() => document.title === "200"); await u.close(); }
+// Pages: empty at first, then yours. The button on Home opens it.
+{ await fetch(`${base}/apps`, { method: "POST", headers: { "x-ondah-key": settings.all.key }, body: JSON.stringify({ start: "@pages" }) });
+  await fetch(`${base}/chrome`, { method: "POST", headers: { "x-ondah-key": settings.all.key }, body: JSON.stringify({ who: "chrome-test", was: 0, tabs: [{ id: 1, title: "Pathoma, chapter 4", url: "https://pathoma.com/4" }, { id: 2, title: "Pages", url: windowsShown.at(-1) }] }) });
+  const u = await p.context().newPage(); await u.setViewportSize({ width: 1180, height: 760 }); const bad = []; u.on("pageerror", (e) => bad.push(String(e))); await u.goto(windowsShown.at(-1)); await u.getByText("Nothing here yet").waitFor(); await u.screenshot({ path: path.join(out, "pages-0-empty.png") });
+  const put = async (a) => { await u.getByLabel("Address of a new page").fill(a); await u.keyboard.press("Enter"); await u.waitForTimeout(450); }, groups = () => u.locator("section[data-group]").evaluateAll((all) => all.map((s) => [s.dataset.group, ...[...s.querySelectorAll(".page b")].map((x) => x.textContent)])), until = async (want) => { for (let i = 0; i < 40; i++) { if (JSON.stringify(await groups()) === JSON.stringify(want)) return; await u.waitForTimeout(50); } assert.deepEqual(await groups(), want); };
+  await put("canvas.edu"); await put("mail.google.com"); await put("clinic-schedule.org"); await until([["Everyday", "Canvas", "Mail", "Clinic-schedule"]]);
+  for (const n of ["Study", "Clinic"]) { await u.getByLabel("Name of a new group").fill(n); await u.keyboard.press("Enter"); await u.waitForTimeout(450); }
+  const drag = async (from, to, dy = 4) => { await u.waitForTimeout(450); const a = await u.locator(".page", { hasText: from }).boundingBox(), b = await u.locator(`section[data-group="${to}"]`).boundingBox(); await u.mouse.move(a.x + 60, a.y + 20); await u.mouse.down(); await u.mouse.move(a.x + 90, a.y + 30, { steps: 3 }); await u.mouse.move(b.x + 80, b.y + b.height - dy, { steps: 6 }); };
+  await drag("Clinic-schedule", "Clinic"); await u.screenshot({ path: path.join(out, "pages-1-drag.png") }); await u.mouse.up(); await until([["Everyday", "Canvas", "Mail"], ["Study"], ["Clinic", "Clinic-schedule"]]);
+  await drag("Canvas", "Study"); await u.mouse.up(); await until([["Everyday", "Mail"], ["Study", "Canvas"], ["Clinic", "Clinic-schedule"]]); assert.equal(windowsShown.length, 2, "dragging doesn't open it");
+  await u.getByRole("button", { name: "Change Clinic-schedule" }).click(); await u.getByRole("button", { name: "Rename", exact: true }).click(); await u.keyboard.type("Clinic hours"); await u.keyboard.press("Enter"); await until([["Everyday", "Mail"], ["Study", "Canvas"], ["Clinic", "Clinic hours"]]);
+  await u.getByRole("button", { name: "Add from open tabs" }).click(); assert.equal(await u.locator(".tray li").count(), 1); await u.getByLabel("Group for the new page").selectOption("Study"); await u.getByRole("button", { name: "Add Pathoma, chapter 4" }).click(); await until([["Everyday", "Mail"], ["Study", "Canvas", "Pathoma, chapter 4"], ["Clinic", "Clinic hours"]]);
+  await u.locator(".page .open", { hasText: "Pathoma" }).focus(); await u.keyboard.press("Alt+ArrowUp"); await until([["Everyday", "Mail"], ["Study", "Pathoma, chapter 4", "Canvas"], ["Clinic", "Clinic hours"]]);
+  await u.getByRole("button", { name: "Change the group Clinic" }).click(); await u.screenshot({ path: path.join(out, "pages-2.png") }); await u.locator(".menu").getByRole("button", { name: "Remove" }).click(); await until([["Everyday", "Mail"], ["Study", "Pathoma, chapter 4", "Canvas"]]); await u.getByRole("button", { name: "Undo" }).click(); await until([["Everyday", "Mail"], ["Study", "Pathoma, chapter 4", "Canvas"], ["Clinic", "Clinic hours"]]);
+  await u.waitForTimeout(400); await u.locator(".page .open", { hasText: "Mail" }).click(); await u.getByText("Mail opens again when you are done studying").waitFor(); await u.locator(".page .open", { hasText: "Canvas" }).click(); await u.waitForTimeout(300); assert.equal(windowsShown.at(-1), "https://canvas.edu/");
+  await u.emulateMedia({ colorScheme: "dark" }); await u.setViewportSize({ width: 560, height: 760 }); await u.waitForTimeout(300); await u.screenshot({ path: path.join(out, "pages-3-dark.png") }); assert.equal(await u.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); assert.deepEqual(bad, []); await u.close(); }
 assert.equal(JSON.parse(fs.readFileSync(path.join(own, "state.json"), "utf8")).lectures.L1.watched, true);
 await p.getByRole("button", { name: "Pause" }).click();
 await p.getByText("Paused.").waitFor();
@@ -126,7 +142,7 @@ await p.getByRole("button", { name: "Go on" }).click();
 await p.getByRole("button", { name: "Leave" }).click();
 await p.getByRole("button", { name: /Stay \(leaving in/ }).click();
 await p.getByRole("button", { name: "Leave", exact: true }).waitFor();
-assert.deepEqual(blocked.splice(0), ["open", "canvas.edu"]);
+assert.deepEqual(blocked.splice(0), ["open", "canvas.edu,pathoma.com"]);
 await p.getByRole("button", { name: "Done" }).click();
 await p.getByRole("button", { name: "Start" }).waitFor();
 assert.deepEqual(blocked.splice(0), ["open"]);

@@ -418,6 +418,12 @@ for (const scheme of ["light", "dark"]) {
 }
 const night = await open("@ondah/home", "dark");
 await night.p.waitForTimeout(1200); await night.p.screenshot({ path: path.join(out, "seelen-home-night.png") });
+// Your pages in windows of their own: named and sorted your way in the dock and in All windows.
+{ fs.mkdirSync(path.join(dir, "Pages"), { recursive: true }); fs.writeFileSync(path.join(dir, "Pages/Pages.md"), "# Pages\n\n## Class\n- [Canvas](https://canvas.edu/)\n- [Lecture videos](https://video.edu/14)\n");
+  await fetch(`http://127.0.0.1:${server.address().port}/chrome`, { method: "POST", headers: { "x-ondah-key": settings.all.key }, body: JSON.stringify({ who: "chrome-test", was: 0, tabs: [{ id: 1, title: "Lecture 14, acid-base", url: "https://video.edu/14", on: true, own: true }, { id: 2, title: "Canvas: CSI II modules", url: "https://canvas.edu/", on: true, own: true }] }) });
+  const own = appWindows.map((w) => ({ ...w, umid: null, process: { path: w.appName === "Google Chrome" ? "C:\\chrome.exe" : `C:\\${w.id}.exe` }, isIconic: false, isFullscreen: false, attention: "None" }));
+  const e = await open("@ondah/edge", "light", true, { notes: [], wegItems, appWindows: own, size: { width: 1440, height: 520 } }); await e.p.waitForTimeout(1600); await e.p.evaluate(() => document.querySelector("#ondah").firstElementChild); const names = await e.p.locator(".dock button").allTextContents(); assert.ok(names.join().endsWith("Canvas,Lecture videos") || names.join().includes("Canvas,Lecture videos"), names.join());
+  const all = await open("@ondah/windows", "light", undefined, { appWindows: own }); await all.p.evaluate((x) => { window.spaces = x; }, spaces); await all.p.waitForTimeout(600); await fire(all); await all.p.waitForTimeout(900); await all.p.screenshot({ path: path.join(out, "windows-pages.png") }); const shelf = all.p.locator(".shelf", { has: all.p.getByRole("heading", { name: "Class" }) }); assert.deepEqual(await shelf.locator(".cap span").allInnerTexts(), ["Canvas", "Lecture videos"]); await all.p.screenshot({ path: path.join(out, "windows-pages.png") }); }
 await browser.close(); server.close();
 assert.deepEqual(problems, []);
 console.log("ok: all seven widgets run inside Seelen's loader");

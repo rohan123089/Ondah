@@ -17,7 +17,8 @@ import { Tasks } from "./tasks.mjs";
 import { isPage, read as article } from "./article.mjs";
 import { getPage } from "./fetch-page.mjs";
 import { Apps } from "./apps.mjs";
-import { Chrome, chromeKey, closedTo, EXTENSION } from "./chrome.mjs";
+import { Chrome, chromeKey, closedTo, EXTENSION, within } from "./chrome.mjs";
+import { changePages, isStudy, openTab, shownPages } from "./pages.mjs";
 import { Speed } from "./speed.mjs";
 import { Drives } from "./drives.mjs";
 
@@ -32,10 +33,39 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     return (vault ??= new Vault(settings.all.notes));
   };
   const tasks = new Tasks(claude, notes);
-  apps ??= new Apps({ key: settings.all.key, notes: () => { notes(); return settings.all.notes; }, open: (f) => programs.open(f), show: (url) => programs.window(url), now });
+  apps ??= new Apps({ key: settings.all.key, notes: () => { notes(); return settings.all.notes; }, open: (f) => programs.open(f), show: (url) => programs.window(url), now, own: pages["/see/pages"] ? [{ rel: "@pages", name: "Pages", inKula: false, html: () => pages["/see/pages"], do: (at, body) => sorted(at, body) }] : [] });
   /** Assistants a memo can be sent to. A memo for any other waits in the Inbox. */
   const ready = () => (claude.there ? ["Claude"] : []);
   let search = null;
+
+  // ---- Pages ----
+  let before = null;
+  async function lookAtPages() {
+    const groups = shownPages(await notes().pages()), hosts = [...new Set(groups.filter((g) => isStudy(g.name)).flatMap((g) => g.pages.map((p) => p.host)))];
+    if (JSON.stringify(hosts) !== JSON.stringify(settings.all.studyPages)) { await settings.change({ studyPages: hosts }); chrome.changed(); }
+    const mine = groups.flatMap((g) => g.pages.map((p) => p.url)), only = closedTo(study), tabs = chrome.all, used = new Set();
+    for (const g of groups) for (const p of g.pages) { const t = openTab(p.url, tabs, mine); p.open = Boolean(t); if (t) { used.add(t.id); if (t.own) p.title = t.title; } p.closed = Boolean(only && !within(p.host, only)); }
+    return { groups, tabs: tabs.filter((t) => !used.has(t.id) && !/^(?:127\.0\.0\.1|.*localhost)$/.test(new URL(t.url).hostname)).map((t) => ({ title: t.title, url: t.url, host: new URL(t.url).hostname.replace(/^www\./, "") })).slice(0, 100) };
+  }
+  async function sorted(at, want) {
+    if (at !== "/__ondah/pages") throw new Problem("Ondah doesn't know that.", 404);
+    if (want.do === "open") {
+      const mine = shownPages(await notes().pages()).flatMap((g) => g.pages), page = mine.find((p) => p.url === want.url), only = closedTo(study);
+      if (!page) throw new Problem("That page is no longer here.", 404);
+      if (only && !within(page.host, only)) throw new Problem(`${page.name} opens again when you are done studying.`);
+      const t = openTab(page.url, chrome.all, mine.map((p) => p.url));
+      if (!t || !(await chrome.go(t.id))) await programs.window(page.url);
+    } else if (want.do === "undo") {
+      const had = before; before = null;
+      if (!had) throw new Problem("There is nothing to take back.");
+      await notes().pages((t) => { if (t !== had.after) throw new Problem("Your note changed since, so it was left as it is."); return had.before; });
+    } else if (want.do !== "look") {
+      let was = null, next = null;
+      await notes().pages((t) => (next = changePages(was = t, want)));
+      before = was === null ? null : { before: was, after: next };
+    }
+    return lookAtPages();
+  }
   const finder = () => { notes(); return (search ??= new Search(path.resolve(settings.all.notes))); };
   /** Memos already saved, so one sent again after a lost answer is not saved twice. */
   const saved = new Map();
@@ -130,7 +160,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     /** Everything the extension in Chrome may ask. */
     async "POST /chrome"(want) {
       if (!settings.all.chrome) await settings.change({ chrome: true });
-      const state = () => ({ version, open: closedTo(study), task: study.shown.task ?? "", sites: settings.all.sites.map((s) => ({ name: s.name, host: new URL(s.url).hostname.replace(/^www\./, ""), study: s.study === true })) });
+      const state = () => ({ version, open: closedTo(study), task: study.shown.task ?? "", sites: settings.all.sites.map((s) => ({ name: s.name, host: new URL(s.url).hostname.replace(/^www\./, ""), study: s.study === true })).concat(settings.all.studyPages.map((host) => ({ name: "Study", host, study: true }))) });
       if (want.do === "allow") { await study.allow(String(want.host ?? "")); return state(); }
       if (want.do === "later") {
         const pages = (Array.isArray(want.tabs) ? want.tabs : []).slice(0, 400).filter((t) => /^https?:\/\/[^\s]+$/.test(t?.url)).map((t) => ({ url: t.url, title: String(t.title ?? "").slice(0, 200) }));
@@ -141,6 +171,8 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       return chrome.ask(want, state);
     },
     async "GET /chrome"() { return { there: chrome.there, folder: path.join(folder(), "chrome") }; },
+    async "GET /pages"() { return { pages: (await lookAtPages()).groups.flatMap((g) => g.pages.map((p) => ({ name: p.name, url: p.url, host: p.host, group: g.name, title: p.title ?? "" }))).map((p, at) => ({ ...p, at })) }; },
+    async "POST /pages"({ open }) { await sorted("/__ondah/pages", { do: "open", url: open }); return {}; },
     async "POST /tabs"({ go }) { if (!(await chrome.go(go))) throw new Problem("Chrome didn't answer. The tab may be closed."); return {}; },
 
     async "GET /speed"() { return speed.shown; },
@@ -201,7 +233,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       // Plain words that are clearly a to-do: "call mum tomorrow at 5pm".
       const said = (q.get("q") ?? "").trim().slice(0, 300), today = isoDay(now()), parts = said.includes(" ") ? parse(said, { today, ready: [], notes: [] }) : [];
       const t = parts.length === 1 && ["To-do", "Calendar"].includes(parts[0].place) && !parts[0].unsure ? todo(parts[0].text, today) : null;
-      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : new Date(`${t.due}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, claude: claude.there, apps: await apps.shown().catch(() => []), tabs: chrome.tabs(study.shown.on ? closedTo(study) : null) };
+      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : new Date(`${t.due}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, pages: (await lookAtPages().catch(() => ({ groups: [] }))).groups.flatMap((g) => g.pages.filter((p) => !p.closed).map((p) => ({ name: p.name, url: p.url, group: g.name }))), claude: claude.there, apps: await apps.shown().catch(() => []), tabs: chrome.tabs(study.shown.on ? closedTo(study) : null) };
     },
     async "POST /open"({ rel }) {
       if (typeof rel !== "string" || !(await finder().has(rel))) throw new Problem("That file is no longer there.");
@@ -252,7 +284,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
 
     async "PUT /settings"(want) {
       delete want.notes; delete want.slowAfter; delete want.alone; // Only the installer says where the notes are.
-      delete want.chrome;
+      delete want.chrome; delete want.studyPages;
       await settings.change(want);
       chrome.changed();
       return { settings: settings.shown };
@@ -303,6 +335,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       if (!res.headersSent) send(e.status ?? 500, { problem: e instanceof Problem ? e.message : "Something went wrong while saving. Nothing was lost; try again." });
     }
   });
+  server.pages = lookAtPages;
   server.tasks = tasks;
   server.apps = apps;
   return server;

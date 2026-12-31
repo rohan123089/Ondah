@@ -33,7 +33,17 @@ export function edge(root, place) {
   const mail = messages({ open: place.openNote, clear: place.clearNotes, back: () => setView(""), all: go("@seelen/notifications") });
   const rest = more(place, { back: () => setView(""), leave: () => setPanel(false), popup: (id) => go(id)(), speed: () => { slow.draw(); setView("speed"); } });
   let speed = { there: false, after: 0, alone: [], slowed: [] }, devices = [];
-  const used = new Map(), allApps = () => (s.items ? dockApps(s.items, s.windows, null) : []);
+  /** Which windows are your pages. Asked again when a browser window opens or changes its title. */
+  let pages = [], pageWindows = "", pageTimer = 0;
+  function lookForPages() {
+    const now = JSON.stringify(s.windows.filter((w) => /\\(?:chrome|msedge|brave)\.exe$/i.test(w.process?.path ?? "")).map((w) => [w.id, w.title]).sort());
+    if (now === pageWindows) return;
+    pageWindows = now; clearTimeout(pageTimer);
+    pageTimer = setTimeout(async () => { try { const next = (await place.pages()).pages; if (JSON.stringify(next) !== JSON.stringify(pages)) { pages = next; draw(); } } catch { pageWindows = ""; } }, 900);
+  }
+  // A page may have got another name or group meanwhile.
+  setInterval(() => { if (s.windows.some((w) => /\\(?:chrome|msedge|brave)\.exe$/i.test(w.process?.path ?? ""))) { pageWindows = ""; lookForPages(); } }, 30_000);
+  const used = new Map(), allApps = () => (s.items ? dockApps(s.items, s.windows, null, pages) : []);
   const slow = speedView(place, { back: () => setView("more"), state: () => ({ speed, apps: allApps(), players: s.players, ins: devices }), changed: (next) => { speed = next; checkIdle(); } });
   /** Once a minute, and at once when you return to an app that runs quietly. */
   async function checkIdle() {
@@ -89,7 +99,7 @@ export function edge(root, place) {
   root.replaceChildren(line, dock, seen.root, panel, drop);
 
   function drawDock() {
-    apps = s.items ? dockApps(s.items, s.windows, s.only) : [];
+    apps = s.items ? dockApps(s.items, s.windows, s.only, pages) : [];
     const look = JSON.stringify([apps.map((a) => [a.key, a.name, a.item.pinned, a.windows.map((w) => [w.id, w.title, w.attention])]), s.focused, (({ umid, title, author, playing, availableControls: c } = {}) => [umid, title, author, playing, c?.previous, c?.next])(player())]);
     if (look === dockShown) return;
     dockShown = look;
@@ -189,7 +199,7 @@ export function edge(root, place) {
   return {
     mouse,
     speed: () => speed, leaveAlone: (app, on) => slow.alone((app.windows[0]?.process?.path ?? app.item.path ?? "").toLowerCase(), app.name, on),
-    set(next) { s = { ...s, ...next }; if (next.notes) mail.set(next.notes); if (next.rest) rest.set(next.rest); if (next.rest?.ins) devices = next.rest.ins;
+    set(next) { s = { ...s, ...next }; if (next.notes) mail.set(next.notes); if (next.rest) rest.set(next.rest); if (next.rest?.ins) devices = next.rest.ins; if (next.windows) lookForPages();
       if ("focused" in next && speed.after) { const now = s.windows.find((w) => w.id === s.focused)?.process?.path?.toLowerCase(); if (now) { used.set(now, Date.now()); if (speed.slowed.includes(now)) checkIdle(); } }
       if (s.full) { setPanel(false); setDock(false); } draw(); },
     /** From its shortcut, so the keyboard goes along. */

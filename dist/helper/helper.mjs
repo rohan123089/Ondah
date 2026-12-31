@@ -8753,8 +8753,8 @@ function unwrap(url) {
   const inside3 = /^https?:\/\/(?:(?:www\.)?google\.[a-z.]+\/url|lm?\.(?:instagram|facebook)\.com\/(?:l\.php)?)\?(?:[^#]*&)?(?:q|url|u)=(https?[^&#]+)/i.exec(url)?.[1];
   if (!inside3) return url;
   try {
-    const plain3 = decodeURIComponent(inside3);
-    return /^https?:\/\/[^\s<>"]+$/i.test(plain3) ? plain3 : url;
+    const plain4 = decodeURIComponent(inside3);
+    return /^https?:\/\/[^\s<>"]+$/i.test(plain4) ? plain4 : url;
   } catch {
     return url;
   }
@@ -8763,9 +8763,9 @@ function linkKey(address) {
   const url = unwrap(address);
   const known2 = /^https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/i.exec(url)?.[1] ?? /^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/i.exec(url)?.[1] ?? /^https?:\/\/(?:www\.|m\.)?tiktok\.com\/@[\w.-]+\/video\/(\d+)/i.exec(url)?.[1];
   if (known2) return known2;
-  let clean = url.replace(TRACKING, "");
-  if (!clean.includes("?")) clean = clean.replace("&", "?");
-  return clean.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
+  let clean2 = url.replace(TRACKING, "");
+  if (!clean2.includes("?")) clean2 = clean2.replace("&", "?");
+  return clean2.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
 }
 var found = (text) => {
   const full = [...text.matchAll(URLS)];
@@ -9251,8 +9251,8 @@ function route(spoken, today) {
   return { kind: "inbox", text, sort: true };
 }
 function todo(text, today) {
-  const plain3 = trimEndOf(text.replace(joinLead, "").trim(), ".,!");
-  const bare = onTodo.exec(plain3)?.[1].trim() ?? plain3;
+  const plain4 = trimEndOf(text.replace(joinLead, "").trim(), ".,!");
+  const bare = onTodo.exec(plain4)?.[1].trim() ?? plain4;
   const body = bare.replace(/^(?:please )?remind me (?:to )?|^(?:to-?do|task)[: ]+/i, "") || bare;
   let t = route(body, today);
   if (t?.kind !== "todo") {
@@ -9576,8 +9576,8 @@ function suggest(words, notes, { have = [], most = 3 } = {}) {
     }
     if (hits >= 2) score.set(label, (score.get(label) ?? 0) + sum);
   }
-  for (const [name2, plain3] of EVERYDAY) {
-    if (!plain3.test(words)) continue;
+  for (const [name2, plain4] of EVERYDAY) {
+    if (!plain4.test(words)) continue;
     const mine = names.find((l) => key(l) === key(name2));
     score.set(mine ?? name2, (score.get(mine ?? name2) ?? 0) + (mine ? 2 : 0.5));
   }
@@ -9585,13 +9585,126 @@ function suggest(words, notes, { have = [], most = 3 } = {}) {
   return [...score].filter(([l]) => !on2.has(key(l))).sort((a, b) => b[1] - a[1]).slice(0, most).map(([l]) => l);
 }
 function spelled(label, names) {
-  const clean = label.replace(/[,[\]"#]/g, " ").replace(/_/g, " ").replace(/\s+/g, " ").trim();
-  return names.find((l) => key(l) === key(clean)) ?? clean.charAt(0).toUpperCase() + clean.slice(1);
+  const clean2 = label.replace(/[,[\]"#]/g, " ").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  return names.find((l) => key(l) === key(clean2)) ?? clean2.charAt(0).toUpperCase() + clean2.slice(1);
+}
+
+// helper/src/pages.mjs
+var PAGES_PATH = "Pages/Pages.md";
+var HEAD = "---\ntype: pages\n---\n\n# Pages\n";
+var LINE = /^\s*[-*]\s+\[((?:\\.|[^\]\\])*)\]\((https?:\/\/[^\s)]+)\)\s*$/;
+var plain3 = (s) => s.replace(/\\([[\]\\])/g, "$1");
+var clean = (s, most) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, most);
+var hostOf = (u) => new URL(u).hostname.replace(/^www\./, "");
+function readPages(text) {
+  const doc = { head: [], groups: [] };
+  for (const line of (text ?? HEAD).replace(/\r\n/g, "\n").replace(/\n+$/, "").split("\n")) {
+    const group = /^##\s+(.+?)\s*$/.exec(line), page2 = LINE.exec(line);
+    if (group) doc.groups.push({ name: group[1], lines: [] });
+    else if (page2 && URL.canParse(page2[2])) {
+      if (!doc.groups.length) doc.groups.push({ name: "Everyday", lines: [] });
+      doc.groups.at(-1).lines.push({ name: plain3(page2[1]) || hostOf(page2[2]), url: page2[2] });
+    } else (doc.groups.at(-1)?.lines ?? doc.head).push({ raw: line });
+  }
+  return doc;
+}
+function writePages({ head, groups }) {
+  const one = (l) => l.raw !== void 0 ? l.raw : `- [${l.name.replace(/[[\]\\]/g, "\\$&")}](${l.url.replace(/\(/g, "%28").replace(/\)/g, "%29")})`;
+  const trim = (lines) => {
+    const t = lines.map(one);
+    while (t.length && !t.at(-1).trim()) t.pop();
+    while (t.length && !t[0].trim()) t.shift();
+    return t;
+  };
+  return `${[trim(head).join("\n"), ...groups.map((g) => [`## ${g.name}`, ...trim(g.lines)].join("\n"))].filter(Boolean).join("\n\n")}
+`;
+}
+var pagesOf = (g) => g.lines.filter((l) => l.url);
+var shownPages = (text) => readPages(text).groups.map((g) => ({ name: g.name, pages: pagesOf(g).map(({ name: name2, url }) => ({ name: name2, url, host: hostOf(url) })) }));
+var isStudy = (name2) => name2.trim().toLowerCase() === "study";
+var gone = () => {
+  throw new Problem("That changed in your notes meanwhile. Look again.");
+};
+function changePages(text, want) {
+  const doc = readPages(text), group = (name2) => doc.groups.find((g) => g.name === name2) ?? gone(), named2 = (name2) => clean(name2, 60).replace(/^#+\s*/, "");
+  const make = (name2) => {
+    const n = named2(name2) || "Everyday";
+    let g = doc.groups.find((x) => x.name.toLowerCase() === n.toLowerCase());
+    if (!g) doc.groups.push(g = { name: n, lines: [] });
+    return g;
+  };
+  const take = (g, url) => {
+    const i = g.lines.findIndex((l) => l.url === url);
+    return i < 0 ? gone() : g.lines.splice(i, 1)[0];
+  };
+  switch (want.do) {
+    case "add": {
+      const { url, name: name2 } = site({ url: want.url, name: "" });
+      const g = make(want.group);
+      if (doc.groups.some((x) => pagesOf(x).some((p) => p.url === url))) throw new Problem("That page is already here.");
+      g.lines.push({ name: clean(want.name, 120) || name2, url });
+      break;
+    }
+    case "rename": {
+      const p = group(want.group).lines.find((l) => l.url === want.url) ?? gone(), next = want.address === void 0 ? p.url : site({ url: want.address }).url;
+      p.name = clean(want.name, 120) || p.name;
+      p.url = next;
+      break;
+    }
+    case "remove":
+      take(group(want.group), want.url);
+      break;
+    case "move": {
+      const p = take(group(want.group), want.url), to = make(want.to), all = pagesOf(to), before = all[want.at];
+      if (before) to.lines.splice(to.lines.indexOf(before), 0, p);
+      else to.lines.splice(all.length ? to.lines.indexOf(all.at(-1)) + 1 : to.lines.length, 0, p);
+      break;
+    }
+    case "group":
+      if (!named2(want.name)) throw new Problem("Give the group a name first.", 400);
+      if (doc.groups.some((g) => g.name.toLowerCase() === named2(want.name).toLowerCase())) throw new Problem("There is already a group with that name.");
+      make(want.name);
+      break;
+    case "rename-group": {
+      const g = group(want.group), n = named2(want.name);
+      if (!n) break;
+      if (doc.groups.some((x) => x !== g && x.name.toLowerCase() === n.toLowerCase())) throw new Problem("There is already a group with that name.");
+      g.name = n;
+      break;
+    }
+    case "move-group": {
+      const g = group(want.group), i = doc.groups.indexOf(g);
+      doc.groups.splice(i, 1);
+      doc.groups.splice(Math.max(0, Math.min(doc.groups.length, Number(want.at) || 0)), 0, g);
+      break;
+    }
+    case "remove-group":
+      doc.groups.splice(doc.groups.indexOf(group(want.group)), 1);
+      break;
+    case "sort": {
+      const g = group(want.group), order = pagesOf(g).sort((a, b) => a.name.localeCompare(b.name, void 0, { sensitivity: "base", numeric: true }));
+      let i = 0;
+      g.lines = g.lines.map((l) => l.url ? order[i++] : l);
+      break;
+    }
+    default:
+      throw new Problem("Ondah doesn't know that.", 400);
+  }
+  return writePages(doc);
+}
+function openTab(url, tabs, all) {
+  const same2 = (u) => {
+    const x = new URL(u);
+    return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/$/, "")}${x.search}`;
+  };
+  const exact = tabs.find((t) => same2(t.url) === same2(url));
+  if (exact || all.filter((u) => hostOf(u) === hostOf(url)).length > 1) return exact ?? null;
+  return tabs.find((t) => t.own && hostOf(t.url) === hostOf(url)) ?? null;
 }
 
 // helper/src/vault.mjs
 var import_merge3 = __toESM(require_merge3(), 1);
-var MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Saved/"];
+var MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Saved/", "Pages/"];
 var PLACES2 = ["To-do", "To read", "Keep", "Calendar"];
 var wait = (ms) => new Promise((r) => setTimeout(r, ms));
 var Problem = class extends Error {
@@ -9722,6 +9835,11 @@ var Vault = class {
   // ---- To read ----
   async reads() {
     return readList(await this.read(READ_PATH));
+  }
+  /** The web pages you sorted yourself. [change] gets the note and gives the new one. */
+  async pages(change) {
+    if (change) await this.#alone(() => this.#change(PAGES_PATH, change));
+    return this.read(PAGES_PATH);
   }
   async addReads(pages, now = /* @__PURE__ */ new Date()) {
     return this.#alone(() => this.#change(READ_PATH, (t) => pages.map((p) => readPage(p.title, p.url, isoDay(now))).reduce(addRead, t)));
@@ -10035,11 +10153,11 @@ var Vault = class {
     return this.#alone(async () => {
       const before = await this.plan(day2);
       if (JSON.stringify(before) !== JSON.stringify(was)) throw new Problem("The plan changed somewhere else, so here is the newest one.");
-      const clean = items.map((i) => ({ text: String(i.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300), slot: String(i.slot ?? "").replace(/[*\s]+/g, " ").trim().slice(0, 40), done: i.done === true, ...i.skipped === true && i.done !== true ? { skipped: true } : {} })).filter((i) => i.text);
-      if (clean.length > 30 || clean.some((i) => !i.slot)) throw new Problem("That plan can't be saved.", 400);
-      await this.#change(planPath(day2), (t) => writePlan(t, day2, clean));
+      const clean2 = items.map((i) => ({ text: String(i.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300), slot: String(i.slot ?? "").replace(/[*\s]+/g, " ").trim().slice(0, 40), done: i.done === true, ...i.skipped === true && i.done !== true ? { skipped: true } : {} })).filter((i) => i.text);
+      if (clean2.length > 30 || clean2.some((i) => !i.slot)) throw new Problem("That plan can't be saved.", 400);
+      await this.#change(planPath(day2), (t) => writePlan(t, day2, clean2));
       const open = new Set(before.filter((i) => !i.done).map((i) => i.text));
-      for (const i of clean) if (i.done && open.has(i.text)) await this.#tick(i.text);
+      for (const i of clean2) if (i.done && open.has(i.text)) await this.#tick(i.text);
       return this.plan(day2);
     });
   }
@@ -10064,7 +10182,7 @@ var Vault = class {
 
 // helper/src/settings.mjs
 var folder = () => process.env.ONDAH_HOME || path6.join(process.env.APPDATA || path6.join(os3.homedir(), ".config"), "Ondah");
-var START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false };
+var START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "", slowAfter: 0, leaveAlone: [], chrome: false, studyPages: [] };
 var Settings = class {
   #file = path6.join(folder(), "settings.json");
   #all = { ...START };
@@ -10112,6 +10230,7 @@ var Settings = class {
       if (![0, 15, 30, 60].includes(want.slowAfter)) throw new Problem("Pick one of the times.", 400);
       next.slowAfter = want.slowAfter;
     }
+    if (want.studyPages) next.studyPages = want.studyPages.map(String).slice(0, 200);
     if (want.chrome === true) next.chrome = true;
     if ("alone" in want) {
       if (!Array.isArray(want.alone) || want.alone.length > 200) throw new Problem("Those apps can't be saved.", 400);
@@ -10139,8 +10258,8 @@ function site({ name: name2 = "", url = "", study: study2 = false }) {
     u = null;
   }
   if (!u || !["http:", "https:"].includes(u.protocol) || !(u.hostname.includes(".") || u.hostname === "localhost")) throw new Problem("That address doesn't look right. Try something like canvas.edu.", 400);
-  const plain3 = u.hostname.replace(/^www\./, "").split(".");
-  const own2 = plain3.length > 2 && plain3[0].length < 4 ? plain3[1] : plain3[0];
+  const plain4 = u.hostname.replace(/^www\./, "").split(".");
+  const own2 = plain4.length > 2 && plain4[0].length < 4 ? plain4[1] : plain4[0];
   return { name: String(name2).trim().slice(0, 40) || own2.charAt(0).toUpperCase() + own2.slice(1), url: u.href, ...study2 === true ? { study: true } : {} };
 }
 
@@ -10312,6 +10431,7 @@ var Study = class {
   }
   #hosts() {
     const mine = this.settings.all.sites.filter((s) => s.study).map((s) => new URL(s.url).hostname.replace(/^www\./, ""));
+    mine.push(...this.settings.all.studyPages ?? []);
     return mine.length ? [.../* @__PURE__ */ new Set([...mine, ...this.#now?.extra ?? []])] : [];
   }
   /** The only sites that open now, or null when every site does. */
@@ -10652,9 +10772,9 @@ var READ = 8 * 1024 * 1024;
 var WRITE = 4 * 1024 * 1024;
 var FRESH2 = 5 * 6e4;
 async function inside2(root, rel) {
-  const clean = String(rel ?? "").replaceAll("\\", "/").replace(/^\/+/, "");
-  if (!clean || clean.split("/").some((p) => !p || p === "." || p === ".." || /[:\0]/.test(p))) throw new Problem("That path isn't allowed.", 400);
-  const real = await fs10.realpath(root), at2 = path10.join(real, ...clean.split("/"));
+  const clean2 = String(rel ?? "").replaceAll("\\", "/").replace(/^\/+/, "");
+  if (!clean2 || clean2.split("/").some((p) => !p || p === "." || p === ".." || /[:\0]/.test(p))) throw new Problem("That path isn't allowed.", 400);
+  const real = await fs10.realpath(root), at2 = path10.join(real, ...clean2.split("/"));
   const there = await fs10.realpath(at2).catch(async () => path10.join(await fs10.realpath(path10.dirname(at2)).catch(() => {
     throw new Problem("That isn't there.", 404);
   }), path10.basename(at2)));
@@ -10674,8 +10794,8 @@ var Apps = class {
   #server = null;
   #port = 0;
   /** [notes] gives the notes folder, [open] opens a file, [show] opens a window on an address. */
-  constructor({ key: key2, notes, open, show: show2, dir = folder(), now = () => /* @__PURE__ */ new Date() }) {
-    Object.assign(this, { key: key2, notes, open, show: show2, dir, now });
+  constructor({ key: key2, notes, open, show: show2, dir = folder(), now = () => /* @__PURE__ */ new Date(), own: own2 = [] }) {
+    Object.assign(this, { key: key2, notes, open, show: show2, dir, now, own: own2 });
   }
   #token(rel) {
     return crypto3.createHmac("sha256", this.key).update(`app:${rel}`).digest("hex").slice(0, 32);
@@ -10709,7 +10829,7 @@ var Apps = class {
     };
     await walk(root, 0);
     this.#at = Date.now();
-    return this.#list = found2.sort((a, b) => a.name.localeCompare(b.name));
+    return this.#list = [...this.own, ...found2].sort((a, b) => a.name.localeCompare(b.name));
   }
   async shown() {
     return (await this.list()).map(({ rel, name: name2, inKula }) => ({ rel, name: name2, inKula }));
@@ -10717,7 +10837,7 @@ var Apps = class {
   /** The one that belongs to studying: what you chose, or else the one that says so itself. */
   async forStudy(chosen) {
     if (chosen === "none") return null;
-    const can = (await this.shown()).filter((a) => !a.inKula);
+    const can = (await this.shown()).filter((a) => !a.inKula && !this.own.some((o) => o.rel === a.rel));
     return can.find((a) => a.rel === chosen) ?? (chosen ? null : can.find((a) => /study/i.test(`${a.rel} ${a.name}`)) ?? null);
   }
   async start(rel) {
@@ -10725,7 +10845,7 @@ var Apps = class {
     if (!app) throw new Problem("That app is no longer there.", 404);
     if (app.inKula) throw new Problem(`${app.name} keeps its answers in Kula, so open it there.`);
     if (!this.#port) throw new Problem("Apps can't be shown right now. Restart the laptop, then try again.", 503);
-    await this.show(`http://${this.#token(rel)}.localhost:${this.#port}/${app.view.split("/").map(encodeURIComponent).join("/")}`);
+    await this.show(`http://${this.#token(rel)}.localhost:${this.#port}/${(app.view ?? "").split("/").map(encodeURIComponent).join("/")}`);
     return { name: app.name };
   }
   listen(port) {
@@ -10755,6 +10875,7 @@ var Apps = class {
       const app = m && Number(m[2]) === this.#port && (await this.list()).find((a) => !a.inKula && this.#token(a.rel) === m[1]);
       if (!app) return send(404, "Not here.", TYPES.txt);
       const url = new URL(req.url, `http://${req.headers.host}`), at2 = decodeURIComponent(url.pathname);
+      if (app.html && req.method === "GET") return at2 === "/" ? send(200, app.html(), TYPES.html) : send(404, "Not here.", TYPES.txt);
       if (req.method === "GET" && !at2.startsWith("/api/") && !at2.startsWith("/__ondah/")) {
         const file = await inside2(app.dir, at2 === "/" ? app.view : at2), st = await fs10.stat(file).catch(() => null);
         if (!st?.isFile()) return send(404, "Not here.", TYPES.txt);
@@ -10774,6 +10895,7 @@ var Apps = class {
         body = JSON.parse(text || "{}");
         if (!body || typeof body !== "object") throw new Problem("That couldn't be read.", 400);
       }
+      if (app.html) return send(200, await app.do(at2, body));
       send(200, await this.#do(app, `${req.method} ${at2}`, body));
     } catch (e) {
       if (!(e instanceof Problem) && !(e instanceof SyntaxError) && e.code !== "ENOENT") console.error(e);
@@ -10798,7 +10920,7 @@ var Apps = class {
 `);
       return { ok: true };
     });
-    const plain3 = (v) => typeof v === "string" && v !== "" && !["__proto__", "constructor", "prototype"].includes(v);
+    const plain4 = (v) => typeof v === "string" && v !== "" && !["__proto__", "constructor", "prototype"].includes(v);
     switch (what) {
       case "POST /__ondah/read":
         return this.#read(app, b.rel);
@@ -10815,7 +10937,7 @@ var Apps = class {
       case "GET /api/files":
         return this.#read(app, "helper-files.json").then((r) => JSON.parse(r.text), () => ({ scannedAt: null, courses: {} }));
       case "POST /api/set":
-        if (!plain3(b.unit) || !plain3(b.field)) throw new Problem("That can't be saved.", 400);
+        if (!plain4(b.unit) || !plain4(b.field)) throw new Problem("That can't be saved.", 400);
         return change((s) => {
           s.lectures ??= {};
           s.lectures[b.unit] = { ...s.lectures[b.unit], [b.field]: b.value };
@@ -10929,7 +11051,7 @@ var Chrome = class {
     const b = this.#all.get(who) ?? { tabs: [], go: [] };
     b.seen = this.now();
     this.#all.set(who, b);
-    if (Array.isArray(tabs)) b.tabs = tabs.slice(0, 400).filter((t) => Number.isInteger(t?.id) && /^https?:/.test(t.url)).map((t) => ({ id: `${who}:${t.id}`, title: String(t.title ?? "").slice(0, 200), url: String(t.url).slice(0, 2e3), on: t.on === true }));
+    if (Array.isArray(tabs)) b.tabs = tabs.slice(0, 400).filter((t) => Number.isInteger(t?.id) && /^https?:/.test(t.url)).map((t) => ({ id: `${who}:${t.id}`, title: String(t.title ?? "").slice(0, 200), url: String(t.url).slice(0, 2e3), on: t.on === true, own: t.own === true }));
     for (const id of Array.isArray(went) ? went : []) {
       b.go = b.go.filter((g) => g !== id);
       this.#going.get(`${who}:${id}`)?.();
@@ -10945,9 +11067,12 @@ var Chrome = class {
     b.seen = this.now();
     return { ...state(), n: this.#n, go: [...b.go] };
   }
+  get all() {
+    return [...this.#all.values()].filter((b) => this.now() - b.seen < 45e3).flatMap((b) => b.tabs);
+  }
   /** Tabs you could go to. The one already in front of its window is left out, since that window is in the list itself. */
   tabs(open = null) {
-    return [...this.#all.values()].filter((b) => this.now() - b.seen < 45e3).flatMap((b) => b.tabs).filter((t) => !t.on).map((t) => ({ id: t.id, title: t.title, host: new URL(t.url).hostname.replace(/^www\./, "") })).filter((t) => !open || within(t.host, open));
+    return this.all.filter((t) => !t.on).map((t) => ({ id: t.id, title: t.title, host: new URL(t.url).hostname.replace(/^www\./, "") })).filter((t) => !open || within(t.host, open));
   }
   /** Asks Chrome to bring a tab forward, and waits until it did. */
   go(id) {
@@ -11252,9 +11377,51 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
   apps ??= new Apps({ key: settings2.all.key, notes: () => {
     notes();
     return settings2.all.notes;
-  }, open: (f) => programs.open(f), show: (url) => programs.window(url), now });
+  }, open: (f) => programs.open(f), show: (url) => programs.window(url), now, own: pages["/see/pages"] ? [{ rel: "@pages", name: "Pages", inKula: false, html: () => pages["/see/pages"], do: (at2, body) => sorted(at2, body) }] : [] });
   const ready = () => claude2.there ? ["Claude"] : [];
   let search = null;
+  let before = null;
+  async function lookAtPages() {
+    const groups = shownPages(await notes().pages()), hosts = [...new Set(groups.filter((g) => isStudy(g.name)).flatMap((g) => g.pages.map((p) => p.host)))];
+    if (JSON.stringify(hosts) !== JSON.stringify(settings2.all.studyPages)) {
+      await settings2.change({ studyPages: hosts });
+      chrome.changed();
+    }
+    const mine = groups.flatMap((g) => g.pages.map((p) => p.url)), only = closedTo2(study2), tabs = chrome.all, used = /* @__PURE__ */ new Set();
+    for (const g of groups) for (const p of g.pages) {
+      const t = openTab(p.url, tabs, mine);
+      p.open = Boolean(t);
+      if (t) {
+        used.add(t.id);
+        if (t.own) p.title = t.title;
+      }
+      p.closed = Boolean(only && !within(p.host, only));
+    }
+    return { groups, tabs: tabs.filter((t) => !used.has(t.id) && !/^(?:127\.0\.0\.1|.*localhost)$/.test(new URL(t.url).hostname)).map((t) => ({ title: t.title, url: t.url, host: new URL(t.url).hostname.replace(/^www\./, "") })).slice(0, 100) };
+  }
+  async function sorted(at2, want) {
+    if (at2 !== "/__ondah/pages") throw new Problem("Ondah doesn't know that.", 404);
+    if (want.do === "open") {
+      const mine = shownPages(await notes().pages()).flatMap((g) => g.pages), page3 = mine.find((p) => p.url === want.url), only = closedTo2(study2);
+      if (!page3) throw new Problem("That page is no longer here.", 404);
+      if (only && !within(page3.host, only)) throw new Problem(`${page3.name} opens again when you are done studying.`);
+      const t = openTab(page3.url, chrome.all, mine.map((p) => p.url));
+      if (!t || !await chrome.go(t.id)) await programs.window(page3.url);
+    } else if (want.do === "undo") {
+      const had = before;
+      before = null;
+      if (!had) throw new Problem("There is nothing to take back.");
+      await notes().pages((t) => {
+        if (t !== had.after) throw new Problem("Your note changed since, so it was left as it is.");
+        return had.before;
+      });
+    } else if (want.do !== "look") {
+      let was = null, next = null;
+      await notes().pages((t) => next = changePages(was = t, want));
+      before = was === null ? null : { before: was, after: next };
+    }
+    return lookAtPages();
+  }
   const finder = () => {
     notes();
     return search ??= new Search(path14.resolve(settings2.all.notes));
@@ -11308,12 +11475,12 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       }
       if (!Array.isArray(parts) || parts.length > 40) throw new Problem("That memo is too long.", 400);
       const known2 = [...PLACES, ...AGENTS];
-      const clean = parts.filter((p) => String(p?.text ?? "").trim());
-      if (!clean.length || clean.some((p) => !known2.includes(p.place))) throw new Problem("That memo can't be saved.", 400);
-      const names = clean.some((p) => p.into) ? await v.notes() : [];
+      const clean2 = parts.filter((p) => String(p?.text ?? "").trim());
+      if (!clean2.length || clean2.some((p) => !known2.includes(p.place))) throw new Problem("That memo can't be saved.", 400);
+      const names = clean2.some((p) => p.into) ? await v.notes() : [];
       const work = (async () => {
         const filed = [];
-        for (const p of clean) {
+        for (const p of clean2) {
           const into = p.into ? names.find((n) => n.rel === p.into.rel) ?? null : null;
           const f = await v.file({ text: String(p.text).trim(), place: p.place, unsure: p.unsure === true || Boolean(p.into && !into), into }, { now: now(), ready: READY });
           if (p.place === "Calendar") f.event = eventLink(todo(p.text, today), today);
@@ -11349,7 +11516,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
     /** Everything the extension in Chrome may ask. */
     async "POST /chrome"(want) {
       if (!settings2.all.chrome) await settings2.change({ chrome: true });
-      const state = () => ({ version: version2, open: closedTo2(study2), task: study2.shown.task ?? "", sites: settings2.all.sites.map((s) => ({ name: s.name, host: new URL(s.url).hostname.replace(/^www\./, ""), study: s.study === true })) });
+      const state = () => ({ version: version2, open: closedTo2(study2), task: study2.shown.task ?? "", sites: settings2.all.sites.map((s) => ({ name: s.name, host: new URL(s.url).hostname.replace(/^www\./, ""), study: s.study === true })).concat(settings2.all.studyPages.map((host2) => ({ name: "Study", host: host2, study: true }))) });
       if (want.do === "allow") {
         await study2.allow(String(want.host ?? ""));
         return state();
@@ -11364,6 +11531,13 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
     },
     async "GET /chrome"() {
       return { there: chrome.there, folder: path14.join(folder(), "chrome") };
+    },
+    async "GET /pages"() {
+      return { pages: (await lookAtPages()).groups.flatMap((g) => g.pages.map((p) => ({ name: p.name, url: p.url, host: p.host, group: g.name, title: p.title ?? "" }))).map((p, at2) => ({ ...p, at: at2 })) };
+    },
+    async "POST /pages"({ open }) {
+      await sorted("/__ondah/pages", { do: "open", url: open });
+      return {};
     },
     async "POST /tabs"({ go }) {
       if (!await chrome.go(go)) throw new Problem("Chrome didn't answer. The tab may be closed.");
@@ -11436,7 +11610,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
     async "GET /find"(_, q) {
       const said2 = (q.get("q") ?? "").trim().slice(0, 300), today = isoDay(now()), parts = said2.includes(" ") ? parse2(said2, { today, ready: [], notes: [] }) : [];
       const t = parts.length === 1 && ["To-do", "Calendar"].includes(parts[0].place) && !parts[0].unsure ? todo(parts[0].text, today) : null;
-      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : (/* @__PURE__ */ new Date(`${t.due}T12:00`)).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock2(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study2.shown.on, sites: settings2.shown.sites, claude: claude2.there, apps: await apps.shown().catch(() => []), tabs: chrome.tabs(study2.shown.on ? closedTo2(study2) : null) };
+      return { todo: t && { text: parts[0].text, title: t.title, when: [t.due && (t.due === today ? "today" : t.due === addDays(today, 1) ? "tomorrow" : (/* @__PURE__ */ new Date(`${t.due}T12:00`)).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })), t.at && `at ${clock2(t.at)}`].filter(Boolean).join(" ") }, notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study2.shown.on, sites: settings2.shown.sites, pages: (await lookAtPages().catch(() => ({ groups: [] }))).groups.flatMap((g) => g.pages.filter((p) => !p.closed).map((p) => ({ name: p.name, url: p.url, group: g.name }))), claude: claude2.there, apps: await apps.shown().catch(() => []), tabs: chrome.tabs(study2.shown.on ? closedTo2(study2) : null) };
     },
     async "POST /open"({ rel }) {
       if (typeof rel !== "string" || !await finder().has(rel)) throw new Problem("That file is no longer there.");
@@ -11495,6 +11669,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       delete want.slowAfter;
       delete want.alone;
       delete want.chrome;
+      delete want.studyPages;
       await settings2.change(want);
       chrome.changed();
       return { settings: settings2.shown };
@@ -11553,6 +11728,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       if (!res.headersSent) send(e.status ?? 500, { problem: e instanceof Problem ? e.message : "Something went wrong while saving. Nothing was lost; try again." });
     }
   });
+  server2.pages = lookAtPages;
   server2.tasks = tasks;
   server2.apps = apps;
   return server2;
@@ -11835,7 +12011,7 @@ var Updates = class {
   #found = null;
   #login = "";
   #busy = "";
-  constructor({ here: here2 = true ? "0.18.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
+  constructor({ here: here2 = true ? "0.19.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
     Object.assign(this, { here: here2, at: at2, node, get, login, start, dir });
   }
   get #file() {
@@ -11991,16 +12167,18 @@ var speed = new Speed(settings);
 speed.load().catch((e) => console.error(e.message));
 var updates = new Updates();
 updates.tidy();
-var version = false ? "0.0.0" : "0.18.0";
+var version = false ? "0.0.0" : "0.19.0";
 await putExtension(path17.join(here, "chrome"), path17.join(folder(), "chrome"), { ...settings.all, version }).catch((e) => console.error(`The Chrome extension wasn't put in place: ${e.message}`));
 var page = (name2) => fs17.readFileSync(path17.join(here, "pages", `${name2}.html`), "utf8");
-var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, updates, speed, version, stop: () => process.exit(0) });
+var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes"), "/see/pages": page("pages") }, blocker, study, claude, sync, updates, speed, version, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);
 });
 server.listen(settings.all.port, "127.0.0.1", () => {
   server.tasks.wake();
+  server.pages().catch(() => {
+  });
   server.apps.listen(settings.all.port + 1).then(() => server.apps.list().catch(() => {
   }));
   if (process.argv[2] === "--open") spawn4("explorer.exe", [`http://127.0.0.1:${settings.all.port}/#${settings.all.key}`], { detached: true, stdio: "ignore" }).unref();

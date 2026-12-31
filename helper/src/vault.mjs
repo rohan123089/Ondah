@@ -7,10 +7,11 @@ import * as K from "./kula.mjs";
 import { message, tagged, todo, todoLine, toNote } from "./memo.mjs";
 import { pageKey, reading, readList, savedNote, tickRead } from "./article.mjs";
 import { known, spelled, suggest } from "./labels.mjs";
+import { PAGES_PATH } from "./pages.mjs";
 import merge from "./kula-sync/merge3.cjs";
 
 /** Folders it may write in. Everything else is never touched. */
-const MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Saved/"];
+const MAY_WRITE = ["Inbox/", "Todo/", "Read/", "Keep/", "Saved/", "Pages/"];
 const PLACES = ["To-do", "To read", "Keep", "Calendar"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -114,6 +115,8 @@ export class Vault {
   // ---- To read ----
 
   async reads() { return readList(await this.read(K.READ_PATH)); }
+  /** The web pages you sorted yourself. [change] gets the note and gives the new one. */
+  async pages(change) { if (change) await this.#alone(() => this.#change(PAGES_PATH, change)); return this.read(PAGES_PATH); }
   async addReads(pages, now = new Date()) { return this.#alone(() => this.#change(K.READ_PATH, (t) => pages.map((p) => K.readPage(p.title, p.url, K.isoDay(now))).reduce(K.addRead, t))); }
   async finishRead(raw, done) { return this.#alone(async () => { if (!(await this.#change(K.READ_PATH, (t) => tickRead(t, raw, done)))) throw new Problem("That line changed on another device. Look again."); }); }
   #saved = new Map();

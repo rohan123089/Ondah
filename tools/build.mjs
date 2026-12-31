@@ -12,16 +12,16 @@ fs.mkdirSync(at("dist/helper/pages"), { recursive: true });
 await build({ entryPoints: [at("helper/src/main.mjs")], outfile: at("dist/helper/helper.mjs"), bundle: true, platform: "node", format: "esm", target: "node20", define: { ONDAH_VERSION: JSON.stringify(read("setup/VERSION").trim()) }, banner: { js: 'import { createRequire as ondahRequire } from "node:module"; const require = ondahRequire(import.meta.url);' }, legalComments: "eof" });
 
 const fonts = read("theme/shared/_fonts.scss").replace(/^\/\/.*\n/, "");
-for (const name of ["home", "memo", "study", "notes", "find", "windows", "edge"]) {
+for (const name of ["home", "memo", "study", "notes", "find", "windows", "edge", "pages"]) {
   const css = `${fonts}\n${read("screens/base.css")}\n${read("screens", `${name}.css`)}`;
-  for (const where of ["find", "windows", "edge"].includes(name) ? ["seelen"] : ["seelen", "browser"]) {
+  for (const where of ["find", "windows", "edge"].includes(name) ? ["seelen"] : name === "pages" ? ["browser"] : ["seelen", "browser"]) {
     const { outputFiles } = await build({
       entryPoints: [at("screens", `${name}-main.js`)], bundle: true, write: false, format: "esm", target: "chrome120", minify: where === "browser", legalComments: "eof",
       alias: { "seelen-place": at("screens", `place-${where}.js`) }, define: { IN_SEELEN: String(where === "seelen") },
     });
     const js = outputFiles[0].text;
     if (where === "browser") {
-      const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${name[0].toUpperCase() + name.slice(1)} - Ondah</title><style>${css}</style><body><div id="ondah"></div><script type="module">${js.replaceAll("</script", "<\\/script")}</script></body></html>`;
+      const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${name[0].toUpperCase() + name.slice(1)}${name === "pages" ? "" : " - Ondah"}</title>${name === "pages" ? `<link rel="icon" href="data:image/png;base64,${fs.readFileSync(at("chrome/icon-48.png")).toString("base64")}">` : ""}<style>${css}</style><body><div id="ondah"></div><script type="module">${js.replaceAll("</script", "<\\/script")}</script></body></html>`;
       fs.writeFileSync(at("dist/helper/pages", `${name}.html`), page);
       continue;
     }

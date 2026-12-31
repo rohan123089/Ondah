@@ -1,5 +1,12 @@
 # What's new
 
+## 0.19.0
+
+- **Pages**, first in the row on Home: a blank page where you add any web pages, name them, and sort them into groups by dragging. Each opens in a window of its own, without tabs.
+- Pages in a group called **Study** stay open while you study.
+- Ondah sorts those windows for you: by name in the bottom bar, and under your own groups in All windows. Find looks through your pages too.
+- **Quit** on Chrome no longer disturbs pages that are open in windows of their own.
+
 ## 0.18.0
 
 - **Ondah for Chrome:** while you study, only the sites you marked open. Your other tabs wait under **Later**, untouched, and come back when you press Done. To add it, press **Change** on Home.

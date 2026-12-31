@@ -33,7 +33,7 @@ function front(text) {
 export class Apps {
   #list = []; #at = 0; #asking = null; #busy = new Map(); #server = null; #port = 0;
   /** [notes] gives the notes folder, [open] opens a file, [show] opens a window on an address. */
-  constructor({ key, notes, open, show, dir = folder(), now = () => new Date() }) { Object.assign(this, { key, notes, open, show, dir, now }); }
+  constructor({ key, notes, open, show, dir = folder(), now = () => new Date(), own = [] }) { Object.assign(this, { key, notes, open, show, dir, now, own }); }
 
   #token(rel) { return crypto.createHmac("sha256", this.key).update(`app:${rel}`).digest("hex").slice(0, 32); }
 
@@ -62,14 +62,14 @@ export class Apps {
     };
     await walk(root, 0);
     this.#at = Date.now();
-    return (this.#list = found.sort((a, b) => a.name.localeCompare(b.name)));
+    return (this.#list = [...this.own, ...found].sort((a, b) => a.name.localeCompare(b.name)));
   }
   async shown() { return (await this.list()).map(({ rel, name, inKula }) => ({ rel, name, inKula })); }
 
   /** The one that belongs to studying: what you chose, or else the one that says so itself. */
   async forStudy(chosen) {
     if (chosen === "none") return null;
-    const can = (await this.shown()).filter((a) => !a.inKula);
+    const can = (await this.shown()).filter((a) => !a.inKula && !this.own.some((o) => o.rel === a.rel));
     return can.find((a) => a.rel === chosen) ?? (chosen ? null : can.find((a) => /study/i.test(`${a.rel} ${a.name}`)) ?? null);
   }
 
@@ -79,7 +79,7 @@ export class Apps {
     if (app.inKula) throw new Problem(`${app.name} keeps its answers in Kula, so open it there.`);
     if (!this.#port) throw new Problem("Apps can't be shown right now. Restart the laptop, then try again.", 503);
     // An address of its own for each app, so none can see another's things or Ondah's.
-    await this.show(`http://${this.#token(rel)}.localhost:${this.#port}/${app.view.split("/").map(encodeURIComponent).join("/")}`);
+    await this.show(`http://${this.#token(rel)}.localhost:${this.#port}/${(app.view ?? "").split("/").map(encodeURIComponent).join("/")}`);
     return { name: app.name };
   }
 
@@ -97,6 +97,7 @@ export class Apps {
       const app = m && Number(m[2]) === this.#port && (await this.list()).find((a) => !a.inKula && this.#token(a.rel) === m[1]);
       if (!app) return send(404, "Not here.", TYPES.txt);
       const url = new URL(req.url, `http://${req.headers.host}`), at = decodeURIComponent(url.pathname);
+      if (app.html && req.method === "GET") return at === "/" ? send(200, app.html(), TYPES.html) : send(404, "Not here.", TYPES.txt);
       if (req.method === "GET" && !at.startsWith("/api/") && !at.startsWith("/__ondah/")) {
         const file = await inside(app.dir, at === "/" ? app.view : at), st = await fs.stat(file).catch(() => null);
         if (!st?.isFile()) return send(404, "Not here.", TYPES.txt);
@@ -113,6 +114,7 @@ export class Apps {
         body = JSON.parse(text || "{}");
         if (!body || typeof body !== "object") throw new Problem("That couldn't be read.", 400);
       }
+      if (app.html) return send(200, await app.do(at, body));
       send(200, await this.#do(app, `${req.method} ${at}`, body));
     } catch (e) {
       if (!(e instanceof Problem) && !(e instanceof SyntaxError) && e.code !== "ENOENT") console.error(e);

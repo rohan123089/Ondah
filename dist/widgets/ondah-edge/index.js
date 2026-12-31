@@ -67,6 +67,17 @@ async function ask(method, path, body, wait = 2e4) {
   return answer;
 }
 
+// screens/page-windows.js
+var browser = (w) => /\\(?:chrome|msedge|brave)\.exe$/i.test(w.process?.path ?? "");
+var ownPage = (w) => browser(w) && Boolean(w.umid) && !/^(?:chrome|msedge|brave)(?:\.(?:userdata\.)?(?!_crx_)[\w ]+)?$/i.test(w.umid);
+function pageOf(w, pages) {
+  if (!browser(w)) return null;
+  const named = pages.find((p) => p.title && p.title === w.title);
+  if (named || !ownPage(w)) return named ?? null;
+  const here = pages.filter((p) => w.umid.toLowerCase().includes(p.host));
+  return here.length === 1 ? here[0] : null;
+}
+
 // screens/dock-apps.js
 var lower = (p) => String(p ?? "").toLowerCase();
 var same = { "file explorer": "Files", "windows explorer": "Files" };
@@ -79,9 +90,11 @@ function belongs(item, w) {
   const path = lower(w.process?.path);
   return path !== "" && (lower(item.relaunch?.command) === path || lower(item.path) === path);
 }
+var cut = (t) => t.length > 26 ? `${t.slice(0, 25).trimEnd()}\u2026` : t;
 var rows = (items) => [items?.left, items?.center, items?.right].flatMap((x) => x ?? []).filter((i) => i.type === "AppOrFile");
-function dockApps(items, windows, only) {
-  const open = only ? windows.filter((w) => only.has(w.id)) : windows;
+function dockApps(items, windows, only, pages = []) {
+  const every = only ? windows.filter((w) => only.has(w.id)) : windows, mine = new Map(every.map((w) => [w, pageOf(w, pages)]).filter(([, p]) => p));
+  const open = every.filter((w) => !mine.has(w));
   const newest = (list) => list.sort((a, b) => b.lastForegroundAt - a.lastForegroundAt);
   const kept2 = rows(items).filter((i) => i.pinned).map((item) => ({ key: item.id, name: shortName(item.displayName), item, windows: newest(open.filter((w) => belongs(item, w))) }));
   const rest = /* @__PURE__ */ new Map();
@@ -90,12 +103,17 @@ function dockApps(items, windows, only) {
     const key = w.umid || lower(w.process?.path) || lower(w.appName);
     if (!rest.has(key)) {
       const item = { type: "AppOrFile", displayName: w.appName, umid: w.umid ?? null, path: w.process?.path ?? "", pinned: false, preventPinning: Boolean(w.preventPinning), relaunch: w.relaunch ?? null };
-      rest.set(key, { key, name: shortName(w.appName), item, windows: [] });
+      rest.set(key, { key, name: ownPage(w) && w.title ? cut(w.title) : shortName(w.appName), item, windows: [] });
     }
     rest.get(key).windows.push(w);
   }
-  for (const a of rest.values()) newest(a.windows);
-  return [...only ? kept2.filter((a) => a.windows.length) : kept2, ...rest.values()];
+  const sorted = /* @__PURE__ */ new Map();
+  for (const [w, p] of [...mine].sort((a, b) => a[1].at - b[1].at)) {
+    if (!sorted.has(p.at)) sorted.set(p.at, { key: `page ${p.url}`, name: cut(p.name), group: p.group, item: { type: "AppOrFile", displayName: p.name, umid: w.umid ?? null, path: w.process?.path ?? "", pinned: false, preventPinning: true, relaunch: null }, windows: [] });
+    sorted.get(p.at).windows.push(w);
+  }
+  for (const a of [...rest.values(), ...sorted.values()]) newest(a.windows);
+  return [...only ? kept2.filter((a) => a.windows.length) : kept2, ...rest.values(), ...sorted.values()];
 }
 function click(app, focused) {
   if (!app.windows.length) return { run: true };
@@ -729,7 +747,31 @@ function edge(root, place) {
     setView("speed");
   } });
   let speed = { there: false, after: 0, alone: [], slowed: [] }, devices = [];
-  const used = /* @__PURE__ */ new Map(), allApps = () => s.items ? dockApps(s.items, s.windows, null) : [];
+  let pages = [], pageWindows = "", pageTimer = 0;
+  function lookForPages() {
+    const now = JSON.stringify(s.windows.filter((w) => /\\(?:chrome|msedge|brave)\.exe$/i.test(w.process?.path ?? "")).map((w) => [w.id, w.title]).sort());
+    if (now === pageWindows) return;
+    pageWindows = now;
+    clearTimeout(pageTimer);
+    pageTimer = setTimeout(async () => {
+      try {
+        const next = (await place.pages()).pages;
+        if (JSON.stringify(next) !== JSON.stringify(pages)) {
+          pages = next;
+          draw();
+        }
+      } catch {
+        pageWindows = "";
+      }
+    }, 900);
+  }
+  setInterval(() => {
+    if (s.windows.some((w) => /\\(?:chrome|msedge|brave)\.exe$/i.test(w.process?.path ?? ""))) {
+      pageWindows = "";
+      lookForPages();
+    }
+  }, 3e4);
+  const used = /* @__PURE__ */ new Map(), allApps = () => s.items ? dockApps(s.items, s.windows, null, pages) : [];
   const slow = speedView(place, { back: () => setView("more"), state: () => ({ speed, apps: allApps(), players: s.players, ins: devices }), changed: (next) => {
     speed = next;
     checkIdle();
@@ -852,7 +894,7 @@ function edge(root, place) {
   let apps = [], wanted = "";
   root.replaceChildren(line, dock, seen.root, panel, drop);
   function drawDock() {
-    apps = s.items ? dockApps(s.items, s.windows, s.only) : [];
+    apps = s.items ? dockApps(s.items, s.windows, s.only, pages) : [];
     const look = JSON.stringify([apps.map((a) => [a.key, a.name, a.item.pinned, a.windows.map((w) => [w.id, w.title, w.attention])]), s.focused, (({ umid, title, author, playing: playing2, availableControls: c } = {}) => [umid, title, author, playing2, c?.previous, c?.next])(player())]);
     if (look === dockShown) return;
     dockShown = look;
@@ -1034,6 +1076,7 @@ function edge(root, place) {
       if (next.notes) mail.set(next.notes);
       if (next.rest) rest.set(next.rest);
       if (next.rest?.ins) devices = next.rest.ins;
+      if (next.windows) lookForPages();
       if ("focused" in next && speed.after) {
         const now = s.windows.find((w) => w.id === s.focused)?.process?.path?.toLowerCase();
         if (now) {
@@ -6793,6 +6836,7 @@ async function alongTheBottom(start) {
       for (const role of ["multimedia", "console"]) await say(SeelenCommand.MediaSetDefaultDevice, { id, role });
     },
     muteDevice: (deviceId) => say(SeelenCommand.MediaToggleMute, { deviceId, sessionId: null }),
+    pages: () => ask("GET", "/pages"),
     speed: (body) => body ? ask("POST", "/speed", body, 4e4) : ask("GET", "/speed"),
     /** Opens the app at that message. Windows then takes the message away. */
     openNote: (n) => done(SeelenCommand.ActivateNotification, { id: n.id, umid: n.appUmid, args: n.content["@launch"] ?? "", activationType: n.content["@activationType"], inputData: {} }),
@@ -6828,7 +6872,7 @@ async function alongTheBottom(start) {
     for (let i = 0; i < 40 && still().length; i++) await new Promise((r) => setTimeout(r, 250));
     if (still().length) return place.toWindow(still()[0].id, false);
     await new Promise((r) => setTimeout(r, 1500));
-    if (path) await place.speed({ do: "end", path }).catch((e) => console.warn(e.message));
+    if (path && !windows.some((w) => w.process?.path?.toLowerCase() === path)) await place.speed({ do: "end", path }).catch((e) => console.warn(e.message));
   }
   await widget.webview.listen("ondah::dock", async ({ payload: { key } }) => {
     const app = menuFor;
@@ -6845,8 +6889,8 @@ async function alongTheBottom(start) {
     }
     items = next;
     screen.set({ items });
-    const cut = (n) => ({ id: `hardcoded-separator-${n}`, type: "Separator" });
-    await emit("hidden::sync-dock-items", { source: "ondah", state: { isReorderDisabled: next.isReorderDisabled, items: [...next.left, cut(1), ...next.center, cut(2), ...next.right] } }).catch(console.error);
+    const cut2 = (n) => ({ id: `hardcoded-separator-${n}`, type: "Separator" });
+    await emit("hidden::sync-dock-items", { source: "ondah", state: { isReorderDisabled: next.isReorderDisabled, items: [...next.left, cut2(1), ...next.center, cut2(2), ...next.right] } }).catch(console.error);
   });
   const isFull = () => {
     const top = windows.filter((w) => w.monitor === on.id && !w.isIconic).sort((a, b) => b.lastForegroundAt - a.lastForegroundAt)[0];

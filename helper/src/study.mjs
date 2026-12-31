@@ -37,7 +37,7 @@ export class Study {
     return { on: true, task: s.task, started: s.started, paused: s.paused, left: Math.max(0, left), problem: s.problem, blocking: !s.paused && (s.blocking || (this.chrome.there && this.#hosts().length > 0)) };
   }
 
-  #hosts() { const mine = this.settings.all.sites.filter((s) => s.study).map((s) => new URL(s.url).hostname.replace(/^www\./, "")); return mine.length ? [...new Set([...mine, ...(this.#now?.extra ?? [])])] : []; }
+  #hosts() { const mine = this.settings.all.sites.filter((s) => s.study).map((s) => new URL(s.url).hostname.replace(/^www\./, "")); mine.push(...(this.settings.all.studyPages ?? [])); return mine.length ? [...new Set([...mine, ...(this.#now?.extra ?? [])])] : []; }
   /** The only sites that open now, or null when every site does. */
   get hosts() { return this.#now && !this.#now.paused ? this.#hosts() : null; }
   /** One more site, until this session ends. */

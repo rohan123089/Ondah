@@ -58,6 +58,34 @@ function ease(change) {
   });
 }
 
+// screens/page-windows.js
+var browser = (w) => /\\(?:chrome|msedge|brave)\.exe$/i.test(w.process?.path ?? "");
+var ownPage = (w) => browser(w) && Boolean(w.umid) && !/^(?:chrome|msedge|brave)(?:\.(?:userdata\.)?(?!_crx_)[\w ]+)?$/i.test(w.umid);
+function pageOf(w, pages) {
+  if (!browser(w)) return null;
+  const named = pages.find((p) => p.title && p.title === w.title);
+  if (named || !ownPage(w)) return named ?? null;
+  const here = pages.filter((p) => w.umid.toLowerCase().includes(p.host));
+  return here.length === 1 ? here[0] : null;
+}
+function byGroup(shelves, pages) {
+  const groups = /* @__PURE__ */ new Map();
+  const rest = shelves.map((s) => ({ ...s, windows: s.windows.filter((w) => {
+    const p = pageOf(w, pages);
+    if (p) groups.set(p.group, [...groups.get(p.group) ?? [], { ...w, title: p.name, at: p.at }]);
+    return !p;
+  }) }));
+  for (const s of rest) {
+    const g = [...groups.keys()].find((n) => n.toLowerCase() === s.name.split(",")[0].toLowerCase());
+    if (g) {
+      s.windows = [...s.windows, ...groups.get(g).sort((a, b) => a.at - b.at)];
+      groups.delete(g);
+    }
+  }
+  const order = [...new Set(pages.map((p) => p.group))].filter((g) => groups.has(g));
+  return [...rest, ...order.map((name) => ({ id: `group ${name}`, name, group: true, windows: groups.get(name).sort((a, b) => a.at - b.at) }))];
+}
+
 // screens/find-smart.js
 var wordsIn = (name) => name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 var initials = (name, q) => {
@@ -76,12 +104,12 @@ function fits(name, q) {
 
 // screens/windows.js
 function allWindows(root, place) {
-  let shelves = [], studying = false, chosen = "", query = "";
+  let shelves = [], pages = [], studying = false, chosen = "", query = "";
   const input = h("input", { placeholder: "Type to find a window", "aria-label": "Find a window", autocomplete: "off", spellcheck: "false" });
   const note = h("span", { "aria-live": "polite" });
   const body = h("div", { class: "body" });
   root.replaceChildren(h("main", { class: "all" }, h("header", {}, input, note, h("button", { class: "quiet", onclick: () => place.hide() }, "Close")), body));
-  const seen = () => studying ? shelves.filter((s) => s.study) : shelves;
+  const seen = () => byGroup(studying ? shelves.filter((s) => s.study) : shelves, pages);
   const every = () => seen().flatMap((s) => s.windows.map((w) => ({ ...w, space: s.name })));
   const hits = () => {
     const q = query.trim().toLowerCase();
@@ -120,7 +148,8 @@ function allWindows(root, place) {
       { class: `shelf${s.active ? " here" : ""}`, style: `--n:${Math.max(list.length, 2)}` },
       h("h2", {}, h("button", { onclick: () => {
         place.hide();
-        place.toSpace(s.id);
+        if (s.group) place.toPages().catch(console.error);
+        else place.toSpace(s.id);
       } }, s.name)),
       s.windows.length ? h("ul", {}, s.windows.map(card)) : h("p", { class: "none" }, "Nothing open here.")
     )) : [h("p", { class: "none big" }, "Nothing is open.")]);
@@ -170,13 +199,13 @@ function allWindows(root, place) {
   return {
     async start() {
       input.value = query = "";
-      ({ shelves, studying } = await place.shelves());
+      ({ shelves, studying, pages = [] } = await place.shelves());
       draw();
       input.focus();
     },
     /** Something opened, closed or changed while this is showing. */
     async fresh() {
-      ({ shelves, studying } = await place.shelves());
+      ({ shelves, studying, pages = [] } = await place.shelves());
       if (!root.contains(document.activeElement) || document.activeElement === input) draw();
       else ease(draw);
     }
@@ -5911,6 +5940,7 @@ async function asScreen(start) {
   const screen = start({
     hide,
     ...reach,
+    toPages: () => ask("POST", "/apps", { start: "@pages" }),
     async shelves() {
       const [desk, windows, pictures, monitors2] = await Promise.all([invoke2(SeelenCommand.StateGetVirtualDesktops), invoke2(SeelenCommand.GetUserAppWindows), invoke2(SeelenCommand.GetUserAppWindowsPreviews), invoke2(SeelenCommand.SystemGetMonitors)]);
       const byId = new Map(windows.map((w) => [w.id, w]));
@@ -5923,10 +5953,10 @@ async function asScreen(start) {
         windows: space.windows.map((id) => byId.get(id)).filter(Boolean).sort((a, b) => b.lastForegroundAt - a.lastForegroundAt).map((w) => {
           const p = pictures[w.id], r = w.rect;
           const shape = p ? p.width / p.height : r ? (r.right - r.left) / (r.bottom - r.top) : 1.6;
-          return { id: String(w.id), title: w.title || w.appName, app: w.appName, shape: Math.min(Math.max(shape || 1.6, 0.6), 2.4).toFixed(3), picture: p ? `data:image/webp;base64,${p.data}` : "" };
+          return { id: String(w.id), title: w.title || w.appName, app: w.appName, umid: w.umid, process: w.process, shape: Math.min(Math.max(shape || 1.6, 0.6), 2.4).toFixed(3), picture: p ? `data:image/webp;base64,${p.data}` : "" };
         })
       })));
-      return { shelves, studying: await studyingNow() };
+      return { shelves, studying: await studyingNow(), pages: await ask("GET", "/pages").then((g) => g.pages, () => []) };
     }
   });
   widget.onTrigger(async () => {

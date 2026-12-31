@@ -2,7 +2,7 @@
 import { ask } from "./helper.js";
 import { groupsFor, hostOf, isClosed } from "./rules.js";
 
-const START = { open: null, task: "", sites: [], ok: 0, later: {}, sorted: null, covers: [] };
+const START = { open: null, task: "", sites: [], ok: 0, later: {}, sorted: null, covers: [], small: [] };
 const state = async () => ({ ...START, ...(await chrome.storage.session.get(null)) });
 const set = (what) => chrome.storage.session.set(what);
 const PAGE = chrome.runtime.getURL("closed.html");
@@ -45,17 +45,21 @@ async function putAway(open) {
     await calm(chrome.tabGroups.update(id, { title: "Later", color: "grey", collapsed: true }));
     later[w.id] = { id, order: w.tabs.map((t) => t.id), plain: w.tabs.every((t) => t.groupId === -1) };
   }
-  await set({ later });
+  // A page in a window of its own can't be folded, so its window waits in the background.
+  const small = [];
+  for (const w of await chrome.windows.getAll({ populate: true, windowTypes: ["popup"] })) if (!w.incognito && w.state !== "minimized" && w.tabs.some((t) => isClosed(t.url, open))) { await calm(chrome.windows.update(w.id, { state: "minimized" })); small.push(w.id); }
+  await set({ later, small });
 }
 async function bringBack() {
-  const { later, covers } = await state();
+  const { later, covers, small } = await state();
+  for (const id of small) await calm(chrome.windows.update(id, { state: "normal", focused: false }));
   for (const [w, had] of Object.entries(later)) {
     const mine = await calm(chrome.tabs.query({ groupId: had.id }));
     if (mine?.length) await calm(chrome.tabs.ungroup(mine.map((t) => t.id)));
     if (had.plain) await inOrder(Number(w), had.order);
   }
   for (const id of covers) await calm(chrome.tabs.remove(id));
-  await set({ later: {}, covers: [] });
+  await set({ later: {}, covers: [], small: [] });
 }
 /** Only for a window without groups of your own, which moving tabs could break up. */
 async function inOrder(windowId, order) {
@@ -72,6 +76,18 @@ async function cover(tab) {
     const c = await calm(chrome.tabs.get(id));
     if (c?.windowId === tab.windowId) return calm(chrome.tabs.update(id, { url, active: true }));
   }
+  const w = await calm(chrome.windows.get(tab.windowId));
+  if (w && w.type !== "normal") {
+    await calm(chrome.windows.update(w.id, { state: "minimized" }));
+    const { small } = await state(); await set({ small: [...new Set([...small, w.id])] });
+    for (const id of covers) {
+      const c = await calm(chrome.tabs.get(id)), its = c && await calm(chrome.windows.get(c.windowId));
+      if (its?.type === "popup") { await calm(chrome.tabs.update(id, { url })); return calm(chrome.windows.update(its.id, { focused: true })); }
+    }
+    const own = await calm(chrome.windows.create({ type: "popup", url, width: 720, height: 460, focused: true }));
+    if (own) await set({ covers: [...covers.slice(-20), own.tabs[0].id] });
+    return;
+  }
   const made = await calm(chrome.tabs.create({ windowId: tab.windowId, url, active: true }));
   if (made) await set({ covers: [...covers.slice(-20), made.id] });
 }
@@ -80,6 +96,7 @@ async function look(tabId) {
   if (t?.active && !t.incognito && isClosed(t.url, open)) await cover(t);
 }
 chrome.tabs.onActivated.addListener(({ tabId }) => next(() => look(tabId)));
+chrome.windows.onFocusChanged.addListener((id) => { if (id > 0) next(async () => { const w = await calm(chrome.windows.get(id, { populate: true })); if (w?.type !== "normal" && w?.tabs?.[0]) await look(w.tabs[0].id); }); });
 /** A blocked page would show Chrome's own error. This says what is going on instead. */
 chrome.webNavigation.onErrorOccurred.addListener(({ frameId, tabId, url, error }) => {
   if (frameId !== 0 || error !== "net::ERR_BLOCKED_BY_CLIENT") return;
@@ -119,7 +136,7 @@ chrome.runtime.onMessage.addListener((m, _from, answer) => {
   const work = { sort, unsort,
     /** Only until this session ends. */
     async allow() { const got = await ask({ do: "allow", host: hostOf(m.url) }); await follow(got); return { ok: true }; },
-    async show() { await calm(chrome.tabs.update(m.tab, { active: true })); return {}; } }[m.do];
+    async show() { const t = await calm(chrome.tabs.update(m.tab, { active: true })); if (t) { const w = await calm(chrome.windows.get(t.windowId)); await calm(chrome.windows.update(t.windowId, { ...(w?.state === "minimized" ? { state: "normal" } : {}), focused: true })); } return {}; } }[m.do];
   if (!work) return false;
   next(work).then(answer, (e) => answer({ problem: e.message }));
   return true;
@@ -136,7 +153,8 @@ async function listen() {
     const { who = crypto.randomUUID() } = await chrome.storage.local.get("who");
     await chrome.storage.local.set({ who });
     for (;;) {
-      const tabs = (await chrome.tabs.query({})).filter((t) => !t.incognito).map((t) => ({ id: t.id, title: t.title, url: t.url, on: t.active }));
+      const own = new Set((await chrome.windows.getAll()).filter((w) => w.type !== "normal").map((w) => w.id));
+      const tabs = (await chrome.tabs.query({})).filter((t) => !t.incognito && !t.url.startsWith(PAGE)).map((t) => ({ id: t.id, title: t.title, url: t.url, on: t.active, own: own.has(t.windowId) }));
       stop = new AbortController();
       const sent = went.splice(0);
       let got;
@@ -148,7 +166,7 @@ async function listen() {
       await next(() => follow(got));
       for (const id of got.go) {
         const t = await calm(chrome.tabs.update(id, { active: true }));
-        if (t) { await calm(chrome.windows.update(t.windowId, { focused: true })); went.push(id); }
+        if (t) { const w = await calm(chrome.windows.get(t.windowId)); if (w?.state === "minimized") await calm(chrome.windows.update(w.id, { state: "normal" })); await calm(chrome.windows.update(t.windowId, { focused: true })); went.push(id); }
       }
       if (got.version !== chrome.runtime.getManifest().version && !got.open) {
         // Ondah was updated, and the new files are already in the folder.

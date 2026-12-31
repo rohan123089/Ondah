@@ -25,7 +25,7 @@ export class Chrome {
     const b = this.#all.get(who) ?? { tabs: [], go: [] };
     b.seen = this.now();
     this.#all.set(who, b);
-    if (Array.isArray(tabs)) b.tabs = tabs.slice(0, 400).filter((t) => Number.isInteger(t?.id) && /^https?:/.test(t.url)).map((t) => ({ id: `${who}:${t.id}`, title: String(t.title ?? "").slice(0, 200), url: String(t.url).slice(0, 2000), on: t.on === true }));
+    if (Array.isArray(tabs)) b.tabs = tabs.slice(0, 400).filter((t) => Number.isInteger(t?.id) && /^https?:/.test(t.url)).map((t) => ({ id: `${who}:${t.id}`, title: String(t.title ?? "").slice(0, 200), url: String(t.url).slice(0, 2000), on: t.on === true, own: t.own === true }));
     for (const id of Array.isArray(went) ? went : []) { b.go = b.go.filter((g) => g !== id); this.#going.get(`${who}:${id}`)?.(); }
     if (was === this.#n && !b.go.length) await new Promise((ok) => {
       const done = () => { clearTimeout(t); this.#waiting.delete(done); ok(); }, t = setTimeout(done, this.hold);
@@ -35,9 +35,10 @@ export class Chrome {
     return { ...state(), n: this.#n, go: [...b.go] };
   }
 
+  get all() { return [...this.#all.values()].filter((b) => this.now() - b.seen < 45_000).flatMap((b) => b.tabs); }
   /** Tabs you could go to. The one already in front of its window is left out, since that window is in the list itself. */
   tabs(open = null) {
-    return [...this.#all.values()].filter((b) => this.now() - b.seen < 45_000).flatMap((b) => b.tabs).filter((t) => !t.on).map((t) => ({ id: t.id, title: t.title, host: new URL(t.url).hostname.replace(/^www\./, "") })).filter((t) => !open || within(t.host, open));
+    return this.all.filter((t) => !t.on).map((t) => ({ id: t.id, title: t.title, host: new URL(t.url).hostname.replace(/^www\./, "") })).filter((t) => !open || within(t.host, open));
   }
   /** Asks Chrome to bring a tab forward, and waits until it did. */
   go(id) {

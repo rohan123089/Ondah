@@ -63,6 +63,14 @@ try {
   await call("/study", { do: "leave" }); await until(async () => (await tabs()).every((t) => t.group !== "Later" && !t.url.includes("tab=")), "all back"); assert.equal(await r1.inputValue("#x"), "half a comment"); assert.deepEqual((await tabs()).map((t) => t.url).filter((u) => order.includes(u)), order.filter((u) => u !== "http://canvas.edu/lecture"), "in the old order");
   await typed.getByRole("button", { name: "Open news.com" }).click(); await until(async () => (await typed.title()) === "news.com/today", "it opens now");
 
+  // A page in a window of its own: Pages finds it again, and it waits while you study.
+  const own = await worker.evaluate(async () => { const w = await chrome.windows.create({ type: "popup", url: "http://club.org/home", width: 900, height: 600 }); return w.id; });
+  const side = () => worker.evaluate(async (id) => (await chrome.windows.get(id)).state, own), popups = () => worker.evaluate(async () => (await chrome.windows.getAll({ populate: true, windowTypes: ["popup"] })).map((w) => w.tabs[0].url));
+  await until(async () => (await popups()).includes("http://club.org/home"), "its own window"); await new Promise((r) => setTimeout(r, 1500));
+  await call("/study", { do: "start", task: "Clubs wait" }); await until(async () => (await side()) === "minimized", "put away");
+  await worker.evaluate(async (id) => { await chrome.windows.update(id, { state: "normal", focused: true }); await chrome.tabs.update((await chrome.tabs.query({ windowId: id }))[0].id, { active: true }); }, own); await until(async () => (await popups()).some((u) => u.includes("closed.html")) && (await side()) === "minimized", "covered in a window of its own");
+  await call("/study", { do: "leave" }); await until(async () => (await side()) === "normal" && !(await popups()).some((u) => u.includes("closed.html")), "its window is back");
+
   // If Ondah stops in the middle, sites open by themselves.
   await call("/study", { do: "start", task: "Left on" }); await until(async () => (await tabs()).some((t) => t.group === "Later"), "closed"); server.close(); server.closeAllConnections();
   await worker.evaluate(() => { const real = Date.now; Date.now = () => real() + 61_000; }); await until(async () => (await tabs()).every((t) => t.group !== "Later"), "opened without Ondah"); assert.equal(await worker.evaluate(async () => (await chrome.declarativeNetRequest.getSessionRules()).length), 0);

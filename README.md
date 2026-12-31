@@ -185,6 +185,17 @@ When you take Ondah off, remove the extension in `chrome://extensions` too.
 
 [Focuser](https://github.com/aadeshrao123/Focuser/releases) still works if you have it, but Windows may block it.
 
+## Pages
+
+**Pages** on Home starts empty. Paste an address, or choose **Add from open tabs**, and give the page any name. Make groups, and drag pages
+between them (Alt and the arrow keys do the same). A click opens the page in a window of its own, signed in as in Chrome; with the
+extension, a page that is already open comes forward instead. The group called **Study** also says what stays open while you study.
+
+Open windows follow your sorting: the bottom bar shows them by your names, in your order, and All windows has a shelf for each group.
+To tell which window is which page, Ondah needs the Chrome extension, or a page that is the only one from its site.
+
+It is all kept in one note, `Pages/Pages.md`: a heading is a group, a line with a link is a page. You can change it in Kula too.
+
 ## Sticky notes
 
 Choose **Sticky note** in the ink drop. Notes hang from the top edge, and nothing is there while you have none. The first line is the title, and more lines make a list. Typing

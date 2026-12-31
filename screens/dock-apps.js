@@ -1,5 +1,7 @@
 // Which apps the dock names, and in what order. No drawing here, so it can be tested on its own.
 
+import { ownPage, pageOf } from "./page-windows.js";
+
 const lower = (p) => String(p ?? "").toLowerCase();
 const same = { "file explorer": "Files", "windows explorer": "Files" };
 
@@ -16,11 +18,14 @@ export function belongs(item, w) {
   return path !== "" && (lower(item.relaunch?.command) === path || lower(item.path) === path);
 }
 
+const cut = (t) => (t.length > 26 ? `${t.slice(0, 25).trimEnd()}…` : t);
+
 const rows = (items) => [items?.left, items?.center, items?.right].flatMap((x) => x ?? []).filter((i) => i.type === "AppOrFile");
 
 /** The apps you keep, in your order, then whatever else is open. `only` limits it to some windows, while you study. */
-export function dockApps(items, windows, only) {
-  const open = only ? windows.filter((w) => only.has(w.id)) : windows;
+export function dockApps(items, windows, only, pages = []) {
+  const every = only ? windows.filter((w) => only.has(w.id)) : windows, mine = new Map(every.map((w) => [w, pageOf(w, pages)]).filter(([, p]) => p));
+  const open = every.filter((w) => !mine.has(w));
   const newest = (list) => list.sort((a, b) => b.lastForegroundAt - a.lastForegroundAt);
   const kept = rows(items).filter((i) => i.pinned).map((item) => ({ key: item.id, name: shortName(item.displayName), item, windows: newest(open.filter((w) => belongs(item, w))) }));
   const rest = new Map();
@@ -29,12 +34,18 @@ export function dockApps(items, windows, only) {
     const key = w.umid || lower(w.process?.path) || lower(w.appName);
     if (!rest.has(key)) {
       const item = { type: "AppOrFile", displayName: w.appName, umid: w.umid ?? null, path: w.process?.path ?? "", pinned: false, preventPinning: Boolean(w.preventPinning), relaunch: w.relaunch ?? null };
-      rest.set(key, { key, name: shortName(w.appName), item, windows: [] });
+      rest.set(key, { key, name: ownPage(w) && w.title ? cut(w.title) : shortName(w.appName), item, windows: [] });
     }
     rest.get(key).windows.push(w);
   }
-  for (const a of rest.values()) newest(a.windows);
-  return [...(only ? kept.filter((a) => a.windows.length) : kept), ...rest.values()];
+  // Your pages come last, in the order you gave them.
+  const sorted = new Map();
+  for (const [w, p] of [...mine].sort((a, b) => a[1].at - b[1].at)) {
+    if (!sorted.has(p.at)) sorted.set(p.at, { key: `page ${p.url}`, name: cut(p.name), group: p.group, item: { type: "AppOrFile", displayName: p.name, umid: w.umid ?? null, path: w.process?.path ?? "", pinned: false, preventPinning: true, relaunch: null }, windows: [] });
+    sorted.get(p.at).windows.push(w);
+  }
+  for (const a of [...rest.values(), ...sorted.values()]) newest(a.windows);
+  return [...(only ? kept.filter((a) => a.windows.length) : kept), ...rest.values(), ...sorted.values()];
 }
 
 /** What a click does: bring it, put it away if it was in front, or go to its next window. */

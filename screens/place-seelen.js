@@ -163,6 +163,7 @@ export async function asScreen(start) {
   const hide = () => { there = false; return widget.hide(); };
   const screen = start({
     hide, ...reach,
+    toPages: () => ask("POST", "/apps", { start: "@pages" }),
     async shelves() {
       const [desk, windows, pictures, monitors] = await Promise.all([invoke(SeelenCommand.StateGetVirtualDesktops), invoke(SeelenCommand.GetUserAppWindows), invoke(SeelenCommand.GetUserAppWindowsPreviews), invoke(SeelenCommand.SystemGetMonitors)]);
       const byId = new Map(windows.map((w) => [w.id, w]));
@@ -173,10 +174,10 @@ export async function asScreen(start) {
         windows: space.windows.map((id) => byId.get(id)).filter(Boolean).sort((a, b) => b.lastForegroundAt - a.lastForegroundAt).map((w) => {
           const p = pictures[w.id], r = w.rect;
           const shape = p ? p.width / p.height : r ? (r.right - r.left) / (r.bottom - r.top) : 1.6;
-          return { id: String(w.id), title: w.title || w.appName, app: w.appName, shape: Math.min(Math.max(shape || 1.6, 0.6), 2.4).toFixed(3), picture: p ? `data:image/webp;base64,${p.data}` : "" };
+          return { id: String(w.id), title: w.title || w.appName, app: w.appName, umid: w.umid, process: w.process, shape: Math.min(Math.max(shape || 1.6, 0.6), 2.4).toFixed(3), picture: p ? `data:image/webp;base64,${p.data}` : "" };
         }),
       })));
-      return { shelves, studying: await studyingNow() };
+      return { shelves, studying: await studyingNow(), pages: await ask("GET", "/pages").then((g) => g.pages, () => []) };
     },
   });
   widget.onTrigger(async () => {
@@ -235,6 +236,7 @@ export async function alongTheBottom(start) {
     update: (what) => (what === "look" ? ask("GET", "/update") : ask("POST", "/update", { do: what }, 180_000)),
     unpair: (id) => say(SeelenCommand.DisconnectBluetoothDevice, { id }), radio: (kind, enabled) => say(SeelenCommand.SetRadioState, { kind, enabled }), hotspot: (enabled) => say(SeelenCommand.SetNetworkHotspotState, { enabled }),
     async useDevice(id) { for (const role of ["multimedia", "console"]) await say(SeelenCommand.MediaSetDefaultDevice, { id, role }); }, muteDevice: (deviceId) => say(SeelenCommand.MediaToggleMute, { deviceId, sessionId: null }),
+    pages: () => ask("GET", "/pages"),
     speed: (body) => (body ? ask("POST", "/speed", body, 40_000) : ask("GET", "/speed")),
     /** Opens the app at that message. Windows then takes the message away. */
     openNote: (n) => done(SeelenCommand.ActivateNotification, { id: n.id, umid: n.appUmid, args: n.content["@launch"] ?? "", activationType: n.content["@activationType"], inputData: {} }),
@@ -266,7 +268,8 @@ export async function alongTheBottom(start) {
     // It is asking something, such as whether to save. That goes first.
     if (still().length) return place.toWindow(still()[0].id, false);
     await new Promise((r) => setTimeout(r, 1500));
-    if (path) await place.speed({ do: "end", path }).catch((e) => console.warn(e.message));
+    // Another window of the same program still needs it, such as a web page in a window of its own.
+    if (path && !windows.some((w) => w.process?.path?.toLowerCase() === path)) await place.speed({ do: "end", path }).catch((e) => console.warn(e.message));
   }
 
   await widget.webview.listen("ondah::dock", async ({ payload: { key } }) => {

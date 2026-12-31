@@ -7,7 +7,8 @@ let wrong = "";
 const go = () => { if (host) location.replace(url); };
 async function close() {
   const me = await chrome.tabs.getCurrent();
-  if ((await chrome.tabs.query({ windowId: me.windowId })).length < 2) return location.replace("chrome://newtab/").catch?.(() => {});
+  const w = await chrome.windows.get(me.windowId);
+  if (w.type === "normal" && (await chrome.tabs.query({ windowId: me.windowId })).length < 2) return location.replace("chrome://newtab/").catch?.(() => {});
   chrome.tabs.remove(me.id);
 }
 async function allow() {
