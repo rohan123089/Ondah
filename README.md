@@ -56,6 +56,10 @@ There is no bar on top, and nothing takes room from your windows.
 - **The ink drop** in the bottom right corner spreads into the time, battery, Wi-Fi, Bluetooth, sound, brightness and messages.
   It turns orange when the battery is low. **Hide the drop** hides it and the short line; the corner and the edge still answer.
   Ctrl+Alt+Q opens it from the keyboard.
+- **Drives:** a plugged-in USB drive shows in the drop with **Eject**. If something still uses it, it says so and stays in.
+- **More** in the drop has every drive and Bluetooth device, where sound comes from, the microphone, airplane mode, the hotspot,
+  and doors to Windows' own pages such as night light, second screen, cast and VPN. **Other devices** opens Windows' own list for
+  anything that isn't a drive. Airplane mode turns off Wi-Fi and Bluetooth, and later brings back what was on.
 - **Messages** in the drop are sorted by who needs an answer, and each says why. Newsletters, other apps and quiet people are
   folded with a count, never left out. Click one to open it, put it off, or mark the person important or quiet. Opening takes
   you to the app; answers are written there. Only names you marked are remembered, never message text. While you study it says

@@ -85,6 +85,7 @@ html, body { background: transparent; overflow: hidden; user-select: none; }
 .drop:hover { background: var(--ink); transform: scale(1.35); }
 .low .drop, .low .drop:hover { background: var(--accent); }
 .bare .drop { opacity: 0; }
+#ondah.spread .drop { pointer-events: none; }
 .spread .drop { opacity: 0; transform: scale(2.4); pointer-events: none; }
 
 /* What it spreads into: a circle that grows out of the drop. */
@@ -133,6 +134,23 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; heigh
 .fold button:first-child { flex: 1; display: flex; gap: 8px; text-align: left; font-size: 15px; }
 .fold b { color: var(--ink); font-weight: 600; }
 .mail .none, .mail .bad { padding: 14px 0; color: var(--quiet); font-size: 15px; }
+
+.row:has(.told), .row:has(> .what + button) { grid-template-columns: 92px minmax(0, 1fr) auto; }
+.row .what, .row .told { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .what + button, .row .told + button { margin: 0 -8px 0 8px; font-weight: 600; }
+.told.bad, .more .bad { color: light-dark(#a93814, #f07e58); }
+.thing { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; }
+.thing span { min-width: 0; } .thing b, .thing small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
+.thing b { font-size: 15px; font-weight: 600; } .thing small { font-size: 13px; color: var(--quiet); }
+.thing button { flex: none; min-height: 34px; font-size: 14px; }
+.more .good, .more .bad { padding: 4px 0 8px; font-size: 15px; }
+.more .good { color: var(--ink); }
+.more li.none { padding: 6px 0; }
+.more .other { margin-left: -8px; min-height: 34px; padding: 0 8px; font-size: 14px; color: var(--quiet); }
+.more .picks button { width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; min-height: 36px; text-align: left; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+.more [aria-pressed="true"] { background: var(--sage); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 4px 0 6px -8px; }
+.grid button { min-height: 38px; padding: 0 8px; text-align: left; font-size: 15px; }
 
 /* The dock: names, not pictures. */
 .line { position: absolute; left: 50%; bottom: 0; width: 112px; min-height: 0; height: 16px; margin-left: -56px; padding: 0; border-radius: 0; transition: opacity 120ms ease-out; }

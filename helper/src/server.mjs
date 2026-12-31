@@ -14,11 +14,12 @@ import { Search } from "./search.mjs";
 import { Programs } from "./programs.mjs";
 import { Blocker } from "./blocker.mjs";
 import { Tasks } from "./tasks.mjs";
+import { Drives } from "./drives.mjs";
 
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -108,6 +109,12 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       for (const c of cards) await notes().undo(String(c));
       await tasks.check();
       return {};
+    },
+
+    async "GET /devices"() { return { drives: await drives.list() }; },
+    async "POST /devices"({ eject }) {
+      if (typeof eject !== "string" || !(await drives.list()).some((d) => d.id === eject)) return { how: "gone" };
+      return { how: await drives.eject(eject) };
     },
 
     async "GET /study"() { return study.shown; },

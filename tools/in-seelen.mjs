@@ -27,7 +27,8 @@ fs.mkdirSync(path.join(dir, "Medical School"));
 fs.writeFileSync(path.join(dir, "Medical School/Hypertension.md"), "Two or more readings on two or more visits.\n");
 let stopped = false;
 const programs = { async open(f) { opened.push(path.basename(f)); }, async examMode() { return ["Windhawk"]; } };
-const server = serve(settings, { blocker, pages, programs, stop: () => { stopped = true; } });
+let plugged = [], ejects = [];
+const server = serve(settings, { blocker, pages, programs, drives: { list: async () => plugged, eject: async (id) => { const how = ejects.shift(); if (how === "out") plugged = plugged.filter((d) => d.id !== id); return how; } }, stop: () => { stopped = true; } });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
 const loader = (await build({ entryPoints: [path.join(seelen, "src/ui/vanilla/third_party/index.ts")], bundle: true, write: false, outdir: "x", format: "esm" })).outputFiles;
@@ -91,8 +92,8 @@ async function open(id, scheme = "light", allowed = true, extra = {}) {
       get_start_menu_items: () => [{ path: "C:/x/Spotify.lnk", umid: null, display_name: "Spotify" }, { path: "", umid: "Calc!App", display_name: "Calculator" }, { path: "C:/x/T3.lnk", umid: null, display_name: "T3 Code (Beta)" }, { path: "C:/x/u.lnk", umid: null, display_name: "Uninstall Thing" }],
       get_mouse_position: () => [700, 400],
       get_weg_items: () => window.wegItems, state_get_weg_items: () => window.wegItems, state_write_weg_items: () => null, get_focused_app: () => ({ id: "canvas", monitor: "a" }), get_batteries: () => [{ percentage: 82, state: "discharging", timeToEmpty: 14400 }], get_power_status: () => ({ acLineStatus: 0 }),
-      get_media_devices: () => [[], [{ id: "spk", name: "Speakers", isDefaultMultimedia: true, volume: 0.4, muted: false, sessions: [] }]], get_network_adapters: () => [{ name: "Wi-Fi", type: "IEEE80211", status: "Up", isDefault: true, isPhysical: true }], get_network_internet_connection: () => true,
-      get_radios: () => [{ id: "w", name: "Wi-Fi", kind: "WiFi", isEnabled: true }, { id: "b", name: "Bluetooth", kind: "Bluetooth", isEnabled: true }], get_bluetooth_devices: () => [{ id: "h", name: "FiiO EH11", connected: true }], get_notifications: () => window.notes ?? [], activate_notification: () => null, notifications_close: ({ id }) => { if (id === 5) throw new Error("gone"); return null; },
+      get_media_devices: () => [[{ id: "mic", name: "Microphone Array", isDefaultMultimedia: true, volume: 1, muted: false, sessions: [] }], [{ id: "spk", name: "Speakers", isDefaultMultimedia: true, volume: 0.4, muted: false, sessions: [] }, { id: "hp", name: "Headphones (FiiO EH11)", isDefaultMultimedia: false, volume: 0.4, muted: false, sessions: [] }]], get_network_adapters: () => [{ name: "Wi-Fi", type: "IEEE80211", status: "Up", isDefault: true, isPhysical: true }], get_network_internet_connection: () => true,
+      get_radios: () => [{ id: "w", name: "Wi-Fi", kind: "WiFi", isEnabled: true }, { id: "b", name: "Bluetooth", kind: "Bluetooth", isEnabled: true }], get_bluetooth_devices: () => [{ id: "h", name: "FiiO EH11", connected: true }], get_network_hotspot: () => ({ clients: 0, maxClients: 8, state: "Off", ssid: "x", band: "5" }), set_network_hotspot_state: () => null, set_radios_state: () => null, disconnect_bluetooth_device: () => null, media_set_default_device: () => null, get_notifications: () => window.notes ?? [], activate_notification: () => null, notifications_close: ({ id }) => { if (id === 5) throw new Error("gone"); return null; },
       set_volume_level: () => null, set_monitor_brightness: () => null, media_toggle_mute: () => null, run: () => null, suspend: () => null, trigger_context_menu: () => null, weg_kill_app: () => null, "plugin:window|set_ignore_cursor_events": () => null, "plugin:event|emit": () => null, get_self_token: () => ({ token: "t", endpoint: "ws://127.0.0.1:1/events" }),
       set_self_position: () => null, set_current_widget_status: () => null, request_focus: () => null,
       "plugin:window|outer_size": () => ({ width: 1440, height: 900 }), "plugin:window|inner_size": () => ({ width: 1440, height: 900 }), "plugin:window|outer_position": () => ({ x: 0, y: 0 }), "plugin:window|scale_factor": () => 1,
@@ -319,7 +320,7 @@ for (const scheme of ["light", "dark"]) {
   await e.p.evaluate(() => { window.noLive = false; });
   // The drop.
   await at(1420, 500, 900); assert.equal(await e.p.locator(".spread").count(), 1, "the drop spreads");
-  for (const words of ["82%, 4 hours left", "Connected", "FiiO EH11", "2 need you"]) await e.p.getByText(words).waitFor();
+  for (const words of ["82%, 4 hours left", "Connected", "FiiO EH11", "2 need you"]) await e.p.locator(".panel > .row").getByText(words, { exact: true }).waitFor();
   await e.p.screenshot({ path: path.join(out, `edge-panel-${scheme}.png`) });
   const bar = await e.p.getByRole("slider", { name: "Sound" }).boundingBox();
   await at(bar.x + 20, bar.y + 12, 100); assert.equal(through(), false);
@@ -334,18 +335,37 @@ for (const scheme of ["light", "dark"]) {
   await e.p.screenshot({ path: path.join(out, `edge-low-${scheme}.png`), clip: { x: 1140, y: 340, width: 300, height: 180 } });
   // Messages, by who needs an answer.
   await at(1420, 500, 900); await e.p.getByRole("button", { name: "2 need you" }).click(); await e.p.waitForTimeout(200);
-  assert.deepEqual(await e.p.locator(".mail h2, .mail .who b, .mail .fold button:first-child").allInnerTexts().then((x) => x.map((t) => t.replace(/\s+/g, " "))), ["Needs you", "Path small group", "Priya", "People", "Mona", "Group chats", "Study group", "Email", "Dr. Lee", "Updates 2", "Other apps 1"]);
+  assert.deepEqual(await e.p.locator(".mail:not(.more) h2, .mail:not(.more) .who b, .mail:not(.more) .fold button:first-child").allInnerTexts().then((x) => x.map((t) => t.replace(/\s+/g, " "))), ["Needs you", "Path small group", "Priya", "People", "Mona", "Group chats", "Study group", "Email", "Dr. Lee", "Updates 2", "Other apps 1"]);
   await e.p.screenshot({ path: path.join(out, `edge-mail-${scheme}.png`) });
-  const press = async (name, exact = true) => { const b = e.p.locator(".mail").getByRole("button", { name, exact }).first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await at(r.x + r.width / 2, r.y + r.height / 2, 60); await b.click(); await e.p.waitForTimeout(120); };
+  const press = async (name, exact = true) => { const b = e.p.locator(".mail:not(.more)").getByRole("button", { name, exact }).first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await at(r.x + r.width / 2, r.y + r.height / 2, 60); await b.click(); await e.p.waitForTimeout(120); };
   await press("Dr. Lee", false); await e.p.screenshot({ path: path.join(out, `edge-mail-open-${scheme}.png`) });
   await press("Open"); assert.deepEqual(e.asked("activate_notification").at(-1)[1], { id: 4, umid: "Outlook!App", args: "open=4", activationType: "Foreground", inputData: {} });
-  await press("Important"); assert.equal(await e.p.locator(".mail section").first().getByText("Dr. Lee").count(), 1, "it moves up"); await press("Dr. Lee", false); await press("Important");
-  await press("Mona", false); await press("Later"); await press("3 hours"); assert.equal(await e.p.locator(".mail .who b", { hasText: "Mona" }).count(), 0); await press("Later", false); assert.equal(await e.p.locator(".mail .who b", { hasText: "Mona" }).count(), 1);
+  await press("Important"); assert.equal(await e.p.locator(".mail:not(.more) section").first().getByText("Dr. Lee").count(), 1, "it moves up"); await press("Dr. Lee", false); await press("Important");
+  await press("Mona", false); await press("Later"); await press("3 hours"); assert.equal(await e.p.locator(".mail:not(.more) .who b", { hasText: "Mona" }).count(), 0); await press("Later", false); assert.equal(await e.p.locator(".mail:not(.more) .who b", { hasText: "Mona" }).count(), 1);
   await press("Mona", false); await press("Bring back");
   await press("Updates", false); await press("Clear all"); assert.deepEqual(e.asked("notifications_close").map((c) => c[1].id), [5, 6]); await e.p.getByText("That didn't work").waitFor();
   assert.equal(await e.p.evaluate(() => JSON.stringify(localStorage).includes("clinic desk")), false, "no message text is kept");
-  e.push("notifications", waitingNotes.slice(6)); await e.p.waitForTimeout(300); assert.equal(await e.p.locator(".mail .who b").allInnerTexts().then((x) => x.join()), "Mona");
+  e.push("notifications", waitingNotes.slice(6)); await e.p.waitForTimeout(300); assert.equal(await e.p.locator(".mail:not(.more) .who b").allInnerTexts().then((x) => x.join()), "Mona");
   await press("Back"); await e.p.getByRole("button", { name: "1 waiting" }).waitFor(); e.push("notifications", waitingNotes); await at(700, 100, 700);
+  // Drives, and the rest of the corner.
+  plugged = [{ id: "USB\\V1", name: "LECTURES", about: "E:, 64 GB" }]; ejects = ["used", "out"];
+  await at(1420, 500, 1000); await e.p.locator(".panel > .row").getByText("LECTURES").waitFor(); await e.p.screenshot({ path: path.join(out, `edge-drive-${scheme}.png`) });
+  const take = e.p.locator(".row").getByRole("button", { name: "Eject" }); { const r = await take.boundingBox(); await at(r.x + 10, r.y + 10, 60); }
+  await take.click(); await e.p.getByText("Still in use").waitFor(); await take.click(); await e.p.getByText("Safe to unplug").waitFor();
+  await at(700, 100, 700); plugged = [{ id: "USB\\V1", name: "LECTURES", about: "E:, 64 GB" }, { id: "USB\\V2", name: "Samsung T7", about: "F:, 1 TB" }]; ejects = ["used", "out"];
+  await at(1420, 500, 1000); await e.p.getByText("2 connected").waitFor(); { const r = await e.p.getByRole("button", { name: "Show", exact: true }).boundingBox(); await at(r.x + 10, r.y + 10, 60); } await e.p.getByRole("button", { name: "Show", exact: true }).click(); await e.p.waitForTimeout(150);
+  await e.p.screenshot({ path: path.join(out, `edge-more-${scheme}.png`) });
+  const tap = async (name) => { const b = e.p.locator(".more").getByRole("button", { name, exact: true }).first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await at(r.x + r.width / 2, r.y + r.height / 2, 60); await b.click(); await e.p.waitForTimeout(150); };
+  await tap("Eject"); await e.p.getByText("Something still uses LECTURES. Close its files and try again.").waitFor(); await e.p.screenshot({ path: path.join(out, `edge-more-used-${scheme}.png`) }); await tap("Eject"); await e.p.getByText("You can unplug LECTURES now.").waitFor(); assert.equal(await e.p.locator(".thing").count(), 2);
+  await tap("Disconnect"); assert.deepEqual(e.asked("disconnect_bluetooth_device").at(-1)[1], { id: "h" });
+  await tap("Headphones (FiiO EH11)"); assert.deepEqual(e.asked("media_set_default_device").map((c) => c[1]).slice(-2), [{ id: "hp", role: "multimedia" }, { id: "hp", role: "console" }]);
+  await tap("Airplane mode"); assert.deepEqual(e.asked("set_radios_state").map((c) => c[1]).slice(-2), [{ kind: "WiFi", enabled: false }, { kind: "Bluetooth", enabled: false }]);
+  e.push("radio::changed", [{ kind: "WiFi", isEnabled: false }, { kind: "Bluetooth", isEnabled: false }]); await e.p.waitForTimeout(150); assert.equal(await e.p.getByRole("button", { name: "Airplane mode" }).getAttribute("aria-pressed"), "true");
+  await tap("Airplane mode"); assert.deepEqual(e.asked("set_radios_state").at(-1)[1], { kind: "Bluetooth", enabled: true });
+  await tap("Mobile hotspot"); assert.deepEqual(e.asked("set_network_hotspot_state")[0][1], { enabled: true }); await tap("Microphone off"); assert.equal(e.asked("media_toggle_mute").at(-1)[1].deviceId, "mic");
+  await e.p.locator(".more .list").evaluate((x) => x.scrollTo(0, 9999)); await e.p.screenshot({ path: path.join(out, `edge-more-end-${scheme}.png`) });
+  await tap("Night light"); assert.equal(e.asked("run").at(-1)[1].program, "ms-settings:nightlight"); await e.p.waitForTimeout(500); assert.equal(await e.p.locator(".spread").count(), 0); plugged = [];
+  e.push("radio::changed", [{ kind: "WiFi", isEnabled: true }, { kind: "Bluetooth", isEnabled: true }]); await at(700, 100, 700);
   // From the keyboard, then away with Escape.
   await fire(e); await e.p.waitForTimeout(500); assert.equal(e.asked("plugin:window|set_focusable").at(-1)[1].value, true);
   assert.ok(await e.p.evaluate(() => document.querySelector(".panel").contains(document.activeElement)));

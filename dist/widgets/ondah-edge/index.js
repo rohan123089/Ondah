@@ -27,6 +27,8 @@ var kept = {
     }
   }
 };
+var Off = class extends Error {
+};
 var helper = (() => {
   const port = "__ONDAH_PORT__", key = "__ONDAH_KEY__";
   if (true) return { at: `http://127.0.0.1:${port}`, key };
@@ -45,6 +47,25 @@ var helper = (() => {
   }
   return { at: location.origin, key: given || old };
 })();
+async function blocked() {
+  if (location.hostname === "127.0.0.1") return false;
+  try {
+    return (await navigator.permissions.query({ name: "loopback-network" })).state !== "granted";
+  } catch {
+    return false;
+  }
+}
+async function ask(method, path, body) {
+  let r;
+  try {
+    r = await fetch(helper.at + path, { method, headers: { "x-ondah-key": helper.key, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(2e4) });
+  } catch {
+    throw new Off(await blocked() ? "Home isn't allowed to reach your notes on this laptop. If it asks at the top, choose Allow." : "Your notes can't be reached right now.");
+  }
+  const answer = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(answer.problem || "Something went wrong."), { status: r.status });
+  return answer;
+}
 
 // screens/dock-apps.js
 var lower = (p) => String(p ?? "").toLowerCase();
@@ -207,6 +228,117 @@ function peek(place, { leave }) {
       root.inert = true;
     }
   };
+}
+
+// screens/more.js
+var PAGES = [
+  ["Night light", "ms-settings:nightlight"],
+  ["Battery saver", "ms-settings:batterysaver"],
+  ["Second screen", "DisplaySwitch.exe"],
+  ["Cast", "ms-settings-connectabledevices:devicediscovery"],
+  ["Screenshot", "ms-screenclip:"],
+  ["Live captions", "LiveCaptions.exe"],
+  ["Nearby sharing", "ms-settings:crossdevice"],
+  ["VPN", "ms-settings:network-vpn"],
+  ["Accessibility", "ms-settings:easeofaccess"],
+  ["Task Manager", "taskmgr.exe"],
+  ["All settings", "ms-settings:"]
+];
+var FLY = ["WiFi", "Bluetooth", "MobileBroadband"];
+function more(place, { back, leave, popup }) {
+  let s = { drives: [], blue: [], outs: [], ins: [], radios: [], spot: null }, busy = "", said2 = {}, shown = "";
+  const root = h("div", { class: "mail more", hidden: true });
+  const chosen = (all) => all.find((d) => d.isDefaultMultimedia);
+  const airplane = () => {
+    const all = s.radios.filter((r) => FLY.includes(r.kind));
+    return all.length > 0 && all.every((r) => !r.isEnabled);
+  };
+  async function eject(d) {
+    if (busy) return;
+    busy = d.id;
+    said2 = {};
+    draw();
+    api.changed();
+    const how = await place.eject(d.id).catch(() => "");
+    busy = "";
+    if (how === "out" || how === "gone") s = { ...s, drives: s.drives.filter((x) => x.id !== d.id) };
+    said2 = how === "out" ? { ok: true, words: `You can unplug ${d.name} now.` } : how === "gone" ? { ok: true, words: `${d.name} is already out.` } : { id: d.id, words: how === "used" ? `Something still uses ${d.name}. Close its files and try again.` : `${d.name} couldn't be ejected. Try "Other devices".` };
+    draw();
+    api.changed();
+  }
+  function fly() {
+    if (airplane()) {
+      const was = kept.get("radios", FLY);
+      for (const r of s.radios) if (FLY.includes(r.kind) && was.includes(r.kind)) place.radio(r.kind, true);
+      return;
+    }
+    kept.set("radios", s.radios.filter((r) => r.isEnabled).map((r) => r.kind));
+    for (const r of s.radios) if (FLY.includes(r.kind) && r.isEnabled) place.radio(r.kind, false);
+  }
+  const line = (name, about, ...does) => h("li", { class: "thing" }, h("span", {}, h("b", {}, name), about && h("small", {}, about)), ...does);
+  const pick = (all, title) => all.length > 1 && [h("h2", {}, title), h("ul", { class: "picks" }, all.map((d) => h("li", {}, h("button", { "aria-pressed": String(d === chosen(all)), onclick: () => place.useDevice(d.id) }, d.name))))];
+  const toggle = (name, on, does) => h("button", { "aria-pressed": String(on), onclick: does }, name);
+  function draw(force = true) {
+    const look = JSON.stringify([s.drives, s.blue, [...s.outs, ...s.ins].map((d) => [d.id, d.name, d.isDefaultMultimedia, d.muted]), s.radios.map((r) => [r.kind, r.isEnabled]), s.spot?.state, busy, said2]);
+    if (!force && look === shown) return;
+    shown = look;
+    const list = root.querySelector(".list"), top = list?.scrollTop ?? 0, at = root.contains(document.activeElement) ? [...root.querySelectorAll("button")].indexOf(document.activeElement) : -1, mic = chosen(s.ins);
+    root.replaceChildren(h("header", {}, h("button", { onclick: back }, "Back")), h(
+      "div",
+      { class: "list" },
+      h("h2", {}, "Plugged in and connected"),
+      said2.words && h("p", { class: said2.ok ? "good" : "bad", role: "status" }, said2.words),
+      h(
+        "ul",
+        {},
+        s.drives.map((d) => line(d.name, d.about, h("button", { class: "go", disabled: busy === d.id, onclick: () => eject(d) }, busy === d.id ? "Ejecting" : "Eject"))),
+        s.blue.map((d) => line(d.name, "Bluetooth", h("button", { onclick: () => place.unpair(d.id) }, "Disconnect"))),
+        !s.drives.length && !s.blue.length && h("li", { class: "none" }, "No drives or Bluetooth devices.")
+      ),
+      h("button", { class: "other", onclick: () => {
+        leave();
+        place.hardware();
+      } }, "Other devices"),
+      pick(s.outs, "Sound comes from"),
+      pick(s.ins, "Microphone"),
+      h("h2", {}, "Switches"),
+      h(
+        "div",
+        { class: "grid" },
+        s.radios.length > 0 && toggle("Airplane mode", airplane(), fly),
+        s.spot && toggle("Mobile hotspot", s.spot.state === "On", () => place.hotspot(s.spot.state !== "On")),
+        mic && toggle("Microphone off", mic.muted, () => place.muteDevice(mic.id)),
+        h("button", { onclick: () => popup("@seelen/media-popup") }, "App volumes"),
+        h("button", { onclick: () => popup("@seelen/keyboard-selector") }, "Keyboard language")
+      ),
+      h("h2", {}, "Opens in Windows"),
+      h("div", { class: "grid" }, PAGES.map(([name, at2]) => h("button", { onclick: () => {
+        leave();
+        place.start(at2);
+      } }, name)))
+    ));
+    root.querySelector(".list").scrollTop = top;
+    if (at >= 0) root.querySelectorAll("button")[Math.min(at, root.querySelectorAll("button").length - 1)]?.focus();
+  }
+  const api = {
+    root,
+    changed() {
+    },
+    eject,
+    get state() {
+      return { drives: s.drives, busy, said: said2 };
+    },
+    set(next) {
+      s = { ...s, ...next };
+      draw(false);
+    },
+    fresh() {
+      if (!busy) said2 = {};
+      draw();
+    }
+  };
+  draw();
+  return api;
 }
 
 // screens/messages.js
@@ -455,14 +587,39 @@ function edge(root, place) {
   const quiet = h("button", { onclick: () => place.quiet(s.mode === "All") });
   const waiting = h("button", { onclick: () => {
     mail.fresh();
-    setMail(true);
+    setView("mail");
   } });
-  const mail = messages({ open: place.openNote, clear: place.clearNotes, back: () => setMail(false), all: go("@seelen/notifications") });
-  const setMail = (on) => {
-    const had = panel.contains(document.activeElement);
-    panel.classList.toggle("reading", on);
-    if (had) (on ? mail.root.querySelector("button") : waiting).focus();
+  const mail = messages({ open: place.openNote, clear: place.clearNotes, back: () => setView(""), all: go("@seelen/notifications") });
+  const rest = more(place, { back: () => setView(""), leave: () => setPanel(false), popup: (id) => go(id)() });
+  const moreButton = h("button", { onclick: () => {
+    rest.fresh();
+    setView("more");
+  } }, "More");
+  const setView = (name) => {
+    const had = panel.contains(document.activeElement), from = rest.root.hidden ? waiting : moreButton;
+    panel.classList.toggle("reading", Boolean(name));
+    mail.root.hidden = name !== "mail";
+    rest.root.hidden = name !== "more";
+    if (had) (name ? (name === "mail" ? mail : rest).root.querySelector("button") : from).focus();
   };
+  const plugged = h("div", { class: "row", hidden: true });
+  function drawPlugged() {
+    const { drives: drives2, busy, said: said2 } = rest.state, one = drives2[0];
+    plugged.hidden = !one && !said2.words;
+    plugged.replaceChildren(
+      h("span", {}, "Drive"),
+      said2.words && (said2.ok || said2.id === one?.id) ? h("span", { class: `told${said2.ok ? "" : " bad"}`, role: "status", title: said2.words }, said2.ok ? "Safe to unplug" : "Still in use") : h("span", { class: "what", title: one?.about }, drives2.length > 1 ? `${drives2.length} connected` : one?.name ?? ""),
+      drives2.length > 1 ? h("button", { onclick: () => moreButton.click() }, "Show") : one && h("button", { disabled: Boolean(busy), onclick: () => rest.eject(one) }, busy ? "Ejecting" : "Eject")
+    );
+  }
+  rest.changed = drawPlugged;
+  async function drives() {
+    const all = await place.drives().catch(() => null);
+    if (all) {
+      rest.set({ drives: all });
+      drawPlugged();
+    }
+  }
   const hide = h("button", { onclick: () => {
     bare = !bare;
     kept.set("edge-bare", bare);
@@ -478,6 +635,7 @@ function edge(root, place) {
     row("Bluetooth", blue),
     h("div", { class: "row" }, mute, sound),
     lightRow,
+    plugged,
     row("Messages", h("span", { class: "two" }, quiet, waiting)),
     h(
       "div",
@@ -487,6 +645,7 @@ function edge(root, place) {
         place.note();
       } }, "Sticky note"),
       h("button", { onclick: go("@seelen/system-tray") }, "Hidden apps"),
+      moreButton,
       h("button", { onclick: () => {
         setPanel(false);
         place.sleep();
@@ -494,7 +653,8 @@ function edge(root, place) {
       h("button", { onclick: go("@seelen/power-menu") }, "Turn off"),
       hide
     ),
-    mail.root
+    mail.root,
+    rest.root
   );
   const line = h("button", { class: "line", "aria-label": "Show your apps", tabindex: "-1", onclick: () => setDock(!dockUp) }, h("i"));
   const dock = h("nav", { class: "dock", "aria-label": "Your apps", inert: true });
@@ -578,7 +738,10 @@ function edge(root, place) {
     if (on) {
       setDock(false);
       tick();
-      setMail(false);
+      setView("");
+      rest.fresh();
+      drawPlugged();
+      drives();
       mail.again();
       draw();
       timers.tick = setInterval(tick, 1e3);
@@ -632,9 +795,9 @@ function edge(root, place) {
       set(want);
     }, want ? OPEN_AFTER : CLOSE_AFTER);
   }
-  const inside = (el, x, y, more = 0) => {
+  const inside = (el, x, y, more2 = 0) => {
     const r = el.getBoundingClientRect();
-    return x >= r.left - more && x <= r.right + more && y >= r.top - more && y <= r.bottom + more;
+    return x >= r.left - more2 && x <= r.right + more2 && y >= r.top - more2 && y <= r.bottom + more2;
   };
   function mouse(x, y) {
     if (held) return true;
@@ -676,6 +839,7 @@ function edge(root, place) {
     set(next) {
       s = { ...s, ...next };
       if (next.notes) mail.set(next.notes);
+      if (next.rest) rest.set(next.rest);
       if (s.full) {
         setPanel(false);
         setDock(false);
@@ -6414,6 +6578,18 @@ async function alongTheBottom(start) {
       return say(SeelenCommand.TriggerWidget, { payload: { id, monitorId: null, desiredPosition: { x: on.rect.right - gap, y: on.rect.bottom - gap }, alignX: "End", alignY: "End" } });
     },
     quiet: (yes) => say(SeelenCommand.SetNotificationsMode, { mode: yes ? "PriorityOnly" : "All" }),
+    start: (program) => say(SeelenCommand.Run, { program, args: null, workingDir: null, elevated: false }),
+    /** Windows' own list of what can be taken out, for anything that isn't a drive. */
+    hardware: () => say(SeelenCommand.Run, { program: "rundll32.exe", args: "shell32.dll,Control_RunDLL hotplug.dll", workingDir: null, elevated: false }),
+    drives: async () => (await ask("GET", "/devices")).drives,
+    eject: async (id) => (await ask("POST", "/devices", { eject: id })).how,
+    unpair: (id) => say(SeelenCommand.DisconnectBluetoothDevice, { id }),
+    radio: (kind, enabled) => say(SeelenCommand.SetRadioState, { kind, enabled }),
+    hotspot: (enabled) => say(SeelenCommand.SetNetworkHotspotState, { enabled }),
+    async useDevice(id) {
+      for (const role of ["multimedia", "console"]) await say(SeelenCommand.MediaSetDefaultDevice, { id, role });
+    },
+    muteDevice: (deviceId) => say(SeelenCommand.MediaToggleMute, { deviceId, sessionId: null }),
     /** Opens the app at that message. Windows then takes the message away. */
     openNote: (n) => done(SeelenCommand.ActivateNotification, { id: n.id, umid: n.appUmid, args: n.content["@launch"] ?? "", activationType: n.content["@activationType"], inputData: {} }),
     async clearNotes(ids) {
@@ -6469,10 +6645,10 @@ async function alongTheBottom(start) {
     const it = all.find((a) => a.isDefault);
     return { cable: Boolean(it) && it.type !== "IEEE80211" && it.status !== "Down" && it.isPhysical !== false };
   };
-  const radios = (all) => ({ wifi: all.find((r) => r.kind === "WiFi")?.isEnabled ?? null, radio: all.find((r) => r.kind === "Bluetooth")?.isEnabled ?? null });
-  const sound = ([, outs]) => {
+  const radios = (all) => ({ wifi: all.find((r) => r.kind === "WiFi")?.isEnabled ?? null, radio: all.find((r) => r.kind === "Bluetooth")?.isEnabled ?? null, rest: { radios: all } });
+  const sound = ([ins, outs]) => {
     output = outs.find((o) => o.isDefaultMultimedia) ?? null;
-    return { output };
+    return { output, rest: { ins, outs } };
   };
   const study = (desk2) => {
     const m = desk2.monitors[on.id], here = m?.workspaces.flat().find((w) => w.id === (m.active_workspace ?? m.activeWorkspace));
@@ -6500,7 +6676,8 @@ async function alongTheBottom(start) {
     [SeelenCommand.GetNetworkAdapters, SeelenEvent.NetworkAdapters, adapters],
     [SeelenCommand.GetNetworkInternetConnection, SeelenEvent.NetworkInternetConnection, (online) => ({ online })],
     [SeelenCommand.GetRadios, SeelenEvent.RadiosChanged, radios],
-    [SeelenCommand.GetBluetoothDevices, SeelenEvent.BluetoothDevicesChanged, (all) => ({ headset: all.filter((d) => d.connected).map((d) => d.name)[0] ?? "" })],
+    [SeelenCommand.GetBluetoothDevices, SeelenEvent.BluetoothDevicesChanged, (all) => ({ headset: all.filter((d) => d.connected).map((d) => d.name)[0] ?? "", rest: { blue: all.filter((d) => d.connected) } })],
+    [SeelenCommand.GetNetworkHotspot, SeelenEvent.NetworkHotspotChanged, (spot) => ({ rest: { spot } })],
     [SeelenCommand.GetNotificationsMode, SeelenEvent.NotificationsModeChanged, (mode) => ({ mode })],
     [SeelenCommand.GetNotifications, SeelenEvent.Notifications, (notes) => ({ notes })]
   ];

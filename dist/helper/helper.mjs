@@ -115,8 +115,8 @@ var require_seal = __commonJS({
 // helper/src/kulaIgnore.cjs
 var require_kulaIgnore = __commonJS({
   "helper/src/kulaIgnore.cjs"(exports, module) {
-    var fs13 = __require("node:fs");
-    var path13 = __require("node:path");
+    var fs14 = __require("node:fs");
+    var path14 = __require("node:path");
     var HARD_SKIP_DIRS = /* @__PURE__ */ new Set([
       ".git",
       ".obsidian",
@@ -141,14 +141,14 @@ var require_kulaIgnore = __commonJS({
       return String(p || "").replace(/\\/g, "/");
     }
     function findVaultRootSync(start) {
-      let dir = path13.resolve(start || "");
+      let dir = path14.resolve(start || "");
       for (let i = 0; i < 16; i += 1) {
-        if (fs13.existsSync(path13.join(dir, ".obsidian")) || fs13.existsSync(path13.join(dir, ".kulaignore"))) return dir;
-        const up = path13.dirname(dir);
+        if (fs14.existsSync(path14.join(dir, ".obsidian")) || fs14.existsSync(path14.join(dir, ".kulaignore"))) return dir;
+        const up = path14.dirname(dir);
         if (up === dir) break;
         dir = up;
       }
-      return path13.resolve(start || "");
+      return path14.resolve(start || "");
     }
     function compilePattern(rawLine) {
       let line = String(rawLine || "").trim();
@@ -204,16 +204,16 @@ var require_kulaIgnore = __commonJS({
       return rules;
     }
     function loadIgnore(vaultRoot) {
-      const root = path13.resolve(vaultRoot || "");
+      const root = path14.resolve(vaultRoot || "");
       if (!root) {
         return { root: "", rules: parseRules(DEFAULT_PATTERNS.join("\n")), fromFile: false };
       }
       const recent = cache.get(root);
       if (recent && Date.now() - recent.checkedAt < IGNORE_RECHECK_MS) return recent;
-      const file = path13.join(root, ".kulaignore");
+      const file = path14.join(root, ".kulaignore");
       let st = null;
       try {
-        st = fs13.statSync(file);
+        st = fs14.statSync(file);
       } catch {
         st = null;
       }
@@ -226,7 +226,7 @@ var require_kulaIgnore = __commonJS({
       let rules;
       let fromFile = false;
       if (st?.isFile()) {
-        const text = fs13.readFileSync(file, "utf8");
+        const text = fs14.readFileSync(file, "utf8");
         rules = parseRules(text);
         fromFile = true;
       } else {
@@ -263,14 +263,14 @@ var require_kulaIgnore = __commonJS({
     }
     function isIgnored(abs, vaultRoot, opts = {}) {
       if (!abs) return false;
-      const resolved = path13.resolve(abs);
-      const name2 = path13.basename(resolved);
+      const resolved = path14.resolve(abs);
+      const name2 = path14.basename(resolved);
       if (HARD_SKIP_DIRS.has(name2.toLowerCase())) return true;
       if (name2.startsWith(".") && name2 !== "." && name2 !== "..") {
-        if (opts.isDir !== false && !path13.extname(name2)) return true;
+        if (opts.isDir !== false && !path14.extname(name2)) return true;
       }
-      const root = path13.resolve(vaultRoot || findVaultRootSync(resolved));
-      const rel = toPosix(path13.relative(root, resolved));
+      const root = path14.resolve(vaultRoot || findVaultRootSync(resolved));
+      const rel = toPosix(path14.relative(root, resolved));
       if (!rel || rel.startsWith("..")) {
         return isDefaultBackupName(name2) || rel.split("/").some((seg) => isDefaultBackupName(seg));
       }
@@ -283,7 +283,7 @@ var require_kulaIgnore = __commonJS({
     }
     function tryIsDir(abs) {
       try {
-        return fs13.statSync(abs).isDirectory();
+        return fs14.statSync(abs).isDirectory();
       } catch {
         return false;
       }
@@ -298,13 +298,13 @@ var require_kulaIgnore = __commonJS({
       if (n.startsWith(".")) return true;
       if (HARD_SKIP_DIRS.has(n.toLowerCase())) return true;
       if (vaultRoot) {
-        return isIgnored(path13.join(path13.resolve(vaultRoot), n), vaultRoot, { isDir: true });
+        return isIgnored(path14.join(path14.resolve(vaultRoot), n), vaultRoot, { isDir: true });
       }
       return isDefaultBackupName(n);
     }
     function isRelIgnored(relPosix, vaultRoot, opts = {}) {
       if (!relPosix) return false;
-      const abs = path13.join(path13.resolve(vaultRoot || ""), ...String(relPosix).split("/").filter(Boolean));
+      const abs = path14.join(path14.resolve(vaultRoot || ""), ...String(relPosix).split("/").filter(Boolean));
       return isIgnored(abs, vaultRoot, opts);
     }
     module.exports = {
@@ -327,8 +327,8 @@ var require_kulaIgnore = __commonJS({
 var require_cardSync = __commonJS({
   "helper/src/kula-sync/cardSync.cjs"(exports, module) {
     var crypto5 = __require("node:crypto");
-    var fs13 = __require("node:fs");
-    var path13 = __require("node:path");
+    var fs14 = __require("node:fs");
+    var path14 = __require("node:path");
     var { seal, open } = require_seal();
     var { merge3 } = require_merge3();
     var { isIgnored } = require_kulaIgnore();
@@ -372,13 +372,13 @@ var require_cardSync = __commonJS({
       const walk = (dirAbs, relDir) => {
         let ents = [];
         try {
-          ents = fs13.readdirSync(dirAbs, { withFileTypes: true });
+          ents = fs14.readdirSync(dirAbs, { withFileTypes: true });
         } catch {
           return;
         }
         if (ents.some((e) => e.isFile() && e.name === ".kula-private")) return;
         for (const e of ents) {
-          const rel = `${relDir}/${e.name}`, abs = path13.join(dirAbs, e.name);
+          const rel = `${relDir}/${e.name}`, abs = path14.join(dirAbs, e.name);
           if (e.isDirectory()) {
             if (!e.name.startsWith(".") && !BACKUP_DIR.test(e.name) && !isIgnored(abs, root, { isDir: true })) walk(abs, rel);
             continue;
@@ -386,14 +386,14 @@ var require_cardSync = __commonJS({
           if (!e.isFile() || !noteInScope(rel, folders) || isIgnored(abs, root, { isDir: false })) continue;
           let st;
           try {
-            st = fs13.statSync(abs);
+            st = fs14.statSync(abs);
           } catch {
             continue;
           }
           if (st.size <= MAX_BYTES) out[rel] = { abs, size: st.size, mtime: Math.round(st.mtimeMs) };
         }
       };
-      for (const f of folders) if (!ROOTS.includes(f)) walk(path13.join(root, f), f);
+      for (const f of folders) if (!ROOTS.includes(f)) walk(path14.join(root, f), f);
       return out;
     }
     function plan({ local, mine, seen, remote }) {
@@ -434,21 +434,21 @@ var require_cardSync = __commonJS({
       const walk = (dirAbs, relDir) => {
         let ents = [];
         try {
-          ents = fs13.readdirSync(dirAbs, { withFileTypes: true });
+          ents = fs14.readdirSync(dirAbs, { withFileTypes: true });
         } catch {
           return;
         }
         for (const e of ents) {
           const rel = relDir ? `${relDir}/${e.name}` : e.name;
           if (e.isDirectory()) {
-            walk(path13.join(dirAbs, e.name), rel);
+            walk(path14.join(dirAbs, e.name), rel);
             continue;
           }
           if (!e.isFile() || !inScope(rel)) continue;
-          const abs = path13.join(dirAbs, e.name);
+          const abs = path14.join(dirAbs, e.name);
           let st;
           try {
-            st = fs13.statSync(abs);
+            st = fs14.statSync(abs);
           } catch {
             continue;
           }
@@ -456,7 +456,7 @@ var require_cardSync = __commonJS({
           out[rel] = { abs, size: st.size, mtime: Math.round(st.mtimeMs) };
         }
       };
-      for (const r of ROOTS) walk(path13.join(root, r), r);
+      for (const r of ROOTS) walk(path14.join(root, r), r);
       return out;
     }
     function thinFolder(ledger, found2) {
@@ -494,22 +494,22 @@ var require_cardSync = __commonJS({
       throw new Error("Eight devices already use this online copy.");
     }
     function writeAtomic(abs, buf, mtime) {
-      fs13.mkdirSync(path13.dirname(abs), { recursive: true });
+      fs14.mkdirSync(path14.dirname(abs), { recursive: true });
       const tmp = `${abs}.kula-sync-${process.pid}.tmp`;
-      fs13.writeFileSync(tmp, buf);
-      fs13.renameSync(tmp, abs);
+      fs14.writeFileSync(tmp, buf);
+      fs14.renameSync(tmp, abs);
       if (mtime) {
         try {
-          fs13.utimesSync(abs, mtime / 1e3, mtime / 1e3);
+          fs14.utimesSync(abs, mtime / 1e3, mtime / 1e3);
         } catch {
         }
       }
     }
     function stash(root, sub, rel, buf, now) {
       const stamp = new Date(now).toISOString().replace(/[:.]/g, "-");
-      const abs = path13.join(root, "_Quarantine", sub, `${stamp}__${rel.replace(/\//g, "__")}`);
-      fs13.mkdirSync(path13.dirname(abs), { recursive: true });
-      fs13.writeFileSync(abs, buf);
+      const abs = path14.join(root, "_Quarantine", sub, `${stamp}__${rel.replace(/\//g, "__")}`);
+      fs14.mkdirSync(path14.dirname(abs), { recursive: true });
+      fs14.writeFileSync(abs, buf);
     }
     async function runCardSync({ root, client, keys, state, readable = [], track = CARDS, keepOff = [], now = Date.now() }) {
       const st = state;
@@ -540,7 +540,7 @@ var require_cardSync = __commonJS({
       const local = {};
       for (const [rel, f] of Object.entries(found2)) {
         const c = st.shaCache[rel];
-        const sha = c && c.mtime === f.mtime && c.size === f.size ? c.sha : sha256(fs13.readFileSync(f.abs));
+        const sha = c && c.mtime === f.mtime && c.size === f.size ? c.sha : sha256(fs14.readFileSync(f.abs));
         st.shaCache[rel] = { sha, mtime: f.mtime, size: f.size };
         local[rel] = { sha, mtime: f.mtime, size: f.size, abs: f.abs };
       }
@@ -568,7 +568,7 @@ var require_cardSync = __commonJS({
       const untouched = (rel) => {
         const L = local[rel];
         try {
-          return L ? sha256(fs13.readFileSync(L.abs)) === L.sha : !fs13.existsSync(path13.join(root, rel));
+          return L ? sha256(fs14.readFileSync(L.abs)) === L.sha : !fs14.existsSync(path14.join(root, rel));
         } catch {
           return false;
         }
@@ -580,13 +580,13 @@ var require_cardSync = __commonJS({
         const baseSha = ours.find((x) => x === R.sha || (R.hist || []).includes(x));
         const base = baseSha ? await fetchSha(baseSha) : null;
         if (!base) return null;
-        const mineText = fs13.readFileSync(L.abs, "utf8"), theirText = theirs.toString("utf8");
+        const mineText = fs14.readFileSync(L.abs, "utf8"), theirText = theirs.toString("utf8");
         return L.sha < R.sha ? merge3(base.toString("utf8"), mineText, theirText) : merge3(base.toString("utf8"), theirText, mineText);
       };
       const put = (rel, buf, mtime) => {
-        const abs = path13.join(root, rel);
+        const abs = path14.join(root, rel);
         writeAtomic(abs, buf, mtime);
-        const stt = fs13.statSync(abs);
+        const stt = fs14.statSync(abs);
         local[rel] = { sha: sha256(buf), mtime: Math.round(stt.mtimeMs), size: buf.length, abs };
         st.shaCache[rel] = { sha: local[rel].sha, mtime: local[rel].mtime, size: buf.length };
         st.mine[rel] = local[rel].sha;
@@ -622,7 +622,7 @@ var require_cardSync = __commonJS({
         res.conflicts++;
         history[c.rel] = joinHist(c.remoteWins ? R.sha : L.sha, both);
         if (c.remoteWins) {
-          stash(root, "sync-conflicts", c.rel, fs13.readFileSync(L.abs), now);
+          stash(root, "sync-conflicts", c.rel, fs14.readFileSync(L.abs), now);
           put(c.rel, buf, R.mtime);
           res.changed.push(c.rel);
           stampOf[c.rel] = R.mtime;
@@ -633,8 +633,8 @@ var require_cardSync = __commonJS({
       }
       for (const rel of p.dropLocal) {
         if (!untouched(rel)) continue;
-        stash(root, "sync-deleted", rel, fs13.readFileSync(local[rel].abs), now);
-        fs13.unlinkSync(local[rel].abs);
+        stash(root, "sync-deleted", rel, fs14.readFileSync(local[rel].abs), now);
+        fs14.unlinkSync(local[rel].abs);
         delete local[rel];
         delete st.mine[rel];
         delete st.shaCache[rel];
@@ -664,7 +664,7 @@ var require_cardSync = __commonJS({
         if (files[rel]) continue;
         if (e.gone) {
           if (now - e.mtime < TOMBSTONE_MS) files[rel] = e;
-        } else if (fs13.existsSync(path13.join(root, rel))) {
+        } else if (fs14.existsSync(path14.join(root, rel))) {
           delete st.mine[rel];
           delete st.seen[rel];
         } else {
@@ -675,7 +675,7 @@ var require_cardSync = __commonJS({
       for (const [rel, e] of Object.entries(files)) {
         if (e.gone || st.uploaded[e.sha]) continue;
         const id = fileId(keys, e.sha);
-        const buf = fs13.readFileSync(local[rel].abs);
+        const buf = fs14.readFileSync(local[rel].abs);
         if (sha256(buf) !== e.sha) {
           delete files[rel];
           continue;
@@ -702,15 +702,15 @@ var require_cardSync = __commonJS({
     }
     function loadState(file) {
       try {
-        return { ...empty(), ...JSON.parse(fs13.readFileSync(file, "utf8")) };
+        return { ...empty(), ...JSON.parse(fs14.readFileSync(file, "utf8")) };
       } catch {
         return empty();
       }
     }
     function saveState(file, st) {
-      fs13.mkdirSync(path13.dirname(file), { recursive: true });
-      fs13.writeFileSync(file + ".tmp", JSON.stringify(st));
-      fs13.renameSync(file + ".tmp", file);
+      fs14.mkdirSync(path14.dirname(file), { recursive: true });
+      fs14.writeFileSync(file + ".tmp", JSON.stringify(st));
+      fs14.renameSync(file + ".tmp", file);
     }
     module.exports = { plan, mergeRemote, inScope, scanLocal, runCardSync, loadState, saveState, ledgerId, fileId, fileKey, SLOTS: SLOTS2, ROOTS, MAX_BYTES, CARDS, notesTrack, noteInScope };
   }
@@ -848,8 +848,8 @@ var require_keys = __commonJS({
 });
 
 // helper/src/main.mjs
-import fs12 from "node:fs";
-import path12 from "node:path";
+import fs13 from "node:fs";
+import path13 from "node:path";
 import { spawn as spawn3 } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -9309,11 +9309,11 @@ function toNote(text, notes) {
   }
   const before = /^(?:to|on|onto|in|into)\s+/i.exec(rest);
   if (!before) return null;
-  const named = rest.slice(before[0].length);
-  const words = [...named.matchAll(/\S+/g)];
+  const named2 = rest.slice(before[0].length);
+  const words = [...named2.matchAll(/\S+/g)];
   for (let n = Math.min(6, words.length - 1); n >= 1; n--) {
-    const note = find(named.slice(0, words[n - 1].index + words[n - 1][0].length));
-    if (note) return give(note, named.slice(words[n].index));
+    const note = find(named2.slice(0, words[n - 1].index + words[n - 1][0].length));
+    if (note) return give(note, named2.slice(words[n].index));
   }
   return null;
 }
@@ -9953,8 +9953,8 @@ function site({ name: name2 = "", url = "", study: study2 = false }) {
 // helper/src/server.mjs
 import http from "node:http";
 import crypto3 from "node:crypto";
-import fs10 from "node:fs/promises";
-import path10 from "node:path";
+import fs11 from "node:fs/promises";
+import path11 from "node:path";
 
 // helper/src/guess.mjs
 var REST = "rest";
@@ -10037,9 +10037,9 @@ function choose(all, offered) {
 }
 var Guesses = class {
   #days = null;
-  constructor(file, fs13) {
+  constructor(file, fs14) {
     this.file = file;
-    this.fs = fs13;
+    this.fs = fs14;
   }
   async #all() {
     return this.#days ??= await this.fs.readFile(this.file, "utf8").then(JSON.parse).catch(() => ({}));
@@ -10354,10 +10354,127 @@ var Tasks = class {
   }
 };
 
+// helper/src/drives.mjs
+import { execFile as execFile3 } from "node:child_process";
+import fs10 from "node:fs/promises";
+import path10 from "node:path";
+var SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class OndahDevices {
+  [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Locate_DevNodeW(out uint node, string id, uint flags);
+  [DllImport("cfgmgr32.dll")] static extern int CM_Get_Parent(out uint parent, uint node, uint flags);
+  [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_IDW(uint node, StringBuilder id, int length, uint flags);
+  [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Request_Device_EjectW(uint node, out int veto, StringBuilder name, int length, uint flags);
+  public static string Parent(string id) {
+    uint node, up;
+    if (CM_Locate_DevNodeW(out node, id, 0) != 0 || CM_Get_Parent(out up, node, 0) != 0) return "";
+    StringBuilder text = new StringBuilder(400);
+    return CM_Get_Device_IDW(up, text, text.Capacity, 0) == 0 ? text.ToString() : "";
+  }
+  public static bool Eject(string id) {
+    uint node; int veto;
+    if (CM_Locate_DevNodeW(out node, id, 0) != 0) return false;
+    StringBuilder name = new StringBuilder(400);
+    return CM_Request_Device_EjectW(node, out veto, name, name.Capacity, 0) == 0 && veto == 0;
+  }
+}
+'@
+$found = @{}
+foreach ($disk in @(Get-CimInstance Win32_DiskDrive)) {
+  $up = [OndahDevices]::Parent($disk.PNPDeviceID)
+  if ($up -notlike 'USB\*') { continue }
+  $volumes = @()
+  foreach ($part in @(Get-CimAssociatedInstance -InputObject $disk -ResultClassName Win32_DiskPartition)) {
+    foreach ($v in @(Get-CimAssociatedInstance -InputObject $part -ResultClassName Win32_LogicalDisk)) { if ($v) { $volumes += @{ letter = [string]$v.DeviceID; label = [string]$v.VolumeName } } }
+  }
+  if (-not $volumes.Count) { continue }
+  # A Windows that runs from this very drive can't be taken out.
+  if (@($volumes | Where-Object { $_.letter -eq $env:SystemDrive }).Count) { continue }
+  # Two cards in one reader come out together, so they are one thing.
+  if (-not $found.ContainsKey($up)) { $found[$up] = @{ id = $up; model = [string]$disk.Model; size = 0; volumes = @() } }
+  $found[$up].size += [double]$disk.Size
+  $found[$up].volumes += $volumes
+}
+$out = $env:ONDAH_EJECT
+if ($out) {
+  if (-not $found.ContainsKey($out)) { '{"gone":true}'; exit 0 }
+  # Windows often says no the first time, while it is still finishing.
+  for ($i = 0; $i -lt 4; $i++) { if ([OndahDevices]::Eject($out)) { '{"out":true}'; exit 0 }; Start-Sleep -Milliseconds 500 }
+  '{"out":false}'
+} else { ConvertTo-Json -Compress -Depth 5 @{ drives = @($found.Values) } }
+`;
+function named({ id, model, size, volumes }) {
+  const letters2 = volumes.map((v) => v.letter).join(" ");
+  const maker = model.replace(/\bUSB Device\b/i, "").replace(/\s+/g, " ").trim();
+  const big = size >= 1e12 ? `${Math.round(size / 1e11) / 10} TB` : size >= 1e9 ? `${Math.round(size / 1e9)} GB` : "";
+  return { id, name: volumes.map((v) => v.label.trim()).find(Boolean) || maker || "Drive", about: [letters2, big].filter(Boolean).join(", ") };
+}
+var Drives = class {
+  #known = "";
+  #last = [];
+  #asking = null;
+  constructor({ there = process.platform === "win32", run: run3 = powershell, look = letters } = {}) {
+    Object.assign(this, { there, run: run3, look });
+  }
+  /** Windows is only asked in full when a drive came or went, because that takes a second. */
+  async list() {
+    if (!this.there) return [];
+    return this.#asking ??= this.#list().finally(() => {
+      this.#asking = null;
+    });
+  }
+  async #list() {
+    const now = await this.look();
+    if (now === this.#known) return this.#last;
+    const all = (await this.run("")).drives ?? [];
+    this.#known = now;
+    return this.#last = all.map(named);
+  }
+  /** "out", "used" while something still has it open, or "gone". */
+  async eject(id) {
+    const before = this.#last;
+    this.#known = "?";
+    const said = await this.run(id);
+    if (!said.out && !said.gone) return "used";
+    this.#last = before.filter((d) => d.id !== id);
+    return said.out ? "out" : "gone";
+  }
+};
+async function letters() {
+  const all = await Promise.all([..."DEFGHIJKLMNOPQRSTUVWXYZ"].map((l) => Promise.race([
+    fs10.stat(`${l}:\\`).then((s) => `${l}${s.dev}`, () => ""),
+    new Promise((r) => {
+      setTimeout(r, 1500, "").unref();
+    })
+  ])));
+  return all.join(" ").trim();
+}
+function powershell(eject) {
+  const at = path10.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  return ask(at, eject);
+}
+function ask(program, eject) {
+  return new Promise((ok, no) => {
+    execFile3(program, ["-NoProfile", "-NonInteractive", "-Command", SCRIPT], { windowsHide: true, timeout: 3e4, env: { ...process.env, ONDAH_EJECT: eject } }, (e, out) => {
+      try {
+        if (e) throw e;
+        ok(JSON.parse(out.trim().split("\n").at(-1)));
+      } catch {
+        no(new Error("Windows didn't answer about the drives."));
+      }
+    });
+  });
+}
+
 // helper/src/server.mjs
 var OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 var LIMIT = 2e5;
-function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), guesses = new Guesses(path10.join(folder(), "suggested.json"), fs10), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
+function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), drives = new Drives(), guesses = new Guesses(path11.join(folder(), "suggested.json"), fs11), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
 } }, stop = () => {
 } } = {}) {
   let vault = null;
@@ -10370,7 +10487,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
   let search = null;
   const finder = () => {
     notes();
-    return search ??= new Search(path10.resolve(settings2.all.notes));
+    return search ??= new Search(path11.resolve(settings2.all.notes));
   };
   const saved = /* @__PURE__ */ new Map();
   const answers = {
@@ -10446,6 +10563,13 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       await tasks.check();
       return {};
     },
+    async "GET /devices"() {
+      return { drives: await drives.list() };
+    },
+    async "POST /devices"({ eject }) {
+      if (typeof eject !== "string" || !(await drives.list()).some((d) => d.id === eject)) return { how: "gone" };
+      return { how: await drives.eject(eject) };
+    },
     async "GET /study"() {
       return study2.shown;
     },
@@ -10476,7 +10600,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
     async "POST /open"({ rel }) {
       if (typeof rel !== "string" || !await finder().has(rel)) throw new Problem("That file is no longer there.");
       try {
-        await programs.open(path10.join(path10.resolve(settings2.all.notes), rel));
+        await programs.open(path11.join(path11.resolve(settings2.all.notes), rel));
       } catch {
         throw new Problem("That couldn't be opened.");
       }
@@ -10602,11 +10726,11 @@ function eventLink(t, today) {
 var import_cardSync = __toESM(require_cardSync(), 1);
 var import_client = __toESM(require_client(), 1);
 var import_keys = __toESM(require_keys(), 1);
-import fs11 from "node:fs";
-import path11 from "node:path";
+import fs12 from "node:fs";
+import path12 from "node:path";
 import os4 from "node:os";
 import crypto4 from "node:crypto";
-import { execFile as execFile3 } from "node:child_process";
+import { execFile as execFile4 } from "node:child_process";
 var EVERY2 = 6e4;
 var SOON2 = 700;
 function readCode(text) {
@@ -10628,10 +10752,10 @@ function readCode(text) {
 var lock = {
   async run(how, text) {
     if (process.platform !== "win32") return text;
-    const ps = path11.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const ps = path12.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     const script = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::${how}($b,$null,'CurrentUser'))`;
     return new Promise((ok, no) => {
-      const p = execFile3(ps, ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 3e4 }, (e, out) => e ? no(new Error("Windows couldn't lock the code.")) : ok(out.trim()));
+      const p = execFile4(ps, ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 3e4 }, (e, out) => e ? no(new Error("Windows couldn't lock the code.")) : ok(out.trim()));
       p.stdin.end(text);
     });
   },
@@ -10642,18 +10766,18 @@ var lock = {
     return Buffer.from(await this.run("Unprotect", sealed), "base64").toString();
   }
 };
-function kulaState(home = process.env.APPDATA || path11.join(os4.homedir(), ".config")) {
+function kulaState(home = process.env.APPDATA || path12.join(os4.homedir(), ".config")) {
   for (const name2 of ["Kula", "chrome_like_offline_pdf_editor_with_ocr"]) {
-    const file = path11.join(home, name2, "cloud-vault", "card-sync.json");
+    const file = path12.join(home, name2, "cloud-vault", "card-sync.json");
     try {
-      return { state: JSON.parse(fs11.readFileSync(file, "utf8")), at: Math.round(fs11.statSync(file).mtimeMs) };
+      return { state: JSON.parse(fs12.readFileSync(file, "utf8")), at: Math.round(fs12.statSync(file).mtimeMs) };
     } catch {
     }
   }
   return null;
 }
 var same = (a, b) => {
-  const n = (p) => path11.resolve(p).replace(/[\\/]+$/, "");
+  const n = (p) => path12.resolve(p).replace(/[\\/]+$/, "");
   return process.platform === "win32" ? n(a).toLowerCase() === n(b).toLowerCase() : n(a) === n(b);
 };
 function problem(e) {
@@ -10673,8 +10797,8 @@ function mend(before, state) {
   }
 }
 var Sync = class {
-  #file = path11.join(folder(), "sync.json");
-  #state = path11.join(folder(), "sync-state.json");
+  #file = path12.join(folder(), "sync.json");
+  #state = path12.join(folder(), "sync-state.json");
   #code = null;
   #busy = null;
   #next = null;
@@ -10689,12 +10813,12 @@ var Sync = class {
     Object.assign(this, { settings: settings2, client, locker, kula: kula2 });
   }
   get #root() {
-    return this.settings.all.notes ? path11.resolve(this.settings.all.notes) : "";
+    return this.settings.all.notes ? path12.resolve(this.settings.all.notes) : "";
   }
   async load() {
     let saved;
     try {
-      saved = JSON.parse(fs11.readFileSync(this.#file, "utf8"));
+      saved = JSON.parse(fs12.readFileSync(this.#file, "utf8"));
     } catch {
       return this;
     }
@@ -10733,7 +10857,7 @@ var Sync = class {
     const old = import_cardSync.default.loadState(this.#state), k = kula2?.state;
     const known2 = k?.root ? { mine: k.mine ?? {}, seen: k.seen ?? {}, ledger: k.ledger ?? {} } : { mine: {}, seen: {}, ledger: {} };
     import_cardSync.default.saveState(this.#state, { ...known2, v: 2, uuid: old.uuid ?? crypto4.randomUUID(), slot: -1, uploaded: {}, shaCache: {}, root: this.#root });
-    fs11.writeFileSync(this.#file, JSON.stringify({ code: sealed }), { mode: 384 });
+    fs12.writeFileSync(this.#file, JSON.stringify({ code: sealed }), { mode: 384 });
     this.#code = code;
     this.#ok = 0;
     this.#error = "";
@@ -10746,7 +10870,7 @@ var Sync = class {
     this.#code = null;
     this.#error = "";
     this.#ok = 0;
-    fs11.rmSync(this.#file, { force: true });
+    fs12.rmSync(this.#file, { force: true });
   }
   #start() {
     this.#stopped = false;
@@ -10770,7 +10894,7 @@ var Sync = class {
   #watch() {
     for (const r of import_cardSync.default.ROOTS) {
       try {
-        const w = fs11.watch(path11.join(this.#root, r), { recursive: true }, (_, f) => {
+        const w = fs12.watch(path12.join(this.#root, r), { recursive: true }, (_, f) => {
           if (!f || import_cardSync.default.inScope(`${r}/${String(f).replaceAll("\\", "/")}`)) this.soon();
         });
         w.on("error", () => {
@@ -10811,7 +10935,7 @@ var Sync = class {
         });
       }) };
       try {
-        if (!fs11.existsSync(root)) throw new Error("Stopping: your notes folder can't be found.");
+        if (!fs12.existsSync(root)) throw new Error("Stopping: your notes folder can't be found.");
         if (state.root && !same(state.root, root)) Object.assign(state, { mine: {}, seen: {}, ledger: {}, shaCache: {} });
         state.root = root;
         before = { mine: { ...state.mine }, seen: { ...state.seen } };
@@ -10819,8 +10943,8 @@ var Sync = class {
         this.#ok = Date.now();
         this.#error = "";
         try {
-          const s = JSON.parse(fs11.readFileSync(this.#file, "utf8"));
-          if (this.#ok - (s.ok ?? 0) > 10 * 6e4) fs11.writeFileSync(this.#file, JSON.stringify({ ...s, ok: this.#ok }), { mode: 384 });
+          const s = JSON.parse(fs12.readFileSync(this.#file, "utf8"));
+          if (this.#ok - (s.ok ?? 0) > 10 * 6e4) fs12.writeFileSync(this.#file, JSON.stringify({ ...s, ok: this.#ok }), { mode: 384 });
         } catch {
         }
       } catch (e) {
@@ -10841,14 +10965,14 @@ var Sync = class {
 };
 
 // helper/src/main.mjs
-var here = path12.dirname(fileURLToPath(import.meta.url));
+var here = path13.dirname(fileURLToPath(import.meta.url));
 var settings = await new Settings().load();
 function findNotes() {
   const synced = kulaState()?.state?.root;
-  if (synced && fs12.existsSync(synced)) return synced;
-  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs12.existsSync(path12.join(dir, f))).length >= 2;
+  if (synced && fs13.existsSync(synced)) return synced;
+  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs13.existsSync(path13.join(dir, f))).length >= 2;
   try {
-    const list = JSON.parse(fs12.readFileSync(path12.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
+    const list = JSON.parse(fs13.readFileSync(path13.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
     const found2 = Object.values(list.vaults ?? {}).map((v) => v.path).filter((p) => p && isOurs(p));
     return found2.length === 1 ? found2[0] : "";
   } catch {
@@ -10858,11 +10982,11 @@ function findNotes() {
 if (process.argv[2] === "--setup") {
   const given = process.argv[3] ?? "";
   const notes = given || settings.all.notes || findNotes();
-  if (notes && !(fs12.existsSync(notes) && fs12.statSync(notes).isDirectory())) {
+  if (notes && !(fs13.existsSync(notes) && fs13.statSync(notes).isDirectory())) {
     console.error(`There is no folder at ${notes}`);
     process.exit(2);
   }
-  if (notes) await settings.change({ notes: path12.resolve(notes) });
+  if (notes) await settings.change({ notes: path13.resolve(notes) });
   console.log(JSON.stringify({ key: settings.all.key, port: settings.all.port, notes: settings.all.notes }));
   process.exit(notes ? 0 : 3);
 }
@@ -10881,9 +11005,9 @@ if (process.argv[2] === "--unblock") {
 }
 var blocker = new Blocker();
 var study = await new Study(settings, blocker).load();
-var claude = new Claude({ folder: path12.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
+var claude = new Claude({ folder: path13.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
 var sync = await new Sync(settings).load();
-var page = (name2) => fs12.readFileSync(path12.join(here, "pages", `${name2}.html`), "utf8");
+var page = (name2) => fs13.readFileSync(path13.join(here, "pages", `${name2}.html`), "utf8");
 var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);

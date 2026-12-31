@@ -2,6 +2,7 @@
 import { h, kept } from "./tools.js";
 import { click, dockApps } from "./dock-apps.js";
 import { peek } from "./peek.js";
+import { more } from "./more.js";
 import { messages } from "./messages-view.js";
 
 const OPEN_AFTER = 220, CLOSE_AFTER = 320, PEEK_FIRST = 260, PEEK_NEXT = 110;
@@ -26,16 +27,32 @@ export function edge(root, place) {
   const battery = h("span", { class: "now" });
   const batteryRow = row("Battery", battery);
   const quiet = h("button", { onclick: () => place.quiet(s.mode === "All") });
-  const waiting = h("button", { onclick: () => { mail.fresh(); setMail(true); } });
-  const mail = messages({ open: place.openNote, clear: place.clearNotes, back: () => setMail(false), all: go("@seelen/notifications") });
-  const setMail = (on) => { const had = panel.contains(document.activeElement); panel.classList.toggle("reading", on); if (had) (on ? mail.root.querySelector("button") : waiting).focus(); };
+  const waiting = h("button", { onclick: () => { mail.fresh(); setView("mail"); } });
+  const mail = messages({ open: place.openNote, clear: place.clearNotes, back: () => setView(""), all: go("@seelen/notifications") });
+  const rest = more(place, { back: () => setView(""), leave: () => setPanel(false), popup: (id) => go(id)() });
+  const moreButton = h("button", { onclick: () => { rest.fresh(); setView("more"); } }, "More");
+  const setView = (name) => {
+    const had = panel.contains(document.activeElement), from = rest.root.hidden ? waiting : moreButton;
+    panel.classList.toggle("reading", Boolean(name)); mail.root.hidden = name !== "mail"; rest.root.hidden = name !== "more";
+    if (had) (name ? (name === "mail" ? mail : rest).root.querySelector("button") : from).focus();
+  };
+  const plugged = h("div", { class: "row", hidden: true });
+  function drawPlugged() {
+    const { drives, busy, said } = rest.state, one = drives[0];
+    plugged.hidden = !one && !said.words;
+    plugged.replaceChildren(h("span", {}, "Drive"), said.words && (said.ok || said.id === one?.id) ? h("span", { class: `told${said.ok ? "" : " bad"}`, role: "status", title: said.words }, said.ok ? "Safe to unplug" : "Still in use")
+      : h("span", { class: "what", title: one?.about }, drives.length > 1 ? `${drives.length} connected` : one?.name ?? ""),
+      drives.length > 1 ? h("button", { onclick: () => moreButton.click() }, "Show") : one && h("button", { disabled: Boolean(busy), onclick: () => rest.eject(one) }, busy ? "Ejecting" : "Eject"));
+  }
+  rest.changed = drawPlugged;
+  async function drives() { const all = await place.drives().catch(() => null); if (all) { rest.set({ drives: all }); drawPlugged(); } }
   const hide = h("button", { onclick: () => { bare = !bare; kept.set("edge-bare", bare); draw(); } });
   const panel = h("section", { class: "panel", "aria-label": "Time, battery, Wi-Fi and sound", inert: true },
     h("button", { class: "time", "aria-label": "Calendar", onclick: go("@seelen/calendar-popup") }, time), day,
-    batteryRow, row("Wi-Fi", wifi), row("Bluetooth", blue), h("div", { class: "row" }, mute, sound), lightRow,
+    batteryRow, row("Wi-Fi", wifi), row("Bluetooth", blue), h("div", { class: "row" }, mute, sound), lightRow, plugged,
     row("Messages", h("span", { class: "two" }, quiet, waiting)),
-    h("div", { class: "ends" }, h("button", { onclick: () => { setPanel(false); place.note(); } }, "Sticky note"), h("button", { onclick: go("@seelen/system-tray") }, "Hidden apps"),
-      h("button", { onclick: () => { setPanel(false); place.sleep(); } }, "Sleep"), h("button", { onclick: go("@seelen/power-menu") }, "Turn off"), hide), mail.root);
+    h("div", { class: "ends" }, h("button", { onclick: () => { setPanel(false); place.note(); } }, "Sticky note"), h("button", { onclick: go("@seelen/system-tray") }, "Hidden apps"), moreButton,
+      h("button", { onclick: () => { setPanel(false); place.sleep(); } }, "Sleep"), h("button", { onclick: go("@seelen/power-menu") }, "Turn off"), hide), mail.root, rest.root);
 
   /* ---- The dock ---- */
   const line = h("button", { class: "line", "aria-label": "Show your apps", tabindex: "-1", onclick: () => setDock(!dockUp) }, h("i"));
@@ -91,7 +108,7 @@ export function edge(root, place) {
     clearTimeout(timers.panel); timers.panel = 0;
     if (on === panelUp) return;
     panelUp = on;
-    if (on) { setDock(false); tick(); setMail(false); mail.again(); draw(); timers.tick = setInterval(tick, 1000); } else { clearInterval(timers.tick); if (byKeys) { byKeys = false; place.typing(false); } }
+    if (on) { setDock(false); tick(); setView(""); rest.fresh(); drawPlugged(); drives(); mail.again(); draw(); timers.tick = setInterval(tick, 1000); } else { clearInterval(timers.tick); if (byKeys) { byKeys = false; place.typing(false); } }
     root.classList.toggle("spread", on);
     panel.inert = !on;
     drop.setAttribute("aria-expanded", String(on));
@@ -144,7 +161,7 @@ export function edge(root, place) {
   draw(); tick();
   return {
     mouse,
-    set(next) { s = { ...s, ...next }; if (next.notes) mail.set(next.notes); if (s.full) { setPanel(false); setDock(false); } draw(); },
+    set(next) { s = { ...s, ...next }; if (next.notes) mail.set(next.notes); if (next.rest) rest.set(next.rest); if (s.full) { setPanel(false); setDock(false); } draw(); },
     /** From its shortcut, so the keyboard goes along. */
     async keys() { if (panelUp) return setPanel(false); if (s.full) return; byKeys = true; setPanel(true); await place.typing(true); panel.querySelector("button")?.focus(); },
   };

@@ -226,6 +226,12 @@ export async function alongTheBottom(start) {
     home: () => say(SeelenCommand.ShowDesktop), find: () => poke("find"), note: () => poke("notes"), sleep: () => say(SeelenCommand.Suspend),
     popup(id) { const gap = Math.round(12 * (on.scaleFactor ?? on.scale_factor ?? 1)); return say(SeelenCommand.TriggerWidget, { payload: { id, monitorId: null, desiredPosition: { x: on.rect.right - gap, y: on.rect.bottom - gap }, alignX: "End", alignY: "End" } }); },
     quiet: (yes) => say(SeelenCommand.SetNotificationsMode, { mode: yes ? "PriorityOnly" : "All" }),
+    start: (program) => say(SeelenCommand.Run, { program, args: null, workingDir: null, elevated: false }),
+    /** Windows' own list of what can be taken out, for anything that isn't a drive. */
+    hardware: () => say(SeelenCommand.Run, { program: "rundll32.exe", args: "shell32.dll,Control_RunDLL hotplug.dll", workingDir: null, elevated: false }),
+    drives: async () => (await ask("GET", "/devices")).drives, eject: async (id) => (await ask("POST", "/devices", { eject: id })).how,
+    unpair: (id) => say(SeelenCommand.DisconnectBluetoothDevice, { id }), radio: (kind, enabled) => say(SeelenCommand.SetRadioState, { kind, enabled }), hotspot: (enabled) => say(SeelenCommand.SetNetworkHotspotState, { enabled }),
+    async useDevice(id) { for (const role of ["multimedia", "console"]) await say(SeelenCommand.MediaSetDefaultDevice, { id, role }); }, muteDevice: (deviceId) => say(SeelenCommand.MediaToggleMute, { deviceId, sessionId: null }),
     /** Opens the app at that message. Windows then takes the message away. */
     openNote: (n) => done(SeelenCommand.ActivateNotification, { id: n.id, umid: n.appUmid, args: n.content["@launch"] ?? "", activationType: n.content["@activationType"], inputData: {} }),
     async clearNotes(ids) { const all = await Promise.all(ids.map((id) => done(SeelenCommand.NotificationsClose, { id }))); return all.every(Boolean); },
@@ -264,8 +270,8 @@ export async function alongTheBottom(start) {
   const isFull = () => { const top = windows.filter((w) => w.monitor === on.id && !w.isIconic).sort((a, b) => b.lastForegroundAt - a.lastForegroundAt)[0]; return Boolean(top?.isFullscreen); };
   const own = () => { const m = monitors.find((x) => x.id === on.id); return m?.brightness ?? null; };
   const adapters = (all) => { const it = all.find((a) => a.isDefault); return { cable: Boolean(it) && it.type !== "IEEE80211" && it.status !== "Down" && it.isPhysical !== false }; };
-  const radios = (all) => ({ wifi: all.find((r) => r.kind === "WiFi")?.isEnabled ?? null, radio: all.find((r) => r.kind === "Bluetooth")?.isEnabled ?? null });
-  const sound = ([, outs]) => { output = outs.find((o) => o.isDefaultMultimedia) ?? null; return { output }; };
+  const radios = (all) => ({ wifi: all.find((r) => r.kind === "WiFi")?.isEnabled ?? null, radio: all.find((r) => r.kind === "Bluetooth")?.isEnabled ?? null, rest: { radios: all } });
+  const sound = ([ins, outs]) => { output = outs.find((o) => o.isDefaultMultimedia) ?? null; return { output, rest: { ins, outs } }; };
   const study = (desk) => { const m = desk.monitors[on.id], here = m?.workspaces.flat().find((w) => w.id === (m.active_workspace ?? m.activeWorkspace)); return { only: here?.name === "Study" ? new Set(here.windows) : null }; };
   const opened = (all) => { windows = all; return { windows, full: isFull() }; };
   let desk = null;
@@ -281,7 +287,8 @@ export async function alongTheBottom(start) {
     [SeelenCommand.GetNetworkAdapters, SeelenEvent.NetworkAdapters, adapters],
     [SeelenCommand.GetNetworkInternetConnection, SeelenEvent.NetworkInternetConnection, (online) => ({ online })],
     [SeelenCommand.GetRadios, SeelenEvent.RadiosChanged, radios],
-    [SeelenCommand.GetBluetoothDevices, SeelenEvent.BluetoothDevicesChanged, (all) => ({ headset: all.filter((d) => d.connected).map((d) => d.name)[0] ?? "" })],
+    [SeelenCommand.GetBluetoothDevices, SeelenEvent.BluetoothDevicesChanged, (all) => ({ headset: all.filter((d) => d.connected).map((d) => d.name)[0] ?? "", rest: { blue: all.filter((d) => d.connected) } })],
+    [SeelenCommand.GetNetworkHotspot, SeelenEvent.NetworkHotspotChanged, (spot) => ({ rest: { spot } })],
     [SeelenCommand.GetNotificationsMode, SeelenEvent.NotificationsModeChanged, (mode) => ({ mode })],
     [SeelenCommand.GetNotifications, SeelenEvent.Notifications, (notes) => ({ notes })],
   ];
