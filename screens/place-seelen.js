@@ -27,6 +27,8 @@ const reach = {
   toSpace: (id) => invoke(SeelenCommand.SwitchWorkspace, { workspaceId: id }),
   close: (id) => invoke(SeelenCommand.WegCloseApp, { id }),
   showHome: () => invoke(SeelenCommand.ShowDesktop),
+  /** Home, with one of its views open. */
+  async homeAt(view) { await invoke(SeelenCommand.ShowDesktop); await invoke(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/home", customArgs: { view } } }); },
   quit: () => invoke(SeelenCommand.AppExit),
   memo: (text) => invoke(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/memo", customArgs: { text } } }),
   /** Goes to the space called AI, made the first time, and opens T3 Code there. */
@@ -52,9 +54,9 @@ const reach = {
 /** Home fills the main screen, behind every window. */
 export async function onDesktop(start) {
   // First of all, so nothing that goes wrong with the window can keep Home empty.
-  const screen = start({ poke });
+  const screen = start({ poke, apps: async () => (await reach.open()).apps, toApp: reach.toApp });
   const widget = Widget.self;
-  widget.onTrigger(() => screen.load());
+  widget.onTrigger(({ customArgs } = {}) => { screen.load(); if (customArgs?.view) screen.go(customArgs.view); });
   await widget.init({ saveAndRestoreLastRect: false });
   const fill = async (all) => { const m = primary(all); if (m) await widget.setPosition(m.rect); };
   await fill(await invoke(SeelenCommand.SystemGetMonitors));
@@ -225,7 +227,9 @@ export async function alongTheBottom(start) {
     dark: (session) => invoke(SeelenCommand.ClearWindowPreviews, { session }).catch(() => {}),
     run: ({ item }) => say(SeelenCommand.Run, item.relaunch ? { program: item.relaunch.command, args: item.relaunch.args, workingDir: item.relaunch.workingDir, elevated: false }
       : { program: item.umid ? `shell:AppsFolder\\${item.umid}` : item.path, args: null, workingDir: null, elevated: false }),
-    home: () => say(SeelenCommand.ShowDesktop), find: () => poke("find"), note: () => poke("notes"), sleep: () => say(SeelenCommand.Suspend),
+    home: () => say(SeelenCommand.ShowDesktop),
+    settings: () => { say(SeelenCommand.ShowDesktop); say(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/home", customArgs: { view: "settings" } } }); },
+    find: () => poke("find"), note: () => poke("notes"), sleep: () => say(SeelenCommand.Suspend),
     popup(id) { const gap = Math.round(12 * (on.scaleFactor ?? on.scale_factor ?? 1)); return say(SeelenCommand.TriggerWidget, { payload: { id, monitorId: null, desiredPosition: { x: on.rect.right - gap, y: on.rect.bottom - gap }, alignX: "End", alignY: "End" } }); },
     media: (what, id) => say({ back: SeelenCommand.MediaPrev, toggle: SeelenCommand.MediaTogglePlayPause, next: SeelenCommand.MediaNext }[what], { id }),
     quiet: (yes) => say(SeelenCommand.SetNotificationsMode, { mode: yes ? "PriorityOnly" : "All" }),

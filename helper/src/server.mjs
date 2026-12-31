@@ -47,6 +47,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     for (const g of groups) for (const p of g.pages) { const t = openTab(p.url, tabs, mine); p.open = Boolean(t); if (t) { used.add(t.id); if (t.own) p.title = t.title; } p.closed = Boolean(only && !within(p.host, only)); }
     return { groups, tabs: tabs.filter((t) => !used.has(t.id) && !/^(?:127\.0\.0\.1|.*localhost)$/.test(new URL(t.url).hostname)).map((t) => ({ title: t.title, url: t.url, host: new URL(t.url).hostname.replace(/^www\./, "") })).slice(0, 100) };
   }
+  const listed = (look) => ({ pages: look.groups.flatMap((g) => g.pages.map((p) => ({ name: p.name, url: p.url, host: p.host, group: g.name, title: p.title ?? "", closed: Boolean(p.closed) }))).map((p, at) => ({ ...p, at })) });
   async function sorted(at, want) {
     if (at !== "/__ondah/pages") throw new Problem("Ondah doesn't know that.", 404);
     if (want.do === "open") {
@@ -171,8 +172,11 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       return chrome.ask(want, state);
     },
     async "GET /chrome"() { return { there: chrome.there, folder: path.join(folder(), "chrome") }; },
-    async "GET /pages"() { return { pages: (await lookAtPages()).groups.flatMap((g) => g.pages.map((p) => ({ name: p.name, url: p.url, host: p.host, group: g.name, title: p.title ?? "" }))).map((p, at) => ({ ...p, at })) }; },
-    async "POST /pages"({ open }) { await sorted("/__ondah/pages", { do: "open", url: open }); return {}; },
+    async "GET /pages"() { return listed(await lookAtPages()); },
+    async "POST /pages"({ open, add }) {
+      if (add !== undefined) return listed(await sorted("/__ondah/pages", { do: "add", url: String(add), group: "Everyday" }));
+      await sorted("/__ondah/pages", { do: "open", url: open }); return {};
+    },
     async "POST /tabs"({ go }) { if (!(await chrome.go(go))) throw new Problem("Chrome didn't answer. The tab may be closed."); return {}; },
 
     async "GET /speed"() { return speed.shown; },

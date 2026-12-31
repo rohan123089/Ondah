@@ -1,5 +1,13 @@
 # What's new
 
+## 0.22.0
+
+- **A calmer Home.** One thing to do and one Start button. Plan, Today, Pages, Apps and Memo are along the bottom, and each opens on the right.
+- **Memo:** one click and you can write.
+- **Apps:** everything installed, A to Z, to scroll through or search.
+- Done, Not this one and how long you study are under Plan. Your sites are under Pages. Inbox and To read are under Memo.
+- Settings are under More in the corner, as **Ondah settings**.
+
 ## 0.21.0
 
 - How long you study is beside **Start** now. Click it to pick another length or type your own.

@@ -447,6 +447,10 @@ function more(place, { back, leave, popup, speed }) {
         s.radios.length > 0 && toggle("Airplane mode", airplane(), fly),
         s.spot && toggle("Mobile hotspot", s.spot.state === "On", () => place.hotspot(s.spot.state !== "On")),
         mic && toggle("Microphone off", mic.muted, () => place.muteDevice(mic.id)),
+        h("button", { onclick: () => {
+          leave();
+          place.settings();
+        } }, "Ondah settings"),
         h("button", { onclick: speed }, "App speed"),
         h("button", { onclick: () => popup("@seelen/media-popup") }, "App volumes"),
         h("button", { onclick: () => popup("@seelen/keyboard-selector") }, "Keyboard language")
@@ -6814,6 +6818,10 @@ async function alongTheBottom(start) {
     }),
     run: ({ item }) => say(SeelenCommand.Run, item.relaunch ? { program: item.relaunch.command, args: item.relaunch.args, workingDir: item.relaunch.workingDir, elevated: false } : { program: item.umid ? `shell:AppsFolder\\${item.umid}` : item.path, args: null, workingDir: null, elevated: false }),
     home: () => say(SeelenCommand.ShowDesktop),
+    settings: () => {
+      say(SeelenCommand.ShowDesktop);
+      say(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/home", customArgs: { view: "settings" } } });
+    },
     find: () => poke("find"),
     note: () => poke("notes"),
     sleep: () => say(SeelenCommand.Suspend),

@@ -124,12 +124,15 @@ assert.ok(home.asked("plugin:window|show").length, "Home is shown");
 assert.deepEqual(home.asked("set_self_position")[0][1].rect, monitors[0].rect, "Home fills the screen");
 assert.equal(home.asked("plugin:window|set_focusable")[0][1].value, true, "Home can be typed in");
 await home.p.screenshot({ path: path.join(out, "seelen-home.png") });
-await home.p.getByRole("button", { name: "Hypertension lecture and notes" }).click();
+await home.p.getByRole("button", { name: "Plan today" }).click(); await home.p.getByRole("button", { name: "Hypertension lecture and notes" }).click();
 await home.p.getByRole("button", { name: "Set today" }).click();
 await home.p.getByRole("heading", { name: "Hypertension lecture and notes" }).waitFor();
 assert.equal(fs.readdirSync(path.join(dir, "Todo/Plan")).length, 1);
 await home.p.waitForTimeout(400);
 await home.p.screenshot({ path: path.join(out, "seelen-home-plan.png") });
+// Every installed app, by letter. The corner and Find can open a view of Home too.
+await home.p.evaluate(() => window.fire("widget::triggered", { id: "@ondah/home", customArgs: { view: "apps" } })); await home.p.locator(".apps").getByRole("button", { name: "Spotify" }).waitFor(); assert.equal(await home.p.locator(".apps").getByText("Uninstall Thing").count(), 0); await home.p.waitForTimeout(400); await home.p.screenshot({ path: path.join(out, "seelen-home-apps.png") });
+await home.p.getByLabel("Find an app").fill("calc"); await home.p.keyboard.press("Enter"); await home.p.waitForTimeout(200); assert.equal(home.asked("open_file").at(-1)[1].path, "shell:AppsFolder\\Calc!App"); await home.p.evaluate(() => window.fire("widget::triggered", { id: "@ondah/home", customArgs: { view: "settings" } })); await home.p.getByRole("heading", { name: "Settings" }).waitFor(); await home.p.keyboard.press("Escape"); await home.p.keyboard.press("Escape"); await home.p.waitForTimeout(400);
 
 const memo = await open("@ondah/memo");
 await memo.p.waitForTimeout(800);

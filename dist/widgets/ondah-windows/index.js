@@ -5906,6 +5906,11 @@ var reach = {
   toSpace: (id) => invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: id }),
   close: (id) => invoke2(SeelenCommand.WegCloseApp, { id }),
   showHome: () => invoke2(SeelenCommand.ShowDesktop),
+  /** Home, with one of its views open. */
+  async homeAt(view) {
+    await invoke2(SeelenCommand.ShowDesktop);
+    await invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/home", customArgs: { view } } });
+  },
   quit: () => invoke2(SeelenCommand.AppExit),
   memo: (text) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/memo", customArgs: { text } } }),
   /** Goes to the space called AI, made the first time, and opens T3 Code there. */

@@ -45,7 +45,7 @@ Two extras are still by hand: the [thin dark bar on every window](docs/title-bar
 `chrome://extensions` turn on **Developer mode**, choose **Load unpacked**, pick `chrome-theme`).
 
 The first start asks what to call you, what you work toward, which sites you use, where your calendar is, and light or dark. Everything can be
-skipped, and changed later with **Change** on Home. Light or dark is Windows' own setting.
+skipped, and changed later in **Ondah settings**, under More in the corner. Light or dark is Windows' own setting.
 
 Day and night follow the Windows light and dark setting.
 
@@ -87,7 +87,7 @@ There is no bar on top, and nothing takes room from your windows.
   first in the day's plan, **Something else** lets you write your own. It asks once a day and stays quiet at night and during events.
 - **Inbox:** correct the words of a new memo and pick its place. Under **Sorted this week** you can move a memo, bring it back or
   delete it. **Undo** takes back the last step, and never overwrites something your phone changed since.
-- **Your sites:** press **Change** beside them to add, rename, reorder or remove one.
+- **Your sites:** open **Pages**, then **Change sites**, to add, rename, reorder or remove one.
 - **Your calendar:** in the same place, paste a calendar's private link. Ondah only reads from it.
 - **Memo:** press Ctrl+Alt+Space anywhere, type, press Enter. If another app already uses that
   shortcut, change one of them. One clear thing is saved at once. Anything else is shown first, so
@@ -97,7 +97,7 @@ There is no bar on top, and nothing takes room from your windows.
 
 ## To read and Find
 
-- **To read**, beside the Inbox on Home, is the same list as on your phone. A link opens as only its words, and stays in `Saved/` for
+- **To read**, under **Memo** beside the Inbox, is the same list as on your phone. A link opens as only its words, and stays in `Saved/` for
   reading without internet. If a site doesn't give its page, it says so and offers the original. Videos and posts open on their own page.
 - Only pages on your list are fetched, with no account or cookies, and never an address on your own network.
 - **Find** also does sums (`15% of 84`, Enter copies the answer), offers "call mum tomorrow at 5pm" as a to-do, knows first letters
@@ -106,7 +106,7 @@ There is no bar on top, and nothing takes room from your windows.
 ## Your own apps
 
 A folder in your notes with an HTML page and a `space.md`, as in Kula, is an app here too. Understory is one. Type its name in
-Find, or press **Open Understory** on Home while you study. Under **Change** you pick which app goes with studying.
+Find, or press **Open Understory** on Home while you study. In **Ondah settings** you pick which app goes with studying.
 
 - It opens in a window of its own, also when Kula is closed. It can read and change files in its own folder only.
 - How a file was before its first change of the day stays for two weeks in `%APPDATA%\Ondah\apps-before`. Kula's History doesn't see these changes.
@@ -151,7 +151,7 @@ Keep, your to-dos, the Inbox, To read, your day plan and Claude's answers stay t
 Kula on the phone and in calm ports. It goes through Kula's own encrypted online copy.
 
 Kula does this only while it is open. So that it also works with Kula closed, connect Ondah once: in Kula,
-Settings, **Pair phone or another computer**, **Copy pairing text**. Then on Home press **Change** and paste
+Settings, **Pair phone or another computer**, **Copy pairing text**. Then open **Ondah settings** (More, in the corner) and paste
 it under **Your phone**. Treat that code like a password. Windows locks it to your sign-in.
 
 - **How fast:** the laptop sends a change within a second or two, and looks for changes from the phone
@@ -172,7 +172,7 @@ a space called Study on every screen and lets only messages from your Windows pr
 Done ticks the task in your plan. Leave takes ten seconds, so you can change your mind. Afterwards
 the space and messages from before come back.
 
-To also close other websites, press **Change** on Home, mark the sites you need with **Study**, and add Ondah to
+To also close other websites, open **Pages** on Home, then **Change sites**, mark the sites you need with **Study**, and add Ondah to
 Chrome with the steps shown there. It also works in Edge and Brave. Then:
 
 - Only your study sites, and signing in with Google or Microsoft, open while the clock runs. Without a marked site, nothing is closed.
@@ -190,7 +190,7 @@ When you take Ondah off, remove the extension in `chrome://extensions` too.
 
 ## Pages
 
-**Pages** on Home starts empty. Paste an address, or choose **Add from open tabs**, and give the page any name. Make groups, and drag pages
+**Pages** on Home starts empty. **Name and sort** opens it in a window of its own. Paste an address, or choose **Add from open tabs**, and give the page any name. Make groups, and drag pages
 between them (Alt and the arrow keys do the same). A click opens the page in a window of its own, signed in as in Chrome; with the
 extension, a page that is already open comes forward instead. The group called **Study** also says what stays open while you study.
 

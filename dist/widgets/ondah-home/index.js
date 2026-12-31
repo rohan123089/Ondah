@@ -686,25 +686,27 @@ var nextDay = (iso) => {
   return localDay(d);
 };
 function home(root, { poke: poke2 = () => {
+}, apps = null, toApp = () => {
 } } = {}) {
   let data = kept.get("today", null);
   if (data && data.today !== localDay(/* @__PURE__ */ new Date())) data = { ...data, plan: [], events: [], exam: null, today: localDay(/* @__PURE__ */ new Date()), day: localDay(/* @__PURE__ */ new Date()) };
   let seen = kept.get("seen", 0);
   let off = Boolean(data);
-  let picking = false;
   let planning = null;
   let studyAt = Date.now();
-  let shownNow = "", shownDay = "", shownSites = "";
+  let shownNow = "", shownSide = "";
+  let view = "", pages = kept.get("pages", []);
   const now = h("main", { class: "now" });
-  const day = h("aside", { class: "day", "aria-label": "Today" });
-  const sites = h("nav", { class: "sites", "aria-label": "Your sites" });
-  const wait = h("button", { class: "wait inbox", hidden: true, onclick: () => openInbox() });
-  const apart = h("button", { class: "quiet apart", hidden: true, onclick: () => openSettings("phone") });
-  const jobs = h("button", { class: "wait jobs", hidden: true, onclick: () => openJobs() });
-  const reads = h("button", { class: "wait still", onclick: () => readerSheet({ show, head, root, close }) }, "To read");
-  const memo = memoBox({ onSaved: () => load() });
-  const panel = h("div", { class: "panel", role: "dialog", "aria-modal": "true" });
-  const page = h("div", {}, h("div", { class: "home" }, now, day, sites, h("footer", { class: "foot" }, memo.el, apart, jobs, reads, wait)), h("div", { class: "veil", onclick: close }), panel);
+  const DOORS = [["plan", "Plan"], ["today", "Today"], ["pages", "Pages"], ...apps ? [["apps", "Apps"]] : [], ["memo", "Memo"]];
+  const doors = h("nav", { class: "doors", "aria-label": "Home", style: `--rest:${DOORS.length - 1}` }, DOORS.map(([key, name]) => h("button", { "data-door": key, "aria-expanded": "false", onclick: () => view === key && page.classList.contains("open") ? close() : go(key) }, h("span", {}, name), h("b", {}))));
+  const wait = h("button", { class: "wait inbox", onclick: () => from("memo", openInbox) });
+  const apart = h("button", { class: "wait apart", hidden: true, onclick: () => openSettings("phone") });
+  const jobs = h("button", { class: "wait jobs", hidden: true, onclick: () => from("memo", openJobs) });
+  const reads = h("button", { class: "wait", onclick: () => from("memo", () => readerSheet({ show, head, root, close })) }, "To read");
+  const memo = memoBox({ hint: "Write down a thought", onSaved: () => load() });
+  const memoView = h("div", { class: "memo-view" }, memo.el, h("div", { class: "rows" }, wait, jobs, reads, apart));
+  const panel = h("aside", { class: "panel", "aria-label": "Opened from below" });
+  const page = h("div", {}, h("div", { class: "home" }, now, doors), panel);
   root.replaceChildren(page);
   async function load() {
     try {
@@ -717,6 +719,13 @@ function home(root, { poke: poke2 = () => {
       off = e.message;
     }
     draw();
+    try {
+      pages = (await ask("GET", "/pages")).pages;
+      kept.set("pages", pages);
+      drawDoors();
+      drawSide();
+    } catch {
+    }
   }
   let saving = false;
   async function save(dayIso, items, was) {
@@ -751,7 +760,7 @@ function home(root, { poke: poke2 = () => {
       now.querySelector(".welcome input")?.focus();
     },
     done: () => {
-      page.querySelector(".home").classList.remove("new");
+      page.classList.remove("new");
       load();
     }
   });
@@ -765,79 +774,39 @@ function home(root, { poke: poke2 = () => {
   const open = () => data.plan.filter(isOpen);
   const ownName = (i) => SLOTS.some(([s]) => s === i.slot) ? "" : i.slot;
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name, isNew() && first.key, data?.settings?.studyMinutes, picking]);
-    page.querySelector(".home").classList.toggle("new", isNew());
-    if (!force && (view === shownNow || now.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) return;
-    shownNow = view;
-    const parts = isNew() ? first.parts() : [h("p", { class: "hello" }, hello())];
+    const view2 = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name, isNew() && first.key, data?.settings?.studyMinutes]);
+    page.classList.toggle("new", isNew());
+    if (isNew()) close();
+    if (!force && (view2 === shownNow || now.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) return;
+    shownNow = view2;
+    const parts = isNew() ? first.parts() : data?.plan.length || data?.study?.on ? [] : [h("p", { class: "hello" }, hello())];
     if (isNew()) {
     } else if (!data) parts.push(h("h1", { class: "long" }, off || "One moment"));
     else if (data.study?.on) parts.push(...studying());
-    else if (planning) parts.push(...planner());
     else if (!data.plan.length && data.guess && !off) parts.push(...suggested());
-    else if (!data.plan.length) {
-      planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true };
-      parts.push(...planner());
-    } else parts.push(...current());
+    else if (!data.plan.length) parts.push(h("h1", {}, "What comes first today?"), h("div", { class: "acts" }, h("button", { class: "go", onclick: () => startPlanning(data.day) }, "Plan today")));
+    else parts.push(...current());
     if (off && data) parts.push(h("p", { class: "off", role: "status" }, `${off === true ? "Your notes can't be reached right now." : off} This is from ${clockOf(new Date(seen))}. Memos still work and go through later.`));
     const change = () => now.replaceChildren(...parts);
     if (now.childElementCount) ease(change);
     else change();
   }
   function current() {
-    const [first2, ...rest] = open();
-    const evening = (/* @__PURE__ */ new Date()).getHours() >= 20;
-    const plan = h("button", { class: "quiet more", onclick: () => startPlanning(evening ? nextDay(data.today) : data.day) }, evening ? "Plan tomorrow" : "Change the plan");
-    if (!first2) return [h("h1", {}, "That's everything for today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: () => startPlanning(data.day) }, "Add one more"), evening && h("button", { class: "go", onclick: () => startPlanning(nextDay(data.today)) }, "Plan tomorrow"))];
-    const done = h("button", { onclick: () => finish(first2) }, "Done");
-    const minutes = data.settings.studyMinutes, length = h("button", { class: "quiet length", "aria-expanded": String(picking), title: "Change how long", onclick: () => {
-      picking = !picking;
-      drawNow(true);
-      now.querySelector(picking ? ".lengths [aria-pressed=true], .lengths input" : ".length")?.focus();
-    } }, `${minutes} min`);
-    const choose = async (n) => {
-      try {
-        data = { ...data, settings: (await ask("PUT", "/settings", { studyMinutes: n })).settings };
-        kept.set("today", data);
-        picking = false;
-        drawNow(true);
-        now.querySelector(".length")?.focus();
-      } catch (e) {
-        note(e.message);
-      }
-    };
-    const other = h("input", { type: "number", min: 5, max: 180, "aria-label": "Another number of minutes", placeholder: "Other", value: MINUTES.includes(minutes) ? "" : minutes });
-    const lengths = picking && h("form", { class: "lengths", onsubmit: (e) => {
-      e.preventDefault();
-      if (other.value) choose(other.value);
-    }, onkeydown: (e) => {
-      if (e.key === "Escape") length.click();
-    } }, MINUTES.map((n) => h("button", { type: "button", class: "pick", "aria-pressed": String(n === minutes), onclick: () => choose(n) }, `${n} min`)), other, h("button", { class: "plain" }, "Set"));
-    const start = h("button", { class: "go", onclick: (e) => {
-      e.target.disabled = true;
-      study("start", first2.text);
-    } }, "Start");
+    const [first2] = open(), evening = (/* @__PURE__ */ new Date()).getHours() >= 20;
+    if (!first2) return [h("h1", {}, "That's everything for today."), h("div", { class: "acts" }, evening ? h("button", { class: "go", onclick: () => startPlanning(nextDay(data.today)) }, "Plan tomorrow") : h("button", { class: "plain", onclick: () => startPlanning(data.day) }, "Add one more"))];
     return [
       h("h1", { class: first2.text.length > 46 ? "long" : "" }, first2.text),
-      h(
-        "div",
-        { class: "acts" },
-        start,
-        length,
-        done,
-        rest.length > 0 && h("button", { class: "quiet", onclick: () => later(first2) }, "Not this one")
-      ),
-      lengths,
-      rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, ownName(i) || (n ? "Later" : "Then")), h("p", {}, i.text)))),
-      plan
-    ].filter(Boolean);
+      h("div", { class: "acts" }, h("button", { class: "go", onclick: (e) => {
+        e.target.disabled = true;
+        study("start", first2.text);
+      } }, `Start ${data.settings.studyMinutes} min`))
+    ];
   }
   function suggested() {
     const g = data.guess;
     const own = () => {
-      planning = { day: data.day, plan: [], ideas: data.ideas, lines: ["", "", ""], first: true };
       drawNow(true);
-      now.querySelector(".planner input")?.focus();
+      startPlanning(data.day);
     };
     if (g.rest) return [h("h1", { class: "long" }, "Nothing you have to do today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: own }, "Plan something anyway"))];
     const at = g.line.lastIndexOf(". ") + 1;
@@ -920,18 +889,18 @@ function home(root, { poke: poke2 = () => {
     if (await save(data.day, [...was.filter((i) => !isOpen(i)), ...left2], was)) draw();
   }
   async function startPlanning(which) {
-    let from = data;
+    let from2 = data;
     if (which !== data.day) {
       try {
-        from = await ask("GET", `/today?day=${which}`);
+        from2 = await ask("GET", `/today?day=${which}`);
       } catch (e) {
         return note(e.message);
       }
     }
-    const undone = from.plan.filter(isOpen);
-    planning = { day: which, plan: from.plan, ideas: from.ideas, lines: SLOTS.map((_, n) => undone[n]?.text ?? ""), names: SLOTS.map((_, n) => undone[n] && ownName(undone[n]) || ""), extra: undone.slice(3) };
-    drawNow(true);
-    now.querySelector(".planner input").focus();
+    const undone = from2.plan.filter(isOpen);
+    planning = { day: which, plan: from2.plan, ideas: from2.ideas, lines: SLOTS.map((_, n) => undone[n]?.text ?? ""), names: SLOTS.map((_, n) => undone[n] && ownName(undone[n]) || ""), extra: undone.slice(3) };
+    go("plan");
+    panel.querySelector(".planner input")?.focus();
   }
   function planner() {
     const p = planning;
@@ -949,14 +918,14 @@ function home(root, { poke: poke2 = () => {
         if (at < 0) return;
         p.lines[at] = inputs[at].value = i;
         ideas();
-        (inputs[p.lines.findIndex((l) => !l.trim())] ?? go).focus();
+        (inputs[p.lines.findIndex((l) => !l.trim())] ?? go2).focus();
       } }, i)));
       box.parentElement?.toggleAttribute("hidden", !left2.length);
     }
     inputs.forEach((i, n) => i.addEventListener("focus", () => {
       p.at = n;
     }));
-    const go = h("button", { type: "submit", class: "go" }, tomorrow ? "Set tomorrow" : "Set today");
+    const go2 = h("button", { type: "submit", class: "go" }, tomorrow ? "Set tomorrow" : "Set today");
     const suggested2 = h("div", { class: "ideas" }, h("p", {}, "From your to-dos"), box);
     const form = h(
       "form",
@@ -965,29 +934,60 @@ function home(root, { poke: poke2 = () => {
         const lines = p.lines.map((l, n) => ({ text: l.trim(), slot: p.names?.[n] })).filter((l) => l.text);
         if (!lines.length && !p.plan.length) return inputs[0].focus();
         const items = [...p.plan.filter((i) => !isOpen(i)), ...[...lines, ...(p.extra ?? []).map((i) => ({ text: i.text, slot: ownName(i) }))].map((i, n) => ({ text: i.text, slot: i.slot || SLOTS[Math.min(n, 2)][0], done: false }))];
-        go.disabled = true;
+        go2.disabled = true;
         const ok = await save(p.day, items, p.plan);
-        go.disabled = false;
+        go2.disabled = false;
         if (!ok) return;
         planning = null;
+        drawDoors();
         drawNow(true);
-        if (tomorrow) note("Tomorrow is set.");
+        drawSide(true);
+        if (tomorrow) panel.querySelector(".said-plan").textContent = "Tomorrow is set.";
       } },
       SLOTS.map(([, label], n) => h("label", {}, h("span", {}, p.names?.[n] || label), inputs[n])),
       suggested2,
-      h("div", { class: "acts" }, go, !p.first && h("button", { type: "button", class: "quiet", onclick: () => {
+      h("div", { class: "acts" }, go2, h("button", { type: "button", onclick: () => {
         planning = null;
-        drawNow(true);
+        if (open().length) drawSide(true);
+        else close();
       } }, "Cancel"))
     );
     ideas();
-    return [h("h1", { class: "long" }, tomorrow ? "What comes first tomorrow?" : p.first ? "What comes first today?" : "Today's plan"), form];
+    return [head(tomorrow ? "Tomorrow" : "Plan"), form];
   }
-  function drawDay() {
+  function planView() {
+    if (planning) return planner();
+    const all = open(), minutes = data.settings.studyMinutes, evening = (/* @__PURE__ */ new Date()).getHours() >= 20;
+    const choose = async (n) => {
+      try {
+        data = { ...data, settings: (await ask("PUT", "/settings", { studyMinutes: n })).settings };
+        kept.set("today", data);
+        drawNow(true);
+        drawSide(true);
+      } catch (e) {
+        failed(e.message);
+      }
+    };
+    const other = h("input", { type: "number", min: 5, max: 180, "aria-label": "Another number of minutes", placeholder: "Other", value: MINUTES.includes(minutes) ? "" : minutes });
+    return [
+      head("Plan"),
+      all.length ? h("ul", { class: "plan" }, all.map((i, n) => h(
+        "li",
+        {},
+        h("span", {}, ownName(i) || SLOTS[Math.min(n, 2)][1]),
+        h("p", {}, i.text),
+        h("div", { class: "row" }, h("button", { class: "plain", "aria-label": `Done: ${i.text}`, onclick: () => finish(i) }, "Done"), n === 0 && all.length > 1 && h("button", { class: "plain", onclick: () => later(i) }, "Not this one"))
+      ))) : h("p", { class: "none" }, data.plan.length ? "Everything is done." : "Nothing planned yet."),
+      h("p", { class: "said-plan", role: "status" }),
+      h("div", { class: "row wide" }, h("button", { class: all.length ? "plain" : "go", onclick: () => startPlanning(data.day) }, all.length ? "Edit plan" : "Plan today"), (evening || !all.length) && h("button", { class: "plain", onclick: () => startPlanning(nextDay(data.today)) }, "Plan tomorrow")),
+      h("section", {}, h("h3", {}, "How long to study"), h("form", { class: "lengths", onsubmit: (e) => {
+        e.preventDefault();
+        if (other.value) choose(other.value);
+      } }, MINUTES.map((n) => h("button", { type: "button", class: "choice", "aria-pressed": String(n === minutes), onclick: () => choose(n) }, `${n} min`)), other, h("button", { class: "plain" }, "Set")))
+    ];
+  }
+  function todayView() {
     const at = /* @__PURE__ */ new Date();
-    const view = JSON.stringify([data?.events, data?.exam, data?.problem, at.getHours(), at.getMinutes(), data?.settings?.calendars]);
-    if (!data || view === shownDay) return;
-    shownDay = view;
     const timed = data.events.filter((e) => !e.allDay);
     const line = [];
     const mark = h("li", { class: "clock" }, `Now, ${clockOf(at)}`);
@@ -998,33 +998,146 @@ function home(root, { poke: poke2 = () => {
         marked = true;
       }
       const over = e.to <= +at;
-      const mins = (e.to - e.from) / 6e4;
-      line.push(h("li", { class: `event${over ? " over" : ""}`, style: over ? null : `min-height:${Math.round(Math.min(Math.max(56, mins * 0.8), 112))}px` }, e.title, h("small", {}, over ? "Over" : `${timeOf(e.start)} to ${timeOf(e.end)}`)));
+      line.push(h("li", { class: `event${over ? " over" : ""}` }, h("span", {}, over ? "Over" : timeOf(e.start)), h("b", {}, e.title), !over && h("small", {}, `until ${timeOf(e.end)}`)));
     }
-    if (!marked) line.push(mark);
-    const all = data.events.filter((e) => e.allDay);
-    const none = !data.settings.calendars.length ? [h("p", { class: "none" }, "Your events can show here."), h("button", { class: "more", onclick: () => openSettings("calendar") }, "Add your calendar")] : [!data.events.length && h("p", { class: "none" }, "Nothing else today.")];
-    const exam = data.exam;
-    day.replaceChildren(...[
-      h("h2", {}, "Today"),
-      all.map((e) => h("p", {}, e.title)),
-      h("ol", {}, line),
-      none,
+    if (!marked && timed.length) line.push(mark);
+    const cals = data.settings.calendars.length, exam = data.exam;
+    return [
+      head("Today"),
+      exam && h("p", { class: "exam" }, h("b", {}, exam.days === 0 ? "Today" : exam.days === 1 ? "Tomorrow" : `${exam.days} days`), h("span", {}, `${exam.title}, ${dayOf(exam.day).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`)),
+      data.events.filter((e) => e.allDay).map((e) => h("p", { class: "all-day" }, e.title)),
+      h("ol", { class: "events" }, line),
+      !data.events.length && h("p", { class: "none" }, cals ? "Nothing else today." : "Your events can show here."),
       data.problem && h("p", { class: "none" }, data.problem),
-      exam && h("p", { class: "exam" }, h("b", {}, exam.days === 0 ? "Today" : exam.days === 1 ? "Tomorrow" : `${exam.days} days`), h("span", {}, `${exam.title}, ${dayOf(exam.day).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`))
-    ].flat(2).filter(Boolean));
+      h("div", { class: "row wide" }, h("button", { class: cals ? "plain" : "go", onclick: () => openSettings("calendar") }, cals ? "Change calendars" : "Add your calendar"))
+    ].flat();
   }
-  function drawSites() {
+  const outside = (url) => window.open(url, "_blank", "noopener");
+  function pagesView() {
+    const only = data?.study?.on && !data.study.paused, groups = /* @__PURE__ */ new Map(), known = new Set(pages.map((p) => p.url));
+    for (const p of pages) groups.set(p.group, [...groups.get(p.group) ?? [], { ...p, go: () => ask("POST", "/pages", { open: p.url }).catch((e) => failed(e.message)) }]);
+    const sites = (data?.settings.sites ?? []).filter((x) => !known.has(x.url)).map((x) => ({ ...x, host: x.url.replace(/^https?:\/\/(?:www\.)?/, "").replace(/\/.*$/, ""), closed: only && data.study.blocking && !x.study, go: () => outside(x.url) }));
+    if (sites.length) groups.set("Sites", [...groups.get("Sites") ?? [], ...sites]);
+    const url = h("input", { class: "field", placeholder: "Paste an address", "aria-label": "Address of a new page", autocomplete: "off", spellcheck: "false" });
+    return [
+      head("Pages"),
+      groups.size ? [...groups].map(([name, all]) => h("section", {}, h("h3", {}, name), h("div", { class: "rows" }, all.map((p) => h("button", { disabled: Boolean(p.closed), title: p.url, onclick: p.go }, h("b", {}, p.name), h("small", {}, p.closed ? "After studying" : p.host)))))) : h("p", { class: "none" }, "Nothing here yet."),
+      h("form", { class: "add", onsubmit: async (e) => {
+        e.preventDefault();
+        if (!url.value.trim()) return;
+        try {
+          pages = (await ask("POST", "/pages", { add: url.value })).pages;
+          kept.set("pages", pages);
+          drawDoors();
+          drawSide(true);
+          panel.querySelector(".add input").focus();
+        } catch (x) {
+          failed(x.message);
+        }
+      } }, url, h("button", { class: "plain" }, "Add")),
+      h("p", { class: "wrong", role: "status" }),
+      h("div", { class: "row wide" }, h("button", { class: "plain", onclick: () => ask("POST", "/apps", { start: "@pages" }).catch((e) => failed(e.message)) }, "Name and sort"), h("button", { class: "plain", onclick: () => openSettings("sites") }, "Change sites"))
+    ].flat();
+  }
+  let installed = [], mine = [], looking = "";
+  async function readApps() {
+    try {
+      const [all, own] = await Promise.all([apps(), ask("GET", "/apps").catch(() => ({ apps: [] }))]);
+      installed = all.sort((a, b) => a.name.localeCompare(b.name, void 0, { sensitivity: "base" }));
+      mine = own.apps.filter((a) => !a.inKula);
+      drawDoors();
+      fillApps();
+    } catch (e) {
+      failed(e.message ?? "The list of apps couldn't be read.");
+    }
+  }
+  const letter = (name) => {
+    const c = name.trim().normalize("NFD").charAt(0).toUpperCase();
+    return /[A-Z]/.test(c) ? c : "0 to 9";
+  };
+  const appList = h("div", { class: "apps" });
+  function fillApps() {
+    const q = looking.trim().toLowerCase(), fits = (a) => !q || a.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || a.name.toLowerCase().includes(q), groups = /* @__PURE__ */ new Map();
+    const own = mine.filter(fits);
+    if (own.length) groups.set("Yours", own.map((a) => [a, () => ask("POST", "/apps", { start: a.rel })]));
+    for (const a of installed.filter(fits)) {
+      const l = letter(a.name);
+      groups.set(l, [...groups.get(l) ?? [], [a, () => toApp(a)]]);
+    }
+    appList.replaceChildren(...groups.size ? [...groups].map(([l, all]) => h("section", {}, h("h3", {}, l), h("div", { class: "rows" }, all.map(([a, open_]) => h("button", { onclick: () => Promise.resolve(open_()).catch((e) => failed(e.message ?? "That app didn't open.")) }, h("b", {}, a.name)))))) : [h("p", { class: "none" }, installed.length ? "No app by that name." : "One moment")]);
+  }
+  function appsView() {
+    looking = "";
+    const find = h("input", { class: "field", placeholder: "Find an app", "aria-label": "Find an app", autocomplete: "off", spellcheck: "false", oninput: () => {
+      looking = find.value;
+      fillApps();
+    }, onkeydown: (e) => {
+      if (e.key === "Enter") appList.querySelector("button")?.click();
+    } });
+    fillApps();
+    readApps();
+    return [h("div", { class: "top" }, head("Apps"), find, h("p", { class: "wrong", role: "status" })), appList];
+  }
+  function nextUp() {
+    const e = data.events.find((x) => !x.allDay && x.to > Date.now()), { exam } = data;
+    if (e) return e.from <= Date.now() ? `Now, ${e.title}` : `${e.title}, ${timeOf(e.start).replace(/ [AP]M$/, "")}`;
+    if (exam) return exam.days === 0 ? exam.title : exam.days === 1 ? `Tomorrow, ${exam.title}` : `${exam.title}, ${exam.days} days`;
+    return data.settings.calendars.length ? "Nothing else" : "Add your calendar";
+  }
+  function drawDoors() {
     if (!data) return;
-    const all = data.settings.sites;
-    if (JSON.stringify(all) === shownSites) return;
-    shownSites = JSON.stringify(all);
-    sites.replaceChildren(
-      h("button", { onclick: () => ask("POST", "/apps", { start: "@pages" }).catch((e) => note(e.message)) }, "Pages"),
-      ...all.map((s) => h("button", { title: s.url, onclick: () => window.open(s.url, "_blank", "noopener") }, s.name)),
-      h("button", { class: "quiet", onclick: () => openSettings("sites") }, all.length ? "Change" : "Add the sites you open every day")
-    );
+    const n = open().length, names = [.../* @__PURE__ */ new Set([...pages.map((p) => p.name), ...data.settings.sites.map((x) => x.name)])], asks = (data.jobs ?? []).includes("needs-you");
+    const say = {
+      plan: n > 1 ? `${n - 1} more after this` : n ? "Nothing after this" : data.plan.length ? "All done" : "Not planned yet",
+      today: nextUp(),
+      pages: names.length ? names.slice(0, apps ? 2 : 3).join(", ") : "Add your pages",
+      apps: installed.length ? `${installed.length} installed` : "All of them",
+      memo: asks && !data.study?.on ? "Claude has a question" : data.waiting && !data.study?.on ? `${data.waiting} to sort` : "Write it down"
+    };
+    for (const b of doors.children) {
+      const key = b.dataset.door, here = view === key && page.classList.contains("open");
+      b.lastChild.textContent = say[key];
+      b.setAttribute("aria-expanded", String(here));
+    }
   }
+  function drawSide(force) {
+    if (!data || !page.classList.contains("open") || !["plan", "today", "pages"].includes(view) || back) return;
+    const at = /* @__PURE__ */ new Date(), now_ = JSON.stringify([view, planning?.day, data.plan, data.events, data.exam, data.problem, view === "today" && [at.getHours(), at.getMinutes()], view === "pages" && pages, data.settings, data.study?.on, data.study?.paused, data.study?.blocking]);
+    if (!force && (now_ === shownSide || planning || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) && panel.contains(document.activeElement))) return;
+    shownSide = now_;
+    const top = panel.scrollTop, held = panel.contains(document.activeElement) ? document.activeElement.textContent : "";
+    panel.replaceChildren(...{ plan: planView, today: todayView, pages: pagesView }[view]().filter(Boolean));
+    panel.scrollTop = top;
+    if (held) [...panel.querySelectorAll("button")].find((b) => b.textContent === held)?.focus();
+  }
+  function go(key) {
+    if (!data || isNew()) return;
+    if (key === "settings") return openSettings("sites");
+    if (key !== "plan") planning = null;
+    const fresh = () => {
+      view = key;
+      back = null;
+      shownSide = "";
+      page.classList.add("open");
+      if (key === "memo") panel.replaceChildren(head("Memo"), memoView);
+      else if (key === "apps") panel.replaceChildren(...appsView());
+      else drawSide(true);
+      panel.scrollTop = 0;
+      drawDoors();
+    };
+    fresh();
+    if (key === "memo") memo.start();
+    if (key === "apps") panel.querySelector("input").focus();
+  }
+  function from(key, act) {
+    back = key;
+    act();
+  }
+  const failed = (text) => {
+    const w = panel.querySelector(".wrong, .said-plan");
+    if (w) w.textContent = text;
+    else note(text);
+  };
   const DAY = 864e5;
   function drift(s) {
     if (!s) return "";
@@ -1035,28 +1148,35 @@ function home(root, { poke: poke2 = () => {
     apart.textContent = data?.study?.on ? "" : drift(data?.sync);
     apart.hidden = !apart.textContent;
     drawNow();
-    drawDay();
-    drawSites();
-    wait.hidden = !data;
+    drawDoors();
+    drawSide();
     wait.textContent = data?.waiting ? `${data.waiting} in your Inbox` : "Inbox";
-    wait.classList.toggle("still", !data?.waiting);
     const n = (s) => (data?.jobs ?? []).filter((x) => x === s).length;
     const asks = n("needs-you"), over = n("finished") + n("failed"), busy = n("working") + n("waiting");
     jobs.hidden = !(asks || over || busy);
     jobs.textContent = asks ? "Claude has a question" : over ? `${over} from Claude` : "Claude is working";
-    jobs.classList.toggle("still", !asks && !over);
   }
-  let before = null;
+  let back = null;
   function show(...inside) {
-    if (!page.classList.contains("open")) before = document.activeElement;
     panel.replaceChildren(...inside);
     page.classList.add("open");
+    panel.scrollTop = 0;
+    drawDoors();
   }
   function close() {
+    if (!page.classList.contains("open")) return;
+    const had = view;
     page.classList.remove("open");
-    before?.focus?.();
+    view = "";
+    back = null;
+    planning = null;
+    drawDoors();
+    if (panel.contains(document.activeElement)) doors.querySelector(`[data-door="${had}"]`)?.focus({ preventScroll: true });
   }
-  const head = (title) => h("div", { class: "head" }, h("h2", {}, title), h("button", { onclick: close }, "Close"));
+  const head = (title) => {
+    const to = back;
+    return h("div", { class: "head" }, h("h2", {}, title), to ? h("button", { class: "plain", onclick: () => go(to) }, "Back") : h("button", { class: "plain", onclick: close }, "Close"));
+  };
   const openInbox = () => inboxSheet({ show, head, panel, changed: load, failed: note });
   let jobsOpen = 0;
   async function openJobs() {
@@ -1068,7 +1188,7 @@ function home(root, { poke: poke2 = () => {
     }
     const list = h("section", { class: "answers" });
     const wrong = h("p", { class: "wrong", role: "status" });
-    const mine = ++jobsOpen;
+    const mine2 = ++jobsOpen;
     let shown = "";
     const drafts = /* @__PURE__ */ new Map();
     async function act(e, what, rel, words2) {
@@ -1122,7 +1242,7 @@ function home(root, { poke: poke2 = () => {
     show(head("Claude"), wrong, list);
     panel.querySelector("button").focus();
     const timer = setInterval(async () => {
-      if (mine !== jobsOpen || !page.classList.contains("open") || !list.isConnected) return clearInterval(timer);
+      if (mine2 !== jobsOpen || !page.classList.contains("open") || !list.isConnected) return clearInterval(timer);
       if (document.visibilityState !== "visible" || !got.tasks.some((t) => ["waiting", "working"].includes(t.status))) return;
       try {
         got = await ask("GET", "/tasks");
@@ -1132,6 +1252,8 @@ function home(root, { poke: poke2 = () => {
     }, 4e3);
   }
   function openSettings(where) {
+    if (!data) return;
+    back = view && !back ? view : back;
     let list = data.settings.sites.map((s) => ({ ...s }));
     const wrong = {};
     const say = (at, text) => {
@@ -1193,17 +1315,17 @@ function home(root, { poke: poke2 = () => {
     }
     fillSites();
     const forStudy = h("div", {});
-    async function fillApps() {
-      const { apps } = await ask("GET", "/apps").catch(() => ({ apps: [] }));
-      const can = apps.filter((a) => !a.inKula), now2 = data.app?.rel ?? "none";
+    async function fillApps2() {
+      const { apps: apps2 } = await ask("GET", "/apps").catch(() => ({ apps: [] }));
+      const can = apps2.filter((a) => !a.inKula), now2 = data.app?.rel ?? "none";
       if (can.length) forStudy.replaceChildren(h("p", {}, "Opens beside you while you study"), h("div", { class: "row" }, [...can, { rel: "none", name: "Nothing" }].map((a) => h("button", { class: "allow", "aria-pressed": String(a.rel === now2), onclick: async () => {
         if (await put("sites", { studyApp: a.rel })) {
           await load();
-          fillApps();
+          fillApps2();
         }
       } }, a.name))));
     }
-    fillApps();
+    fillApps2();
     const inChrome = h("div", {});
     async function fillChrome() {
       const { there, folder } = await ask("GET", "/chrome").catch(() => ({}));
@@ -1308,7 +1430,7 @@ function home(root, { poke: poke2 = () => {
     }
     fillPhone();
     show(
-      head("Change Home"),
+      head("Settings"),
       h(
         "section",
         { id: "sites" },
@@ -1345,8 +1467,9 @@ function home(root, { poke: poke2 = () => {
   }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (page.classList.contains("open")) close();
-      else if (memo.checking) memo.back();
+      if (view === "memo" && !back && memo.checking) memo.back();
+      else if (back && page.classList.contains("open")) go(back);
+      else close();
     }
   });
   document.addEventListener("visibilitychange", () => {
@@ -1358,7 +1481,8 @@ function home(root, { poke: poke2 = () => {
   }, 6e4);
   if (data) draw();
   load();
-  return { load };
+  if (apps) readApps();
+  return { load, go };
 }
 
 // node_modules/@tauri-apps/api/external/tslib/tslib.es6.js
@@ -7037,10 +7161,57 @@ var Settings = class {
 // screens/place-seelen.js
 var primary = (all) => all.find((m) => m.is_primary ?? m.isPrimary) ?? all[0];
 var poke = (name) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: `@ondah/${name}` } }).catch(console.error);
+var settingsOf = () => invoke2(SeelenCommand.StateGetSettings);
+var WM = "@seelen/window-manager";
+var reach = {
+  async open() {
+    const [windows, items, settings] = await Promise.all([invoke2(SeelenCommand.GetUserAppWindows), invoke2(SeelenCommand.GetStartMenuItems), settingsOf()]);
+    const apps = /* @__PURE__ */ new Map();
+    for (const i of items) {
+      const name = i.display_name ?? i.displayName;
+      if (name && !apps.has(name) && !/^uninstall\b/i.test(name)) apps.set(name, { name, path: i.umid ? `shell:AppsFolder\\${i.umid}` : i.path });
+    }
+    return { windows: [...windows].sort((a, b) => b.lastForegroundAt - a.lastForegroundAt), apps: [...apps.values()], tidy: Boolean(settings.byWidget?.[WM]?.enabled) };
+  },
+  toWindow: (id) => invoke2(SeelenCommand.WegToggleWindowState, { id, wasFocused: false }),
+  toApp: (app) => invoke2(SeelenCommand.OpenFile, { path: app.path }),
+  toSite: (url) => void window.open(url, "_blank", "noopener"),
+  toSpace: (id) => invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: id }),
+  close: (id) => invoke2(SeelenCommand.WegCloseApp, { id }),
+  showHome: () => invoke2(SeelenCommand.ShowDesktop),
+  /** Home, with one of its views open. */
+  async homeAt(view) {
+    await invoke2(SeelenCommand.ShowDesktop);
+    await invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/home", customArgs: { view } } });
+  },
+  quit: () => invoke2(SeelenCommand.AppExit),
+  memo: (text) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/memo", customArgs: { text } } }),
+  /** Goes to the space called AI, made the first time, and opens T3 Code there. */
+  async ai(app, open) {
+    const [desk, monitors2] = await Promise.all([spaces(), invoke2(SeelenCommand.SystemGetMonitors)]);
+    const there = desk.flatMap((m) => m.all).find((w) => w.name === "AI");
+    if (there) await invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: there.id });
+    else {
+      const made = await invoke2(SeelenCommand.CreateWorkspace, { monitorId: primary(monitors2).id });
+      await invoke2(SeelenCommand.RenameWorkspace, { workspaceId: made, name: "AI" });
+    }
+    if (open) await reach.toWindow(open.id);
+    else if (app) await reach.toApp(app);
+  },
+  /** Turns Seelen's own window manager on, and off again. */
+  async tidy() {
+    const settings = await settingsOf();
+    settings.byWidget[WM] = { ...settings.byWidget[WM], enabled: !settings.byWidget[WM]?.enabled };
+    await invoke2(SeelenCommand.StateWriteSettings, { settings });
+  }
+};
 async function onDesktop(start) {
-  const screen = start({ poke });
+  const screen = start({ poke, apps: async () => (await reach.open()).apps, toApp: reach.toApp });
   const widget = Widget.self;
-  widget.onTrigger(() => screen.load());
+  widget.onTrigger(({ customArgs } = {}) => {
+    screen.load();
+    if (customArgs?.view) screen.go(customArgs.view);
+  });
   await widget.init({ saveAndRestoreLastRect: false });
   const fill = async (all) => {
     const m = primary(all);
@@ -7052,6 +7223,7 @@ async function onDesktop(start) {
   subscribe(SeelenEvent.SystemMonitorsChanged, ({ payload }) => fill(payload)).catch(console.error);
 }
 var turn = Promise.resolve();
+var spaces = async () => Object.entries((await invoke2(SeelenCommand.StateGetVirtualDesktops)).monitors).map(([id, m]) => ({ id, active: m.active_workspace ?? m.activeWorkspace, all: m.workspaces.flat() }));
 
 // screens/home-main.js
 onDesktop((place) => home(document.getElementById("ondah"), place));

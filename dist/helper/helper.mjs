@@ -11415,6 +11415,7 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
     }
     return { groups, tabs: tabs.filter((t) => !used.has(t.id) && !/^(?:127\.0\.0\.1|.*localhost)$/.test(new URL(t.url).hostname)).map((t) => ({ title: t.title, url: t.url, host: new URL(t.url).hostname.replace(/^www\./, "") })).slice(0, 100) };
   }
+  const listed = (look) => ({ pages: look.groups.flatMap((g) => g.pages.map((p) => ({ name: p.name, url: p.url, host: p.host, group: g.name, title: p.title ?? "", closed: Boolean(p.closed) }))).map((p, at2) => ({ ...p, at: at2 })) });
   async function sorted(at2, want) {
     if (at2 !== "/__ondah/pages") throw new Problem("Ondah doesn't know that.", 404);
     if (want.do === "open") {
@@ -11549,9 +11550,10 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
       return { there: chrome.there, folder: path14.join(folder(), "chrome") };
     },
     async "GET /pages"() {
-      return { pages: (await lookAtPages()).groups.flatMap((g) => g.pages.map((p) => ({ name: p.name, url: p.url, host: p.host, group: g.name, title: p.title ?? "" }))).map((p, at2) => ({ ...p, at: at2 })) };
+      return listed(await lookAtPages());
     },
-    async "POST /pages"({ open }) {
+    async "POST /pages"({ open, add }) {
+      if (add !== void 0) return listed(await sorted("/__ondah/pages", { do: "add", url: String(add), group: "Everyday" }));
       await sorted("/__ondah/pages", { do: "open", url: open });
       return {};
     },
@@ -12036,7 +12038,7 @@ var Updates = class {
   #found = null;
   #login = "";
   #busy = "";
-  constructor({ here: here2 = true ? "0.21.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
+  constructor({ here: here2 = true ? "0.22.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
     Object.assign(this, { here: here2, at: at2, node, get, login, start, dir });
   }
   get #file() {
@@ -12192,7 +12194,7 @@ var speed = new Speed(settings);
 speed.load().catch((e) => console.error(e.message));
 var updates = new Updates();
 updates.tidy();
-var version = false ? "0.0.0" : "0.21.0";
+var version = false ? "0.0.0" : "0.22.0";
 await putExtension(path17.join(here, "chrome"), path17.join(folder(), "chrome"), { ...settings.all, version }).catch((e) => console.error(`The Chrome extension wasn't put in place: ${e.message}`));
 var page = (name2) => fs17.readFileSync(path17.join(here, "pages", `${name2}.html`), "utf8");
 var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes"), "/see/pages": page("pages") }, blocker, study, claude, sync, updates, speed, version, stop: () => process.exit(0) });

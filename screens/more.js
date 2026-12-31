@@ -72,7 +72,7 @@ export function more(place, { back, leave, popup, speed }) {
       pick(s.outs, "Sound comes from"), pick(s.ins, "Microphone"),
       h("h2", {}, "Switches"),
       h("div", { class: "grid" }, s.radios.length > 0 && toggle("Airplane mode", airplane(), fly), s.spot && toggle("Mobile hotspot", s.spot.state === "On", () => place.hotspot(s.spot.state !== "On")),
-        mic && toggle("Microphone off", mic.muted, () => place.muteDevice(mic.id)), h("button", { onclick: speed }, "App speed"), h("button", { onclick: () => popup("@seelen/media-popup") }, "App volumes"), h("button", { onclick: () => popup("@seelen/keyboard-selector") }, "Keyboard language")),
+        mic && toggle("Microphone off", mic.muted, () => place.muteDevice(mic.id)), h("button", { onclick: () => { leave(); place.settings(); } }, "Ondah settings"), h("button", { onclick: speed }, "App speed"), h("button", { onclick: () => popup("@seelen/media-popup") }, "App volumes"), h("button", { onclick: () => popup("@seelen/keyboard-selector") }, "Keyboard language")),
       h("h2", {}, "Opens in Windows"),
       h("div", { class: "grid" }, PAGES.map(([name, at]) => h("button", { onclick: () => { leave(); place.start(at); } }, name))),
       ondah()));

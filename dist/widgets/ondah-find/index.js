@@ -196,6 +196,7 @@ function finder(root, place) {
   const isAi = (name) => /^T3 Code\b/i.test(name);
   const actions = () => [
     ...studying ? [] : [{ name: "AI space", more: apps.some((a) => isAi(a.name)) ? "T3 Code, for longer work with Claude and others" : "Its own space. Install T3 Code to fill it", words: "ai space t3 code agents claude", go: () => place.ai(apps.find((a) => isAi(a.name)), windows.find((w) => isAi(w.appName) || isAi(w.title))) }],
+    ...place.homeAt ? [{ name: "All apps", more: "Everything installed, A to Z", words: "all apps installed programs list start menu", go: () => place.homeAt("apps") }] : [],
     { name: "All windows", more: "Every space at once", words: "all windows overview spaces", go: () => place.poke("windows") },
     { name: "Show Home", more: "Puts every window away, or brings them back", words: "show home desktop", go: () => place.showHome() },
     { name: tidy2 ? "Stop tidying windows" : "Tidy windows", more: tidy2 ? "They stay where they are" : "Side by side, until you turn it off", words: "tidy windows arrange stop", go: () => place.tidy() },
@@ -6081,6 +6082,11 @@ var reach = {
   toSpace: (id) => invoke2(SeelenCommand.SwitchWorkspace, { workspaceId: id }),
   close: (id) => invoke2(SeelenCommand.WegCloseApp, { id }),
   showHome: () => invoke2(SeelenCommand.ShowDesktop),
+  /** Home, with one of its views open. */
+  async homeAt(view) {
+    await invoke2(SeelenCommand.ShowDesktop);
+    await invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/home", customArgs: { view } } });
+  },
   quit: () => invoke2(SeelenCommand.AppExit),
   memo: (text) => invoke2(SeelenCommand.TriggerWidget, { payload: { id: "@ondah/memo", customArgs: { text } } }),
   /** Goes to the space called AI, made the first time, and opens T3 Code there. */
