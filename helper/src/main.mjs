@@ -12,6 +12,7 @@ import { serve } from "./server.mjs";
 import { Study } from "./study.mjs";
 import { kulaState, Sync } from "./sync.mjs";
 import { Blocker } from "./blocker.mjs";
+import { Updates } from "./updates.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const settings = await new Settings().load();
@@ -51,8 +52,10 @@ const blocker = new Blocker();
 const study = await new Study(settings, blocker).load();
 const claude = new Claude({ folder: path.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
 const sync = await new Sync(settings).load();
+const updates = new Updates();
+updates.tidy();
 const page = (name) => fs.readFileSync(path.join(here, "pages", `${name}.html`), "utf8");
-const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, stop: () => process.exit(0) });
+const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, updates, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);

@@ -27,8 +27,8 @@ fs.mkdirSync(path.join(dir, "Medical School"));
 fs.writeFileSync(path.join(dir, "Medical School/Hypertension.md"), "Two or more readings on two or more visits.\n");
 let stopped = false;
 const programs = { async open(f) { opened.push(path.basename(f)); }, async examMode() { return ["Windhawk"]; } };
-let plugged = [], ejects = [];
-const server = serve(settings, { blocker, pages, programs, drives: { list: async () => plugged, eject: async (id) => { const how = ejects.shift(); if (how === "out") plugged = plugged.filter((d) => d.id !== id); return how; } }, stop: () => { stopped = true; } });
+let plugged = [], ejects = [], up = { here: "0.13.0", ready: null, busy: "", last: { ok: true, version: "0.13.0" }, page: "https://github.com/x" };
+const server = serve(settings, { blocker, pages, programs, updates: { shown: async () => up, check: async () => (up = { ...up, ready: { version: "0.14.0", words: "- **Study** has Understory\n- Faster start" } }), apply: async () => (up = { ...up, busy: "placing" }) }, drives: { list: async () => plugged, eject: async (id) => { const how = ejects.shift(); if (how === "out") plugged = plugged.filter((d) => d.id !== id); return how; } }, stop: () => { stopped = true; } });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
 const loader = (await build({ entryPoints: [path.join(seelen, "src/ui/vanilla/third_party/index.ts")], bundle: true, write: false, outdir: "x", format: "esm" })).outputFiles;
@@ -356,7 +356,7 @@ for (const scheme of ["light", "dark"]) {
   await at(1420, 500, 1000); await e.p.getByText("2 connected").waitFor(); { const r = await e.p.getByRole("button", { name: "Show", exact: true }).boundingBox(); await at(r.x + 10, r.y + 10, 60); } await e.p.getByRole("button", { name: "Show", exact: true }).click(); await e.p.waitForTimeout(150);
   await e.p.screenshot({ path: path.join(out, `edge-more-${scheme}.png`) });
   const tap = async (name) => { const b = e.p.locator(".more").getByRole("button", { name, exact: true }).first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await at(r.x + r.width / 2, r.y + r.height / 2, 60); await b.click(); await e.p.waitForTimeout(150); };
-  await tap("Eject"); await e.p.getByText("Something still uses LECTURES. Close its files and try again.").waitFor(); await e.p.screenshot({ path: path.join(out, `edge-more-used-${scheme}.png`) }); await tap("Eject"); await e.p.getByText("You can unplug LECTURES now.").waitFor(); assert.equal(await e.p.locator(".thing").count(), 2);
+  await tap("Eject"); await e.p.getByText("Something still uses LECTURES. Close its files and try again.").waitFor(); await e.p.screenshot({ path: path.join(out, `edge-more-used-${scheme}.png`) }); await tap("Eject"); await e.p.getByText("You can unplug LECTURES now.").waitFor(); assert.equal(await e.p.locator("li.thing").count(), 2);
   await tap("Disconnect"); assert.deepEqual(e.asked("disconnect_bluetooth_device").at(-1)[1], { id: "h" });
   await tap("Headphones (FiiO EH11)"); assert.deepEqual(e.asked("media_set_default_device").map((c) => c[1]).slice(-2), [{ id: "hp", role: "multimedia" }, { id: "hp", role: "console" }]);
   await tap("Airplane mode"); assert.deepEqual(e.asked("set_radios_state").map((c) => c[1]).slice(-2), [{ kind: "WiFi", enabled: false }, { kind: "Bluetooth", enabled: false }]);
@@ -364,6 +364,9 @@ for (const scheme of ["light", "dark"]) {
   await tap("Airplane mode"); assert.deepEqual(e.asked("set_radios_state").at(-1)[1], { kind: "Bluetooth", enabled: true });
   await tap("Mobile hotspot"); assert.deepEqual(e.asked("set_network_hotspot_state")[0][1], { enabled: true }); await tap("Microphone off"); assert.equal(e.asked("media_toggle_mute").at(-1)[1].deviceId, "mic");
   await e.p.locator(".more .list").evaluate((x) => x.scrollTo(0, 9999)); await e.p.screenshot({ path: path.join(out, `edge-more-end-${scheme}.png`) });
+  up = { ...up, ready: null, busy: "" };
+  await tap("Check for updates"); await e.p.getByText("Version 0.14.0 is ready").waitFor(); await e.p.getByText("Study has Understory").waitFor(); await e.p.locator(".more .list").evaluate((x) => x.scrollTo(0, 9999)); await e.p.screenshot({ path: path.join(out, `edge-update-${scheme}.png`) });
+  await tap("Update"); await e.p.getByText("Updating. The screen goes plain").waitFor(); up = { ...up, busy: "", last: { ok: false, version: "0.14.0", words: "The version you had is back. The reason: a test." } }; await e.p.getByText("The last update didn't go on.").waitFor(); up = { ...up, ready: null, last: null };
   await tap("Night light"); assert.equal(e.asked("run").at(-1)[1].program, "ms-settings:nightlight"); await e.p.waitForTimeout(500); assert.equal(await e.p.locator(".spread").count(), 0); plugged = [];
   e.push("radio::changed", [{ kind: "WiFi", isEnabled: true }, { kind: "Bluetooth", isEnabled: true }]); await at(700, 100, 700);
   // From the keyboard, then away with Escape.

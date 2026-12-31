@@ -108,7 +108,7 @@ export function edge(root, place) {
     clearTimeout(timers.panel); timers.panel = 0;
     if (on === panelUp) return;
     panelUp = on;
-    if (on) { setDock(false); tick(); setView(""); rest.fresh(); drawPlugged(); drives(); mail.again(); draw(); timers.tick = setInterval(tick, 1000); } else { clearInterval(timers.tick); if (byKeys) { byKeys = false; place.typing(false); } }
+    if (on) { setDock(false); tick(); setView(""); rest.calm(); drawPlugged(); drives(); mail.again(); draw(); timers.tick = setInterval(tick, 1000); } else { clearInterval(timers.tick); if (byKeys) { byKeys = false; place.typing(false); } }
     root.classList.toggle("spread", on);
     panel.inert = !on;
     drop.setAttribute("aria-expanded", String(on));

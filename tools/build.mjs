@@ -9,7 +9,7 @@ const read = (...p) => fs.readFileSync(at(...p), "utf8");
 fs.rmSync(at("dist"), { recursive: true, force: true });
 fs.mkdirSync(at("dist/helper/pages"), { recursive: true });
 
-await build({ entryPoints: [at("helper/src/main.mjs")], outfile: at("dist/helper/helper.mjs"), bundle: true, platform: "node", format: "esm", target: "node20", banner: { js: 'import { createRequire as ondahRequire } from "node:module"; const require = ondahRequire(import.meta.url);' }, legalComments: "eof" });
+await build({ entryPoints: [at("helper/src/main.mjs")], outfile: at("dist/helper/helper.mjs"), bundle: true, platform: "node", format: "esm", target: "node20", define: { ONDAH_VERSION: JSON.stringify(read("setup/VERSION").trim()) }, banner: { js: 'import { createRequire as ondahRequire } from "node:module"; const require = ondahRequire(import.meta.url);' }, legalComments: "eof" });
 
 const fonts = read("theme/shared/_fonts.scss").replace(/^\/\/.*\n/, "");
 for (const name of ["home", "memo", "study", "notes", "find", "windows", "edge"]) {

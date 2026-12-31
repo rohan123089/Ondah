@@ -230,6 +230,7 @@ export async function alongTheBottom(start) {
     /** Windows' own list of what can be taken out, for anything that isn't a drive. */
     hardware: () => say(SeelenCommand.Run, { program: "rundll32.exe", args: "shell32.dll,Control_RunDLL hotplug.dll", workingDir: null, elevated: false }),
     drives: async () => (await ask("GET", "/devices")).drives, eject: async (id) => (await ask("POST", "/devices", { eject: id })).how,
+    update: (what) => (what === "look" ? ask("GET", "/update") : ask("POST", "/update", { do: what }, 180_000)),
     unpair: (id) => say(SeelenCommand.DisconnectBluetoothDevice, { id }), radio: (kind, enabled) => say(SeelenCommand.SetRadioState, { kind, enabled }), hotspot: (enabled) => say(SeelenCommand.SetNetworkHotspotState, { enabled }),
     async useDevice(id) { for (const role of ["multimedia", "console"]) await say(SeelenCommand.MediaSetDefaultDevice, { id, role }); }, muteDevice: (deviceId) => say(SeelenCommand.MediaToggleMute, { deviceId, sessionId: null }),
     /** Opens the app at that message. Windows then takes the message away. */

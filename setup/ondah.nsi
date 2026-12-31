@@ -40,7 +40,7 @@ VIAddVersionKey "LegalCopyright" "AGPL-3.0"
 !define MUI_WELCOMEPAGE_TEXT "Ondah gives you a new home screen, a quieter bar and one place for every thought.$\r$\n$\r$\nSetup copies your notes first, then adds everything and turns it on. If Seelen UI isn't here yet, Windows asks for permission once.$\r$\n$\r$\nIt takes a few minutes. Save your work: windows may move around.$\r$\n$\r$\nTo go back at any time, use the shortcut $\"Back to normal Windows$\"."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_HEADER_TEXT "What should come along?"
-!define MUI_PAGE_HEADER_SUBTEXT "Three free apps by others that Ondah works with. You can leave any out."
+!define MUI_PAGE_HEADER_SUBTEXT "Two free apps by others that Ondah works with. You can leave any out."
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_COMPONENTSPAGE_TEXT_TOP "Ondah itself always goes on. T3 Code is downloaded, so it needs the internet."
 !define MUI_COMPONENTSPAGE_TEXT_COMPLIST " "
@@ -51,7 +51,7 @@ VIAddVersionKey "LegalCopyright" "AGPL-3.0"
 !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT " "
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Ondah is on"
-!define MUI_FINISHPAGE_TEXT "The first time, Seelen UI asks whether Ondah's parts may do certain things. Choose Allow. Sites are only blocked while you study once Focuser's extension is in Chrome.$\r$\n$\r$\nCtrl + Alt + Space   say what's on your mind$\r$\nAlt + Space   find or open anything$\r$\nCtrl + Space   hold it to speak, once Handy has a voice$\r$\nCtrl + Win + W   see all your windows$\r$\n$\r$\nTo have your notes match your phone: on the home screen choose Change, then Your phone."
+!define MUI_FINISHPAGE_TEXT "The first time, Seelen UI asks whether Ondah's parts may do certain things. Choose Allow.$\r$\n$\r$\nCtrl + Alt + Space   say what's on your mind$\r$\nAlt + Space   find or open anything$\r$\nCtrl + Space   hold it to speak, once Handy has a voice$\r$\nCtrl + Win + W   see all your windows$\r$\n$\r$\nTo have your notes match your phone: on the home screen choose Change, then Your phone."
 !define MUI_FINISHPAGE_NOREBOOTSUPPORT
 !insertmacro MUI_PAGE_FINISH
 
@@ -157,9 +157,6 @@ Section "Ondah and Seelen UI"
   ${EndIf}
 SectionEnd
 
-Section "Focuser: blocks other websites while you study"
-  StrCpy $Extras "$Extrasfocuser,"
-SectionEnd
 Section "Handy: speak instead of type, without the internet"
   StrCpy $Extras "$Extrashandy,"
 SectionEnd
@@ -177,7 +174,6 @@ Section
   ${EndIf}
   ; Only needed once.
   Delete "$INSTDIR\seelen-setup.exe"
-  Delete "$INSTDIR\focuser-setup.exe"
   Delete "$INSTDIR\handy-setup.exe"
 SectionEnd
 
@@ -202,6 +198,7 @@ Section Uninstall
   RMDir /r "$INSTDIR\dist"
   RMDir /r "$INSTDIR\theme"
   RMDir /r "$INSTDIR\licenses"
+  RMDir /r "$INSTDIR\before-update"
   Delete "$INSTDIR\*.*"
   SetOutPath "$TEMP"
   RMDir "$INSTDIR"

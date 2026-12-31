@@ -11,6 +11,7 @@ export class Tasks {
     try { await this.notes().resumeTasks(TRIES); } catch (e) { return console.error(e.message); }
     this.kick();
   }
+  get busy() { return Boolean(this.#stop); }
   /** One at a time, oldest first. */
   kick() {
     if (this.#closed) return;

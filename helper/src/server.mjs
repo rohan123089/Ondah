@@ -19,7 +19,7 @@ import { Drives } from "./drives.mjs";
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -115,6 +115,15 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     async "POST /devices"({ eject }) {
       if (typeof eject !== "string" || !(await drives.list()).some((d) => d.id === eject)) return { how: "gone" };
       return { how: await drives.eject(eject) };
+    },
+
+    async "GET /update"() { return updates ? updates.shown() : { here: "", ready: null, busy: "", last: null }; },
+    async "POST /update"({ do: what }) {
+      if (!updates || !["check", "put"].includes(what)) throw new Problem("Ondah doesn't know that.", 400);
+      if (what === "check") return updates.check();
+      if (study.shown.on) throw new Problem("Finish studying first. The screen goes plain for a moment.");
+      if (tasks.busy) throw new Problem("Claude is still working on something. Update when it's done.");
+      return updates.apply();
     },
 
     async "GET /study"() { return study.shown; },

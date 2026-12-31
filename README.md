@@ -29,7 +29,7 @@ Seelen's own styles. None were taken on a real laptop yet.
 ## Put it on
 
 Open **Ondah-Setup.exe**. It has everything inside: Seelen UI, Ondah and the Node it runs on.
-Focuser, Handy and T3 Code are choices in Setup. T3 Code comes from the internet, the others are inside.
+Handy and T3 Code are choices in Setup. T3 Code comes from the internet, Handy is inside.
 
 1. Windows may say it protected your PC, because the file isn't signed. Choose **More info**, then **Run anyway**.
 2. Setup copies your `Inbox`, `Todo`, `Keep` and `Read` folders to `Ondah backup` in your user folder, installs
@@ -44,6 +44,13 @@ Two extras are still by hand: the [thin dark bar on every window](docs/title-bar
 `chrome://extensions` turn on **Developer mode**, choose **Load unpacked**, pick `chrome-theme`).
 
 Day and night follow the Windows light and dark setting.
+
+**To update:** open the ink drop, choose **More**, then **Check for updates** under **Ondah**. It gets the small update from the
+Releases page on GitHub, checks it, and puts it on in about a minute. If anything goes wrong, the version you had comes back.
+While this repository is private, it uses the GitHub login that git keeps on the laptop.
+
+**To put out a new version:** write what changed in `CHANGES.md`, raise `setup/VERSION`, run `npm run build`, and push to `main`.
+GitHub tests it, builds it and publishes it.
 
 To make the Setup file yourself, see `setup/build.sh`. From this folder without Setup, `install.ps1` still works.
 

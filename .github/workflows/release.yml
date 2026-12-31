@@ -1,0 +1,56 @@
+# Tests every change. When setup/VERSION names a version that isn't out yet, it also builds Setup and the small update and
+# puts both on the Releases page, which is where the Update button in Ondah looks.
+name: release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release-${{ github.ref }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - id: new
+        name: Is this version out already?
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(cat setup/VERSION)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V is out"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: The programs Setup carries, as their makers publish them
+        if: steps.new.outputs.go == 'yes'
+        run: |
+          mkdir programs && cd programs
+          curl -fsSL -o seelen.exe https://github.com/eythaann/Seelen-UI/releases/download/v2.9.0/Seelen.UI_2.9.0_x64-setup.exe
+          curl -fsSL -o handy.exe https://github.com/cjpais/Handy/releases/download/v0.10.3/Handy_0.10.3_x64-setup.exe
+          curl -fsSL -o node.exe https://nodejs.org/dist/v24.24.0/win-x64/node.exe
+      - name: Build
+        if: steps.new.outputs.go == 'yes'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+          mkdir out
+          bash setup/build.sh "$PWD/programs" "$PWD/out/Ondah-Setup.exe"
+          node tools/pack.mjs out/ondah.pack
+      - name: Publish
+        if: steps.new.outputs.go == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.new.outputs.version }}
+        run: |
+          awk -v v="## $V" '$0==v{on=1;next} /^## /{on=0} on' CHANGES.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGES.md says nothing about $V"; exit 1; }
+          gh release create "v$V" out/Ondah-Setup.exe out/ondah.pack --target "$GITHUB_SHA" --title "Ondah $V" --notes-file notes.md --latest

@@ -1,13 +1,15 @@
 # What Ondah Setup and its shortcuts do. Everything is under your own account; only installing Seelen UI asks Windows for permission.
-#   setup.ps1 -Do install [-Notes folder]     setup.ps1 -Do extras -Extras focuser,handy,t3     setup.ps1 -Do on | off | stop | uninstall [-Seelen]
+#   setup.ps1 -Do install [-Notes folder]     setup.ps1 -Do extras -Extras handy,t3     setup.ps1 -Do on | off | stop | uninstall [-Seelen]
+#   setup.ps1 -Do update -To <Setup's folder>     from the folder a new version was unpacked in; the helper starts this
 # Exit codes: 0 done, 3 the notes folder isn't known, 5 Seelen wasn't installed, 1 anything else.
-param([Parameter(Mandatory)][ValidateSet('install', 'extras', 'on', 'off', 'stop', 'uninstall')][string]$Do, [string]$Notes = '', [switch]$Seelen, [string]$Extras = '')
+param([Parameter(Mandatory)][ValidateSet('install', 'extras', 'on', 'off', 'stop', 'uninstall', 'update')][string]$Do, [string]$Notes = '', [switch]$Seelen, [string]$Extras = '', [string]$To = '')
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $node = Join-Path $here 'node.exe'
 $kept = Join-Path $env:APPDATA 'Ondah'
 $memory = Join-Path $kept 'seelen-before.json'
 $needs = [version]'2.8.13'
+$myKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Ondah'
 $uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Seelen UI'
 
 function Say($words) { [Console]::Out.WriteLine($words) }
@@ -102,30 +104,7 @@ function Copy-Notes($from) {
     if ($some) { Say "Copied your notes to $to" }
 }
 
-# The three apps by others. None of them stops Setup: each says how it went.
-function Add-Focuser {
-    $was = Find-Focuser
-    if (-not $was) {
-        Say 'Installing Focuser. Windows may ask for permission'
-        Start-Process (Join-Path $here 'focuser-setup.exe') -ArgumentList '/S', '/CURRENTUSER' -Wait
-    }
-    $cli = Find-Focuser
-    if (-not $cli) { throw 'it was not installed' }
-    # Before it runs for the first time, so it never closes a browser that has no extension.
-    & $node (Join-Path $here 'dist\helper\helper.mjs') '--spare-browsers'
-    if ($LASTEXITCODE) { throw 'its settings could not be changed, so it was not started' }
-    if (-not $was) {
-        Start-Process (Join-Path (Split-Path $cli) 'focuser-ui.exe') -ArgumentList '--autostart'
-        Start-Process 'https://chromewebstore.google.com/detail/jpnhbpbcmagoonmaleppldmcnaibkbmj'
-        Say 'Focuser is here. Add its extension on the page that opened in your browser'
-    } else { Say 'Focuser was already here' }
-}
-function Find-Focuser {
-    foreach ($dir in "$env:LOCALAPPDATA\Focuser", "$env:LOCALAPPDATA\Programs\Focuser", "$env:ProgramFiles\Focuser") {
-        $f = Join-Path $dir 'focuser-cli.exe'
-        if (Test-Path -LiteralPath $f) { return $f }
-    }
-}
+# The two apps by others. None of them stops Setup: each says how it went.
 function Add-Handy {
     foreach ($dir in "$env:LOCALAPPDATA\Handy", "$env:ProgramFiles\Handy") { if (Test-Path -LiteralPath (Join-Path $dir 'handy.exe')) { Say 'Handy was already here'; return } }
     Say 'Installing Handy'
@@ -146,17 +125,74 @@ function Add-T3 {
     Say 'T3 Code is here. Type AI space in Find to open it'
 }
 
+function Add-Ondah($notes) {
+    & (Join-Path $here 'install.ps1') -Notes $notes -Node $node -Quiet
+    if ($LASTEXITCODE) { throw 'Ondah could not be added.' }
+    Set-Switches 'on'
+}
+
+# Everything an update replaces. The programs Setup brought stay.
+$pieces = 'dist', 'theme', 'licenses', 'install.ps1', 'setup.ps1', 'switches.mjs', 'VERSION', 'LICENSE.txt', 'ondah.ico', 'back.ico'
+function Move-Pieces($from, $into, [switch]$Copy) {
+    New-Item $into -ItemType Directory -Force | Out-Null
+    foreach ($p in $pieces) {
+        $a = Join-Path $from $p; $b = Join-Path $into $p
+        if (-not (Test-Path -LiteralPath $a)) { continue }
+        if (Test-Path -LiteralPath $b) { Remove-Item -LiteralPath $b -Recurse -Force }
+        if ($Copy) { Copy-Item -LiteralPath $a -Destination $b -Recurse } else { Move-Item -LiteralPath $a -Destination $b }
+    }
+}
+function Write-Result($ok, $version, $words) {
+    New-Item $kept -ItemType Directory -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $kept 'update.json'), (ConvertTo-Json -Compress @{ ok = $ok; version = $version; words = $words }))
+}
+
+# Puts a new version in place of the old one. If anything goes wrong, the old one comes back.
+function Update-Ondah($at) {
+    $new = $here
+    $version = (Get-Content -LiteralPath (Join-Path $new 'VERSION') -TotalCount 1).Trim()
+    $old = Join-Path $To 'before-update'
+    $script:here = $To
+    $script:node = Join-Path $To 'node.exe'
+    if (-not (Test-Path -LiteralPath $node)) { Write-Result $false $version 'Setup''s folder was not found, so nothing was changed.'; exit 1 }
+    try {
+        $setup = & $node (Join-Path $env:LOCALAPPDATA 'Ondah\helper.mjs') '--setup'
+        if ($LASTEXITCODE) { throw 'the notes folder is not known' }
+        Copy-Notes ($setup | ConvertFrom-Json).notes
+        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+        Stop-Helper
+        Stop-Seelen $at
+        Move-Pieces $To $old
+        Move-Pieces $new $To -Copy
+        Add-Ondah ''
+        Write-Result $true $version ''
+        if (Test-Path $myKey) { Set-ItemProperty $myKey -Name 'DisplayVersion' -Value $version }
+    } catch {
+        $why = $_.Exception.Message
+        $end = 'Nothing was changed'
+        if (Test-Path -LiteralPath $old) {
+            try { Stop-Helper; Move-Pieces $old $To; Add-Ondah ''; $end = 'The version you had is back' } catch { $end = "Run Ondah Setup again: the version you had did not come back ($($_.Exception.Message))" }
+        }
+        Write-Result $false $version "$end. The reason: $why"
+        Start-Seelen $at
+        exit 1
+    }
+    Start-Seelen $at
+    Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 try {
     $at = Find-Seelen
     switch ($Do) {
         'stop' { Stop-Helper }
         'off' { Stop-Seelen $at }
         'on' { if ($at) { Start-Seelen $at } }
+        'update' { Update-Ondah $at }
         'extras' {
             $missed = 0
             foreach ($name in $Extras.Split(',', [StringSplitOptions]::RemoveEmptyEntries)) {
-                $title = @{ focuser = 'Focuser'; handy = 'Handy'; t3 = 'T3 Code' }[$name]
-                try { switch ($name) { 'focuser' { Add-Focuser } 'handy' { Add-Handy } 't3' { Add-T3 } } }
+                $title = @{ handy = 'Handy'; t3 = 'T3 Code' }[$name]
+                try { switch ($name) { 'handy' { Add-Handy } 't3' { Add-T3 } } }
                 catch { $missed++; Say "$title is not here: $($_.Exception.Message)" }
             }
             exit $missed
@@ -190,9 +226,7 @@ try {
             Stop-Seelen $at
             Get-Place | Out-Null
             Say 'Adding Ondah'
-            & (Join-Path $here 'install.ps1') -Notes $found -Node $node -Quiet
-            if ($LASTEXITCODE) { throw 'Ondah could not be added.' }
-            Set-Switches 'on'
+            Add-Ondah $found
             Start-Seelen $at
             Say 'Ondah is on'
         }

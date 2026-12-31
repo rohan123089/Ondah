@@ -94,16 +94,16 @@ var require_merge3 = __commonJS({
 // helper/src/kula-sync/seal.cjs
 var require_seal = __commonJS({
   "helper/src/kula-sync/seal.cjs"(exports, module) {
-    var crypto5 = __require("node:crypto");
+    var crypto6 = __require("node:crypto");
     function seal(key2, data, aad = "") {
-      const iv = crypto5.randomBytes(12);
-      const c = crypto5.createCipheriv("aes-256-gcm", key2, iv);
+      const iv = crypto6.randomBytes(12);
+      const c = crypto6.createCipheriv("aes-256-gcm", key2, iv);
       c.setAAD(Buffer.from(String(aad)));
       const ct = Buffer.concat([c.update(data), c.final()]);
       return Buffer.concat([iv, ct, c.getAuthTag()]);
     }
     function open(key2, sealed, aad = "") {
-      const d = crypto5.createDecipheriv("aes-256-gcm", key2, sealed.subarray(0, 12));
+      const d = crypto6.createDecipheriv("aes-256-gcm", key2, sealed.subarray(0, 12));
       d.setAAD(Buffer.from(String(aad)));
       d.setAuthTag(sealed.subarray(sealed.length - 16));
       return Buffer.concat([d.update(sealed.subarray(12, sealed.length - 16)), d.final()]);
@@ -115,8 +115,8 @@ var require_seal = __commonJS({
 // helper/src/kulaIgnore.cjs
 var require_kulaIgnore = __commonJS({
   "helper/src/kulaIgnore.cjs"(exports, module) {
-    var fs14 = __require("node:fs");
-    var path14 = __require("node:path");
+    var fs15 = __require("node:fs");
+    var path15 = __require("node:path");
     var HARD_SKIP_DIRS = /* @__PURE__ */ new Set([
       ".git",
       ".obsidian",
@@ -141,14 +141,14 @@ var require_kulaIgnore = __commonJS({
       return String(p || "").replace(/\\/g, "/");
     }
     function findVaultRootSync(start) {
-      let dir = path14.resolve(start || "");
+      let dir = path15.resolve(start || "");
       for (let i = 0; i < 16; i += 1) {
-        if (fs14.existsSync(path14.join(dir, ".obsidian")) || fs14.existsSync(path14.join(dir, ".kulaignore"))) return dir;
-        const up = path14.dirname(dir);
+        if (fs15.existsSync(path15.join(dir, ".obsidian")) || fs15.existsSync(path15.join(dir, ".kulaignore"))) return dir;
+        const up = path15.dirname(dir);
         if (up === dir) break;
         dir = up;
       }
-      return path14.resolve(start || "");
+      return path15.resolve(start || "");
     }
     function compilePattern(rawLine) {
       let line = String(rawLine || "").trim();
@@ -204,16 +204,16 @@ var require_kulaIgnore = __commonJS({
       return rules;
     }
     function loadIgnore(vaultRoot) {
-      const root = path14.resolve(vaultRoot || "");
+      const root = path15.resolve(vaultRoot || "");
       if (!root) {
         return { root: "", rules: parseRules(DEFAULT_PATTERNS.join("\n")), fromFile: false };
       }
       const recent = cache.get(root);
       if (recent && Date.now() - recent.checkedAt < IGNORE_RECHECK_MS) return recent;
-      const file = path14.join(root, ".kulaignore");
+      const file = path15.join(root, ".kulaignore");
       let st = null;
       try {
-        st = fs14.statSync(file);
+        st = fs15.statSync(file);
       } catch {
         st = null;
       }
@@ -226,7 +226,7 @@ var require_kulaIgnore = __commonJS({
       let rules;
       let fromFile = false;
       if (st?.isFile()) {
-        const text = fs14.readFileSync(file, "utf8");
+        const text = fs15.readFileSync(file, "utf8");
         rules = parseRules(text);
         fromFile = true;
       } else {
@@ -263,14 +263,14 @@ var require_kulaIgnore = __commonJS({
     }
     function isIgnored(abs, vaultRoot, opts = {}) {
       if (!abs) return false;
-      const resolved = path14.resolve(abs);
-      const name2 = path14.basename(resolved);
+      const resolved = path15.resolve(abs);
+      const name2 = path15.basename(resolved);
       if (HARD_SKIP_DIRS.has(name2.toLowerCase())) return true;
       if (name2.startsWith(".") && name2 !== "." && name2 !== "..") {
-        if (opts.isDir !== false && !path14.extname(name2)) return true;
+        if (opts.isDir !== false && !path15.extname(name2)) return true;
       }
-      const root = path14.resolve(vaultRoot || findVaultRootSync(resolved));
-      const rel = toPosix(path14.relative(root, resolved));
+      const root = path15.resolve(vaultRoot || findVaultRootSync(resolved));
+      const rel = toPosix(path15.relative(root, resolved));
       if (!rel || rel.startsWith("..")) {
         return isDefaultBackupName(name2) || rel.split("/").some((seg) => isDefaultBackupName(seg));
       }
@@ -283,7 +283,7 @@ var require_kulaIgnore = __commonJS({
     }
     function tryIsDir(abs) {
       try {
-        return fs14.statSync(abs).isDirectory();
+        return fs15.statSync(abs).isDirectory();
       } catch {
         return false;
       }
@@ -298,13 +298,13 @@ var require_kulaIgnore = __commonJS({
       if (n.startsWith(".")) return true;
       if (HARD_SKIP_DIRS.has(n.toLowerCase())) return true;
       if (vaultRoot) {
-        return isIgnored(path14.join(path14.resolve(vaultRoot), n), vaultRoot, { isDir: true });
+        return isIgnored(path15.join(path15.resolve(vaultRoot), n), vaultRoot, { isDir: true });
       }
       return isDefaultBackupName(n);
     }
     function isRelIgnored(relPosix, vaultRoot, opts = {}) {
       if (!relPosix) return false;
-      const abs = path14.join(path14.resolve(vaultRoot || ""), ...String(relPosix).split("/").filter(Boolean));
+      const abs = path15.join(path15.resolve(vaultRoot || ""), ...String(relPosix).split("/").filter(Boolean));
       return isIgnored(abs, vaultRoot, opts);
     }
     module.exports = {
@@ -326,9 +326,9 @@ var require_kulaIgnore = __commonJS({
 // helper/src/kula-sync/cardSync.cjs
 var require_cardSync = __commonJS({
   "helper/src/kula-sync/cardSync.cjs"(exports, module) {
-    var crypto5 = __require("node:crypto");
-    var fs14 = __require("node:fs");
-    var path14 = __require("node:path");
+    var crypto6 = __require("node:crypto");
+    var fs15 = __require("node:fs");
+    var path15 = __require("node:path");
     var { seal, open } = require_seal();
     var { merge3 } = require_merge3();
     var { isIgnored } = require_kulaIgnore();
@@ -340,11 +340,11 @@ var require_cardSync = __commonJS({
     var EXT = /\.(md|png|jpe?g|webp|gif)$/i;
     var TOMBSTONE_MS = 30 * 24 * 3600 * 1e3;
     var SALT = Buffer.from("kula-cardsync/v1");
-    var hex32 = (keys, label) => crypto5.createHmac("sha256", keys.files).update(label).digest("hex").slice(0, 32);
+    var hex32 = (keys, label) => crypto6.createHmac("sha256", keys.files).update(label).digest("hex").slice(0, 32);
     var ledgerId = (keys, slot, prefix = CARDS.prefix) => hex32(keys, `${prefix}:${slot}`);
     var fileId = (keys, sha) => hex32(keys, "cardsync-file:" + sha);
-    var fileKey = (keys, id) => Buffer.from(crypto5.hkdfSync("sha256", keys.files, SALT, id, 32));
-    var sha256 = (buf) => crypto5.createHash("sha256").update(buf).digest("hex");
+    var fileKey = (keys, id) => Buffer.from(crypto6.hkdfSync("sha256", keys.files, SALT, id, 32));
+    var sha256 = (buf) => crypto6.createHash("sha256").update(buf).digest("hex");
     function inScope(rel) {
       const parts = rel.split("/");
       if (parts.length < 2 || !ROOTS.includes(parts[0]) || !EXT.test(rel)) return false;
@@ -372,13 +372,13 @@ var require_cardSync = __commonJS({
       const walk = (dirAbs, relDir) => {
         let ents = [];
         try {
-          ents = fs14.readdirSync(dirAbs, { withFileTypes: true });
+          ents = fs15.readdirSync(dirAbs, { withFileTypes: true });
         } catch {
           return;
         }
         if (ents.some((e) => e.isFile() && e.name === ".kula-private")) return;
         for (const e of ents) {
-          const rel = `${relDir}/${e.name}`, abs = path14.join(dirAbs, e.name);
+          const rel = `${relDir}/${e.name}`, abs = path15.join(dirAbs, e.name);
           if (e.isDirectory()) {
             if (!e.name.startsWith(".") && !BACKUP_DIR.test(e.name) && !isIgnored(abs, root, { isDir: true })) walk(abs, rel);
             continue;
@@ -386,14 +386,14 @@ var require_cardSync = __commonJS({
           if (!e.isFile() || !noteInScope(rel, folders) || isIgnored(abs, root, { isDir: false })) continue;
           let st;
           try {
-            st = fs14.statSync(abs);
+            st = fs15.statSync(abs);
           } catch {
             continue;
           }
           if (st.size <= MAX_BYTES) out[rel] = { abs, size: st.size, mtime: Math.round(st.mtimeMs) };
         }
       };
-      for (const f of folders) if (!ROOTS.includes(f)) walk(path14.join(root, f), f);
+      for (const f of folders) if (!ROOTS.includes(f)) walk(path15.join(root, f), f);
       return out;
     }
     function plan({ local, mine, seen, remote }) {
@@ -434,21 +434,21 @@ var require_cardSync = __commonJS({
       const walk = (dirAbs, relDir) => {
         let ents = [];
         try {
-          ents = fs14.readdirSync(dirAbs, { withFileTypes: true });
+          ents = fs15.readdirSync(dirAbs, { withFileTypes: true });
         } catch {
           return;
         }
         for (const e of ents) {
           const rel = relDir ? `${relDir}/${e.name}` : e.name;
           if (e.isDirectory()) {
-            walk(path14.join(dirAbs, e.name), rel);
+            walk(path15.join(dirAbs, e.name), rel);
             continue;
           }
           if (!e.isFile() || !inScope(rel)) continue;
-          const abs = path14.join(dirAbs, e.name);
+          const abs = path15.join(dirAbs, e.name);
           let st;
           try {
-            st = fs14.statSync(abs);
+            st = fs15.statSync(abs);
           } catch {
             continue;
           }
@@ -456,7 +456,7 @@ var require_cardSync = __commonJS({
           out[rel] = { abs, size: st.size, mtime: Math.round(st.mtimeMs) };
         }
       };
-      for (const r of ROOTS) walk(path14.join(root, r), r);
+      for (const r of ROOTS) walk(path15.join(root, r), r);
       return out;
     }
     function thinFolder(ledger, found2) {
@@ -467,7 +467,7 @@ var require_cardSync = __commonJS({
     }
     var joinHist = (cur, ...lists) => [...new Set(lists.flat().filter((x) => x && x !== cur))].slice(0, HIST_MAX);
     var isText = (rel) => /\.md$/i.test(rel);
-    var empty = () => ({ v: 2, uuid: crypto5.randomUUID(), slot: -1, mine: {}, seen: {}, ledger: {}, uploaded: {}, shaCache: {} });
+    var empty = () => ({ v: 2, uuid: crypto6.randomUUID(), slot: -1, mine: {}, seen: {}, ledger: {}, uploaded: {}, shaCache: {} });
     function readLedger(keys, slot, buf, prefix = CARDS.prefix) {
       const j = JSON.parse(open(keys.files, buf, `${prefix}:${slot}`).toString("utf8"));
       return { uuid: j.uuid, updated: j.updated || 0, files: j.files || {}, folders: Array.isArray(j.folders) ? j.folders : null };
@@ -494,22 +494,22 @@ var require_cardSync = __commonJS({
       throw new Error("Eight devices already use this online copy.");
     }
     function writeAtomic(abs, buf, mtime) {
-      fs14.mkdirSync(path14.dirname(abs), { recursive: true });
+      fs15.mkdirSync(path15.dirname(abs), { recursive: true });
       const tmp = `${abs}.kula-sync-${process.pid}.tmp`;
-      fs14.writeFileSync(tmp, buf);
-      fs14.renameSync(tmp, abs);
+      fs15.writeFileSync(tmp, buf);
+      fs15.renameSync(tmp, abs);
       if (mtime) {
         try {
-          fs14.utimesSync(abs, mtime / 1e3, mtime / 1e3);
+          fs15.utimesSync(abs, mtime / 1e3, mtime / 1e3);
         } catch {
         }
       }
     }
     function stash(root, sub, rel, buf, now) {
       const stamp = new Date(now).toISOString().replace(/[:.]/g, "-");
-      const abs = path14.join(root, "_Quarantine", sub, `${stamp}__${rel.replace(/\//g, "__")}`);
-      fs14.mkdirSync(path14.dirname(abs), { recursive: true });
-      fs14.writeFileSync(abs, buf);
+      const abs = path15.join(root, "_Quarantine", sub, `${stamp}__${rel.replace(/\//g, "__")}`);
+      fs15.mkdirSync(path15.dirname(abs), { recursive: true });
+      fs15.writeFileSync(abs, buf);
     }
     async function runCardSync({ root, client, keys, state, readable = [], track = CARDS, keepOff = [], now = Date.now() }) {
       const st = state;
@@ -540,7 +540,7 @@ var require_cardSync = __commonJS({
       const local = {};
       for (const [rel, f] of Object.entries(found2)) {
         const c = st.shaCache[rel];
-        const sha = c && c.mtime === f.mtime && c.size === f.size ? c.sha : sha256(fs14.readFileSync(f.abs));
+        const sha = c && c.mtime === f.mtime && c.size === f.size ? c.sha : sha256(fs15.readFileSync(f.abs));
         st.shaCache[rel] = { sha, mtime: f.mtime, size: f.size };
         local[rel] = { sha, mtime: f.mtime, size: f.size, abs: f.abs };
       }
@@ -568,7 +568,7 @@ var require_cardSync = __commonJS({
       const untouched = (rel) => {
         const L = local[rel];
         try {
-          return L ? sha256(fs14.readFileSync(L.abs)) === L.sha : !fs14.existsSync(path14.join(root, rel));
+          return L ? sha256(fs15.readFileSync(L.abs)) === L.sha : !fs15.existsSync(path15.join(root, rel));
         } catch {
           return false;
         }
@@ -580,13 +580,13 @@ var require_cardSync = __commonJS({
         const baseSha = ours.find((x) => x === R.sha || (R.hist || []).includes(x));
         const base = baseSha ? await fetchSha(baseSha) : null;
         if (!base) return null;
-        const mineText = fs14.readFileSync(L.abs, "utf8"), theirText = theirs.toString("utf8");
+        const mineText = fs15.readFileSync(L.abs, "utf8"), theirText = theirs.toString("utf8");
         return L.sha < R.sha ? merge3(base.toString("utf8"), mineText, theirText) : merge3(base.toString("utf8"), theirText, mineText);
       };
       const put = (rel, buf, mtime) => {
-        const abs = path14.join(root, rel);
+        const abs = path15.join(root, rel);
         writeAtomic(abs, buf, mtime);
-        const stt = fs14.statSync(abs);
+        const stt = fs15.statSync(abs);
         local[rel] = { sha: sha256(buf), mtime: Math.round(stt.mtimeMs), size: buf.length, abs };
         st.shaCache[rel] = { sha: local[rel].sha, mtime: local[rel].mtime, size: buf.length };
         st.mine[rel] = local[rel].sha;
@@ -622,7 +622,7 @@ var require_cardSync = __commonJS({
         res.conflicts++;
         history[c.rel] = joinHist(c.remoteWins ? R.sha : L.sha, both);
         if (c.remoteWins) {
-          stash(root, "sync-conflicts", c.rel, fs14.readFileSync(L.abs), now);
+          stash(root, "sync-conflicts", c.rel, fs15.readFileSync(L.abs), now);
           put(c.rel, buf, R.mtime);
           res.changed.push(c.rel);
           stampOf[c.rel] = R.mtime;
@@ -633,8 +633,8 @@ var require_cardSync = __commonJS({
       }
       for (const rel of p.dropLocal) {
         if (!untouched(rel)) continue;
-        stash(root, "sync-deleted", rel, fs14.readFileSync(local[rel].abs), now);
-        fs14.unlinkSync(local[rel].abs);
+        stash(root, "sync-deleted", rel, fs15.readFileSync(local[rel].abs), now);
+        fs15.unlinkSync(local[rel].abs);
         delete local[rel];
         delete st.mine[rel];
         delete st.shaCache[rel];
@@ -664,7 +664,7 @@ var require_cardSync = __commonJS({
         if (files[rel]) continue;
         if (e.gone) {
           if (now - e.mtime < TOMBSTONE_MS) files[rel] = e;
-        } else if (fs14.existsSync(path14.join(root, rel))) {
+        } else if (fs15.existsSync(path15.join(root, rel))) {
           delete st.mine[rel];
           delete st.seen[rel];
         } else {
@@ -675,7 +675,7 @@ var require_cardSync = __commonJS({
       for (const [rel, e] of Object.entries(files)) {
         if (e.gone || st.uploaded[e.sha]) continue;
         const id = fileId(keys, e.sha);
-        const buf = fs14.readFileSync(local[rel].abs);
+        const buf = fs15.readFileSync(local[rel].abs);
         if (sha256(buf) !== e.sha) {
           delete files[rel];
           continue;
@@ -702,15 +702,15 @@ var require_cardSync = __commonJS({
     }
     function loadState(file) {
       try {
-        return { ...empty(), ...JSON.parse(fs14.readFileSync(file, "utf8")) };
+        return { ...empty(), ...JSON.parse(fs15.readFileSync(file, "utf8")) };
       } catch {
         return empty();
       }
     }
     function saveState(file, st) {
-      fs14.mkdirSync(path14.dirname(file), { recursive: true });
-      fs14.writeFileSync(file + ".tmp", JSON.stringify(st));
-      fs14.renameSync(file + ".tmp", file);
+      fs15.mkdirSync(path15.dirname(file), { recursive: true });
+      fs15.writeFileSync(file + ".tmp", JSON.stringify(st));
+      fs15.renameSync(file + ".tmp", file);
     }
     module.exports = { plan, mergeRemote, inScope, scanLocal, runCardSync, loadState, saveState, ledgerId, fileId, fileKey, SLOTS: SLOTS2, ROOTS, MAX_BYTES, CARDS, notesTrack, noteInScope };
   }
@@ -795,11 +795,11 @@ var require_client = __commonJS({
 // helper/src/kula-sync/keys.cjs
 var require_keys = __commonJS({
   "helper/src/kula-sync/keys.cjs"(exports, module) {
-    var crypto5 = __require("node:crypto");
+    var crypto6 = __require("node:crypto");
     var SALT = Buffer.from("kula-cloud-vault/v1");
     var A32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    var newMaster = () => crypto5.randomBytes(32);
-    var subkey = (master, label) => Buffer.from(crypto5.hkdfSync("sha256", master, SALT, label, 32));
+    var newMaster = () => crypto6.randomBytes(32);
+    var subkey = (master, label) => Buffer.from(crypto6.hkdfSync("sha256", master, SALT, label, 32));
     function deriveAll(master) {
       return { content: subkey(master, "readable/content/v1"), search: subkey(master, "readable/search/v1"), files: subkey(master, "files/v1") };
     }
@@ -833,13 +833,13 @@ var require_keys = __commonJS({
       return Buffer.from(out);
     }
     function toRecovery(master) {
-      const check = crypto5.createHash("sha256").update(master).digest().subarray(0, 2);
+      const check = crypto6.createHash("sha256").update(master).digest().subarray(0, 2);
       return "KULA-" + b32(Buffer.concat([master, check])).match(/.{1,4}/g).join("-");
     }
     function fromRecovery(text) {
       const raw = unb32(String(text).toUpperCase().replace(/^KULA-/, "").replace(/[^A-Z2-7]/g, ""));
       const master = raw.subarray(0, 32), check = raw.subarray(32, 34);
-      const want = crypto5.createHash("sha256").update(master).digest().subarray(0, 2);
+      const want = crypto6.createHash("sha256").update(master).digest().subarray(0, 2);
       if (master.length !== 32 || !check.equals(want)) throw new Error("That recovery key doesn't check out. Look for a typo.");
       return master;
     }
@@ -848,9 +848,9 @@ var require_keys = __commonJS({
 });
 
 // helper/src/main.mjs
-import fs13 from "node:fs";
-import path13 from "node:path";
-import { spawn as spawn3 } from "node:child_process";
+import fs14 from "node:fs";
+import path14 from "node:path";
+import { spawn as spawn4 } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 // helper/src/claude.mjs
@@ -10037,9 +10037,9 @@ function choose(all, offered) {
 }
 var Guesses = class {
   #days = null;
-  constructor(file, fs14) {
+  constructor(file, fs15) {
     this.file = file;
-    this.fs = fs14;
+    this.fs = fs15;
   }
   async #all() {
     return this.#days ??= await this.fs.readFile(this.file, "utf8").then(JSON.parse).catch(() => ({}));
@@ -10292,6 +10292,9 @@ var Tasks = class {
     }
     this.kick();
   }
+  get busy() {
+    return Boolean(this.#stop);
+  }
   /** One at a time, oldest first. */
   kick() {
     if (this.#closed) return;
@@ -10474,7 +10477,7 @@ function ask(program, eject) {
 // helper/src/server.mjs
 var OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 var LIMIT = 2e5;
-function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), drives = new Drives(), guesses = new Guesses(path11.join(folder(), "suggested.json"), fs11), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
+function serve(settings2, { pages = {}, calendars = new Calendars(), now = () => /* @__PURE__ */ new Date(), blocker: blocker2 = new Blocker(), study: study2 = new Study(settings2, blocker2, now), programs = new Programs(), drives = new Drives(), updates: updates2 = null, guesses = new Guesses(path11.join(folder(), "suggested.json"), fs11), claude: claude2 = { there: false }, sync: sync2 = { shown: { on: false, last: 0 }, soon() {
 } }, stop = () => {
 } } = {}) {
   let vault = null;
@@ -10569,6 +10572,16 @@ function serve(settings2, { pages = {}, calendars = new Calendars(), now = () =>
     async "POST /devices"({ eject }) {
       if (typeof eject !== "string" || !(await drives.list()).some((d) => d.id === eject)) return { how: "gone" };
       return { how: await drives.eject(eject) };
+    },
+    async "GET /update"() {
+      return updates2 ? updates2.shown() : { here: "", ready: null, busy: "", last: null };
+    },
+    async "POST /update"({ do: what }) {
+      if (!updates2 || !["check", "put"].includes(what)) throw new Problem("Ondah doesn't know that.", 400);
+      if (what === "check") return updates2.check();
+      if (study2.shown.on) throw new Problem("Finish studying first. The screen goes plain for a moment.");
+      if (tasks.busy) throw new Problem("Claude is still working on something. Update when it's done.");
+      return updates2.apply();
     },
     async "GET /study"() {
       return study2.shown;
@@ -10964,15 +10977,144 @@ var Sync = class {
   }
 };
 
+// helper/src/updates.mjs
+import { execFile as execFile5, spawn as spawn3 } from "node:child_process";
+import crypto5 from "node:crypto";
+import fs13 from "node:fs/promises";
+import path13 from "node:path";
+import { promisify as promisify3 } from "node:util";
+import { gunzip } from "node:zlib";
+var HOME = "rohan123089/Ondah";
+var PACK = "ondah.pack";
+var MOST2 = 4e7;
+var ALLOWED = /^(?:(?:dist|theme|licenses)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*|install\.ps1|setup\.ps1|switches\.mjs|VERSION|LICENSE\.txt|ondah\.ico|back\.ico)$/;
+var PAGE = `https://github.com/${HOME}/releases/latest`;
+function newer(a, b) {
+  const [x, y] = [a, b].map((v) => String(v).split(".").map(Number));
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+}
+var Updates = class {
+  #found = null;
+  #login = "";
+  #busy = "";
+  constructor({ here: here2 = true ? "0.13.0" : "0.0.0", at = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
+    Object.assign(this, { here: here2, at, node, get, login, start, dir });
+  }
+  get #file() {
+    return path13.join(this.dir, "update.json");
+  }
+  /** How the last update went, once it has been. */
+  async last() {
+    try {
+      return JSON.parse((await fs13.readFile(this.#file, "utf8")).replace(/^\uFEFF/, ""));
+    } catch {
+      return null;
+    }
+  }
+  async shown() {
+    return { here: this.here, ready: this.#found && newer(this.#found.version, this.here) > 0 ? { version: this.#found.version, words: this.#found.words } : null, busy: this.#busy, last: await this.last(), page: PAGE };
+  }
+  async #ask(url, accept) {
+    const go = (login) => this.get(url, { headers: { accept, "user-agent": "Ondah", "x-github-api-version": "2022-11-28", ...login ? { authorization: `Bearer ${login}` } : {} }, signal: AbortSignal.timeout(12e4) }).catch(() => {
+      throw new Problem("GitHub can't be reached right now.", 503);
+    });
+    let r = await go(this.#login);
+    if ([401, 403, 404].includes(r.status) && !this.#login) {
+      const login = await this.login();
+      if (login) {
+        r = await go(login);
+        if (r.ok) this.#login = login;
+      }
+    }
+    if ([401, 403, 404].includes(r.status)) {
+      this.#login = "";
+      throw new Problem("GitHub doesn't show Ondah's versions to this laptop. Sign in to GitHub with git here, or get it from the page.", 403);
+    }
+    if (!r.ok) throw new Problem("GitHub didn't answer properly. Try again later.", 503);
+    return r;
+  }
+  async check() {
+    const j = await (await this.#ask(`https://api.github.com/repos/${HOME}/releases/latest`, "application/vnd.github+json")).json();
+    const version = String(j.tag_name ?? "").replace(/^v/, "");
+    if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Problem("The newest version couldn't be read.", 503);
+    this.#found = { version, words: String(j.body ?? "").trim().slice(0, 1500), pack: (j.assets ?? []).find((a) => a.name === PACK) ?? null };
+    return this.shown();
+  }
+  /** Gets the pack, checks it, and lets Setup's own script put it in place. That script stops this helper and starts the new one. */
+  async apply() {
+    if (this.#busy) throw new Problem("It is already updating.");
+    if (!this.at) throw new Problem("This Ondah wasn't put on with Setup. Get the new one from the page.");
+    this.#busy = "getting";
+    try {
+      await this.check();
+      const { version, pack } = this.#found;
+      if (newer(version, this.here) <= 0) throw new Problem("This is already the newest version.");
+      const sum = String(pack?.digest ?? "").match(/^sha256:([0-9a-f]{64})$/)?.[1];
+      if (!sum || !(pack.size < MOST2)) throw new Problem("This version can only be put on with Setup. Get it from the page.");
+      const got = Buffer.from(await (await this.#ask(`https://api.github.com/repos/${HOME}/releases/assets/${Number(pack.id)}`, "application/octet-stream")).arrayBuffer());
+      if (crypto5.createHash("sha256").update(got).digest("hex") !== sum) throw new Problem("The download was damaged, so nothing was changed. Try again.");
+      const { needs, files } = JSON.parse((await promisify3(gunzip)(got, { maxOutputLength: MOST2 * 3 })).toString("utf8"));
+      if (needs?.node && newer(needs.node, this.node) > 0) throw new Problem("This version brings newer programs along. Get the whole Setup from the page.");
+      const to = path13.join(this.dir, "update");
+      await fs13.rm(to, { recursive: true, force: true });
+      const names = Object.keys(files ?? {});
+      if (!["setup.ps1", "install.ps1", "dist/helper/helper.mjs"].every((n) => names.includes(n)) || !names.every((n) => ALLOWED.test(n))) throw new Problem("The download isn't an Ondah, so nothing was changed.");
+      for (const n of names) {
+        const f = path13.join(to, ...n.split("/"));
+        await fs13.mkdir(path13.dirname(f), { recursive: true });
+        await fs13.writeFile(f, Buffer.from(files[n], "base64"));
+      }
+      await fs13.rm(this.#file, { force: true });
+      this.#busy = "placing";
+      this.start(path13.join(to, "setup.ps1"), this.at);
+      setTimeout(() => {
+        this.#busy = "";
+      }, 18e4).unref();
+      return this.shown();
+    } catch (e) {
+      this.#busy = "";
+      if (e instanceof Problem) throw e;
+      console.error(e);
+      throw new Problem("The update couldn't be put on. Nothing was changed.");
+    }
+  }
+  /** What the update was unpacked from is of no use afterwards. */
+  tidy(wait2 = 12e4) {
+    setTimeout(() => {
+      if (!this.#busy) fs13.rm(path13.join(this.dir, "update"), { recursive: true, force: true }).catch(() => {
+      });
+    }, wait2).unref();
+  }
+};
+function placeOfSetup() {
+  const dir = path13.dirname(process.execPath);
+  return process.platform === "win32" && /[\\/]Programs[\\/]Ondah$/i.test(dir) ? dir : "";
+}
+async function githubLogin() {
+  const quiet = { windowsHide: true, timeout: 15e3, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" } };
+  const git = await new Promise((done) => {
+    const p = execFile5("git", ["credential", "fill"], quiet, (e, out) => done(e ? "" : out.match(/^password=(.+)$/m)?.[1].trim() ?? ""));
+    p.stdin?.on("error", () => {
+    });
+    p.stdin?.end("protocol=https\nhost=github.com\n\n");
+  });
+  return git || promisify3(execFile5)("gh", ["auth", "token"], quiet).then((r) => r.stdout.trim(), () => "");
+}
+function startUpdate(script, to) {
+  const ps = path13.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  spawn3("conhost.exe", ["--headless", ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Do", "update", "-To", to], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+}
+
 // helper/src/main.mjs
-var here = path13.dirname(fileURLToPath(import.meta.url));
+var here = path14.dirname(fileURLToPath(import.meta.url));
 var settings = await new Settings().load();
 function findNotes() {
   const synced = kulaState()?.state?.root;
-  if (synced && fs13.existsSync(synced)) return synced;
-  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs13.existsSync(path13.join(dir, f))).length >= 2;
+  if (synced && fs14.existsSync(synced)) return synced;
+  const isOurs = (dir) => ["Inbox", "Keep", "Todo"].filter((f) => fs14.existsSync(path14.join(dir, f))).length >= 2;
   try {
-    const list = JSON.parse(fs13.readFileSync(path13.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
+    const list = JSON.parse(fs14.readFileSync(path14.join(process.env.APPDATA ?? "", "obsidian", "obsidian.json"), "utf8"));
     const found2 = Object.values(list.vaults ?? {}).map((v) => v.path).filter((p) => p && isOurs(p));
     return found2.length === 1 ? found2[0] : "";
   } catch {
@@ -10982,11 +11124,11 @@ function findNotes() {
 if (process.argv[2] === "--setup") {
   const given = process.argv[3] ?? "";
   const notes = given || settings.all.notes || findNotes();
-  if (notes && !(fs13.existsSync(notes) && fs13.statSync(notes).isDirectory())) {
+  if (notes && !(fs14.existsSync(notes) && fs14.statSync(notes).isDirectory())) {
     console.error(`There is no folder at ${notes}`);
     process.exit(2);
   }
-  if (notes) await settings.change({ notes: path13.resolve(notes) });
+  if (notes) await settings.change({ notes: path14.resolve(notes) });
   console.log(JSON.stringify({ key: settings.all.key, port: settings.all.port, notes: settings.all.notes }));
   process.exit(notes ? 0 : 3);
 }
@@ -11005,15 +11147,17 @@ if (process.argv[2] === "--unblock") {
 }
 var blocker = new Blocker();
 var study = await new Study(settings, blocker).load();
-var claude = new Claude({ folder: path13.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
+var claude = new Claude({ folder: path14.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
 var sync = await new Sync(settings).load();
-var page = (name2) => fs13.readFileSync(path13.join(here, "pages", `${name2}.html`), "utf8");
-var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, stop: () => process.exit(0) });
+var updates = new Updates();
+updates.tidy();
+var page = (name2) => fs14.readFileSync(path14.join(here, "pages", `${name2}.html`), "utf8");
+var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, updates, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);
 });
 server.listen(settings.all.port, "127.0.0.1", () => {
   server.tasks.wake();
-  if (process.argv[2] === "--open") spawn3("explorer.exe", [`http://127.0.0.1:${settings.all.port}/#${settings.all.key}`], { detached: true, stdio: "ignore" }).unref();
+  if (process.argv[2] === "--open") spawn4("explorer.exe", [`http://127.0.0.1:${settings.all.port}/#${settings.all.key}`], { detached: true, stdio: "ignore" }).unref();
 });
