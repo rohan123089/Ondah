@@ -1,5 +1,5 @@
 {
-  "version": "0.14.0",
-  "words": "- Study opens Understory in its own window, also when Kula is closed.\n- Any folder app from your notes opens from Find, and Home's **Change** says which one goes with studying.",
-  "sha256": "e5b8c24491f9722d179715d4dba0c9f22e2787f00088d2546d07a842f6383571"
+  "version": "0.15.0",
+  "words": "- The media player is back in the bottom bar: the song, play or pause, previous and next.",
+  "sha256": "45cf321b3158ebc065db0479a58c0e3e8c5fd91daf28453b7175c49db430c75f"
 }
