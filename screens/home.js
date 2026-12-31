@@ -4,7 +4,7 @@ import { leaveButton } from "./leave.js";
 import { inboxSheet } from "./inbox.js";
 import { readerSheet } from "./reader.js";
 import { memoBox } from "./memo-box.js";
-import { welcome } from "./welcome.js";
+import { MINUTES, welcome } from "./welcome.js";
 import { prose } from "./prose.js";
 
 const SLOTS = [["first", "First"], ["then", "Then"], ["later", "Later"]];
@@ -21,6 +21,7 @@ export function home(root, { poke = () => {} } = {}) {
   if (data && data.today !== localDay(new Date())) data = { ...data, plan: [], events: [], exam: null, today: localDay(new Date()), day: localDay(new Date()) };
   let seen = kept.get("seen", 0);
   let off = Boolean(data);
+  let picking = false; // how long to study
   let planning = null; // { day, plan, ideas, lines }
   let studyAt = Date.now(); // when data.study was read, to count down from there
   let shownNow = "", shownDay = "", shownSites = "";
@@ -78,7 +79,7 @@ export function home(root, { poke = () => {} } = {}) {
   const ownName = (i) => (SLOTS.some(([s]) => s === i.slot) ? "" : i.slot);
 
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name, isNew() && first.key]);
+    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name, isNew() && first.key, data?.settings?.studyMinutes, picking]);
     page.querySelector(".home").classList.toggle("new", isNew());
     // Never redraw under someone's hands.
     if (!force && (view === shownNow || (now.contains(document.activeElement) && document.activeElement.tagName === "INPUT"))) return;
@@ -102,11 +103,17 @@ export function home(root, { poke = () => {} } = {}) {
     const plan = h("button", { class: "quiet more", onclick: () => startPlanning(evening ? nextDay(data.today) : data.day) }, evening ? "Plan tomorrow" : "Change the plan");
     if (!first) return [h("h1", {}, "That's everything for today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: () => startPlanning(data.day) }, "Add one more"), evening && h("button", { class: "go", onclick: () => startPlanning(nextDay(data.today)) }, "Plan tomorrow"))];
     const done = h("button", { onclick: () => finish(first) }, "Done");
+    // The length sits beside Start, so it can fit the day.
+    const minutes = data.settings.studyMinutes, length = h("button", { class: "quiet length", "aria-expanded": String(picking), title: "Change how long", onclick: () => { picking = !picking; drawNow(true); now.querySelector(picking ? ".lengths [aria-pressed=true], .lengths input" : ".length")?.focus(); } }, `${minutes} min`);
+    const choose = async (n) => { try { data = { ...data, settings: (await ask("PUT", "/settings", { studyMinutes: n })).settings }; kept.set("today", data); picking = false; drawNow(true); now.querySelector(".length")?.focus(); } catch (e) { note(e.message); } };
+    const other = h("input", { type: "number", min: 5, max: 180, "aria-label": "Another number of minutes", placeholder: "Other", value: MINUTES.includes(minutes) ? "" : minutes });
+    const lengths = picking && h("form", { class: "lengths", onsubmit: (e) => { e.preventDefault(); if (other.value) choose(other.value); }, onkeydown: (e) => { if (e.key === "Escape") length.click(); } }, MINUTES.map((n) => h("button", { type: "button", class: "pick", "aria-pressed": String(n === minutes), onclick: () => choose(n) }, `${n} min`)), other, h("button", { class: "plain" }, "Set"));
     const start = h("button", { class: "go", onclick: (e) => { e.target.disabled = true; study("start", first.text); } }, "Start");
     return [
       h("h1", { class: first.text.length > 46 ? "long" : "" }, first.text),
-      h("div", { class: "acts" }, start, done,
+      h("div", { class: "acts" }, start, length, done,
         rest.length > 0 && h("button", { class: "quiet", onclick: () => later(first) }, "Not this one")),
+      lengths,
       rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, ownName(i) || (n ? "Later" : "Then")), h("p", {}, i.text)))),
       plan,
     ].filter(Boolean);
@@ -397,6 +404,10 @@ export function home(root, { poke = () => {} } = {}) {
     const addCal = h("form", { class: "add", onsubmit: async (e) => { e.preventDefault(); if (!link.value.trim()) return; if (await put("calendar", { addCalendar: link.value })) { link.value = ""; fillCals(); await load(); } } }, link, h("button", { class: "plain" }, "Add"));
     const field = (label, name, at) => h("label", {}, h("p", {}, label), h("input", { class: "field", value: data.settings[name], onchange: (e) => put(at, { [name]: e.target.value }).then(load) }));
 
+    // Windows' own setting, so other apps follow it.
+    const looks = h("div", {});
+    const fillLooks = () => { const dark = matchMedia("(prefers-color-scheme: dark)").matches; looks.replaceChildren(h("p", {}, "Light or dark, for all of Windows"), h("div", { class: "row" }, [["Light", false], ["Dark", true]].map(([name, d]) => h("button", { class: "allow", "aria-pressed": String(d === dark), onclick: async () => { try { await ask("POST", "/look", { dark: d }); say("you", ""); setTimeout(fillLooks, 700); } catch (e) { say("you", e.message); } } }, name)))); };
+    fillLooks();
     const phone = h("div", {});
     async function pair(e, body) {
       e.preventDefault();
@@ -420,7 +431,8 @@ export function home(root, { poke = () => {} } = {}) {
         inChrome, field("Minutes in one session", "studyMinutes", "sites"), forStudy),
       h("section", { id: "calendar" }, h("h3", {}, "Your calendars"), h("p", {}, "In Google Calendar: Settings, pick a calendar, then “Secret address in iCal format”. The link stays on this laptop, and Ondah only reads from it."), cals, addCal, wrong.calendar, field("Count the days to events with this word", "examWord", "calendar")),
       h("section", { id: "phone" }, h("h3", {}, "Your phone"), h("p", {}, "Keep, your to-dos, the Inbox, To read, your day plan and Claude’s answers stay the same on both, even when Kula is closed. In Kula: Settings, “Pair phone or another computer”, then “Copy pairing text”. Treat that code like a password."), phone, wrong.phone),
-      h("section", { id: "you" }, h("h3", {}, "You"), field("Name in the greeting", "name", "you"), wrong.you));
+      h("section", { id: "you" }, h("h3", {}, "You"), field("Name in the greeting", "name", "you"), looks, wrong.you,
+        h("button", { class: "quiet again", onclick: async () => { if (await put("you", { welcomed: false })) { first.again(); close(); drawNow(true); } } }, "Ask me the first questions again")));
     (where === "calendar" ? link : address).focus({ preventScroll: true });
     if (where !== "sites") panel.querySelector(`#${where}`).scrollIntoView();
     if (where === "phone") phone.querySelector("textarea, button")?.focus({ preventScroll: true });

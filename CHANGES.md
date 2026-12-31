@@ -1,5 +1,10 @@
 # What's new
 
+## 0.21.0
+
+- How long you study is beside **Start** now. Click it to pick another length or type your own.
+- **Change** on Home has light or dark, and can ask the first questions again.
+
 ## 0.20.0
 
 - A first start for anyone: a few short questions, one at a time, all of them skippable. If you already set up Home, you won't see them.

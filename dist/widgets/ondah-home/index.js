@@ -545,7 +545,7 @@ function memoBox({ hint = "What's on your mind?", onSaved = () => {
 
 // screens/welcome.js
 var WORDS = [["exam", "Exams"], ["deadline", "Deadlines"], ["due", "Things that are due"]];
-var MINUTES = [25, 45, 60, 90];
+var MINUTES = [25, 50, 60, 90];
 function welcome({ get, set, look, redraw, done }) {
   let at = Math.min(kept.get("welcome", 0), 5), wrong = "", busy = false;
   const go = (n) => {
@@ -576,16 +576,16 @@ function welcome({ get, set, look, redraw, done }) {
       return { title: "What should Ondah call you?", body: [name], next: () => put({ name: name.value }, () => go(at + 1)) };
     },
     () => {
-      const { examWord: word, studyMinutes: minutes } = get(), own = line({ value: WORDS.some(([w]) => w === word) ? "" : word, "aria-label": "Another word", placeholder: "Another word" });
+      const { examWord: word, studyMinutes: minutes } = get(), other = line({ type: "number", min: 5, max: 180, value: MINUTES.includes(minutes) ? "" : minutes, "aria-label": "Another number of minutes", placeholder: "Other" }), own = line({ value: WORDS.some(([w]) => w === word) ? "" : word, "aria-label": "Another word", placeholder: "Another word" });
       return {
         title: "What are you working toward?",
         note: "Ondah counts the days to the next one in your calendar.",
         body: [
           h("div", { class: "picks" }, WORDS.map(([w, label]) => pick(w === word, label, () => put({ examWord: w }))), own),
           h("p", { class: "note" }, "How long do you like to work before a break?"),
-          h("div", { class: "picks" }, MINUTES.map((n) => pick(n === minutes, `${n} minutes`, () => put({ studyMinutes: n }))))
+          h("div", { class: "picks" }, MINUTES.map((n) => pick(n === minutes, `${n} minutes`, () => put({ studyMinutes: n }))), other)
         ],
-        next: () => own.value.trim() && own.value.trim() !== word ? put({ examWord: own.value }, () => go(at + 1)) : go(at + 1)
+        next: () => put({ ...own.value.trim() ? { examWord: own.value } : {}, ...other.value ? { studyMinutes: other.value } : {} }, () => go(at + 1))
       };
     },
     () => {
@@ -635,6 +635,11 @@ function welcome({ get, set, look, redraw, done }) {
     })
   ];
   return {
+    again() {
+      at = 0;
+      wrong = "";
+      kept.set("welcome", 0);
+    },
     get key() {
       return `${at}|${wrong}`;
     },
@@ -686,6 +691,7 @@ function home(root, { poke: poke2 = () => {
   if (data && data.today !== localDay(/* @__PURE__ */ new Date())) data = { ...data, plan: [], events: [], exam: null, today: localDay(/* @__PURE__ */ new Date()), day: localDay(/* @__PURE__ */ new Date()) };
   let seen = kept.get("seen", 0);
   let off = Boolean(data);
+  let picking = false;
   let planning = null;
   let studyAt = Date.now();
   let shownNow = "", shownDay = "", shownSites = "";
@@ -759,7 +765,7 @@ function home(root, { poke: poke2 = () => {
   const open = () => data.plan.filter(isOpen);
   const ownName = (i) => SLOTS.some(([s]) => s === i.slot) ? "" : i.slot;
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name, isNew() && first.key]);
+    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, data?.study?.blocking, timeUp(), data?.today, data?.app?.name, isNew() && first.key, data?.settings?.studyMinutes, picking]);
     page.querySelector(".home").classList.toggle("new", isNew());
     if (!force && (view === shownNow || now.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) return;
     shownNow = view;
@@ -784,6 +790,29 @@ function home(root, { poke: poke2 = () => {
     const plan = h("button", { class: "quiet more", onclick: () => startPlanning(evening ? nextDay(data.today) : data.day) }, evening ? "Plan tomorrow" : "Change the plan");
     if (!first2) return [h("h1", {}, "That's everything for today."), h("div", { class: "acts" }, h("button", { class: "plain", onclick: () => startPlanning(data.day) }, "Add one more"), evening && h("button", { class: "go", onclick: () => startPlanning(nextDay(data.today)) }, "Plan tomorrow"))];
     const done = h("button", { onclick: () => finish(first2) }, "Done");
+    const minutes = data.settings.studyMinutes, length = h("button", { class: "quiet length", "aria-expanded": String(picking), title: "Change how long", onclick: () => {
+      picking = !picking;
+      drawNow(true);
+      now.querySelector(picking ? ".lengths [aria-pressed=true], .lengths input" : ".length")?.focus();
+    } }, `${minutes} min`);
+    const choose = async (n) => {
+      try {
+        data = { ...data, settings: (await ask("PUT", "/settings", { studyMinutes: n })).settings };
+        kept.set("today", data);
+        picking = false;
+        drawNow(true);
+        now.querySelector(".length")?.focus();
+      } catch (e) {
+        note(e.message);
+      }
+    };
+    const other = h("input", { type: "number", min: 5, max: 180, "aria-label": "Another number of minutes", placeholder: "Other", value: MINUTES.includes(minutes) ? "" : minutes });
+    const lengths = picking && h("form", { class: "lengths", onsubmit: (e) => {
+      e.preventDefault();
+      if (other.value) choose(other.value);
+    }, onkeydown: (e) => {
+      if (e.key === "Escape") length.click();
+    } }, MINUTES.map((n) => h("button", { type: "button", class: "pick", "aria-pressed": String(n === minutes), onclick: () => choose(n) }, `${n} min`)), other, h("button", { class: "plain" }, "Set"));
     const start = h("button", { class: "go", onclick: (e) => {
       e.target.disabled = true;
       study("start", first2.text);
@@ -794,9 +823,11 @@ function home(root, { poke: poke2 = () => {
         "div",
         { class: "acts" },
         start,
+        length,
         done,
         rest.length > 0 && h("button", { class: "quiet", onclick: () => later(first2) }, "Not this one")
       ),
+      lengths,
       rest.length > 0 && h("ul", { class: "next" }, rest.map((i, n) => h("li", {}, h("span", {}, ownName(i) || (n ? "Later" : "Then")), h("p", {}, i.text)))),
       plan
     ].filter(Boolean);
@@ -1232,6 +1263,20 @@ function home(root, { poke: poke2 = () => {
       }
     } }, link, h("button", { class: "plain" }, "Add"));
     const field = (label, name, at) => h("label", {}, h("p", {}, label), h("input", { class: "field", value: data.settings[name], onchange: (e) => put(at, { [name]: e.target.value }).then(load) }));
+    const looks = h("div", {});
+    const fillLooks = () => {
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      looks.replaceChildren(h("p", {}, "Light or dark, for all of Windows"), h("div", { class: "row" }, [["Light", false], ["Dark", true]].map(([name, d]) => h("button", { class: "allow", "aria-pressed": String(d === dark), onclick: async () => {
+        try {
+          await ask("POST", "/look", { dark: d });
+          say("you", "");
+          setTimeout(fillLooks, 700);
+        } catch (e) {
+          say("you", e.message);
+        }
+      } }, name))));
+    };
+    fillLooks();
     const phone = h("div", {});
     async function pair(e, body) {
       e.preventDefault();
@@ -1278,7 +1323,21 @@ function home(root, { poke: poke2 = () => {
       ),
       h("section", { id: "calendar" }, h("h3", {}, "Your calendars"), h("p", {}, "In Google Calendar: Settings, pick a calendar, then \u201CSecret address in iCal format\u201D. The link stays on this laptop, and Ondah only reads from it."), cals, addCal, wrong.calendar, field("Count the days to events with this word", "examWord", "calendar")),
       h("section", { id: "phone" }, h("h3", {}, "Your phone"), h("p", {}, "Keep, your to-dos, the Inbox, To read, your day plan and Claude\u2019s answers stay the same on both, even when Kula is closed. In Kula: Settings, \u201CPair phone or another computer\u201D, then \u201CCopy pairing text\u201D. Treat that code like a password."), phone, wrong.phone),
-      h("section", { id: "you" }, h("h3", {}, "You"), field("Name in the greeting", "name", "you"), wrong.you)
+      h(
+        "section",
+        { id: "you" },
+        h("h3", {}, "You"),
+        field("Name in the greeting", "name", "you"),
+        looks,
+        wrong.you,
+        h("button", { class: "quiet again", onclick: async () => {
+          if (await put("you", { welcomed: false })) {
+            first.again();
+            close();
+            drawNow(true);
+          }
+        } }, "Ask me the first questions again")
+      )
     );
     (where === "calendar" ? link : address).focus({ preventScroll: true });
     if (where !== "sites") panel.querySelector(`#${where}`).scrollIntoView();

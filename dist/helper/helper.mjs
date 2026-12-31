@@ -12036,7 +12036,7 @@ var Updates = class {
   #found = null;
   #login = "";
   #busy = "";
-  constructor({ here: here2 = true ? "0.20.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
+  constructor({ here: here2 = true ? "0.21.0" : "0.0.0", at: at2 = placeOfSetup(), node = process.versions.node, get = fetch, login = githubLogin, start = startUpdate, dir = folder() } = {}) {
     Object.assign(this, { here: here2, at: at2, node, get, login, start, dir });
   }
   get #file() {
@@ -12192,7 +12192,7 @@ var speed = new Speed(settings);
 speed.load().catch((e) => console.error(e.message));
 var updates = new Updates();
 updates.tidy();
-var version = false ? "0.0.0" : "0.20.0";
+var version = false ? "0.0.0" : "0.21.0";
 await putExtension(path17.join(here, "chrome"), path17.join(folder(), "chrome"), { ...settings.all, version }).catch((e) => console.error(`The Chrome extension wasn't put in place: ${e.message}`));
 var page = (name2) => fs17.readFileSync(path17.join(here, "pages", `${name2}.html`), "utf8");
 var server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes"), "/see/pages": page("pages") }, blocker, study, claude, sync, updates, speed, version, stop: () => process.exit(0) });

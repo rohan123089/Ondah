@@ -194,3 +194,10 @@ body { background: var(--paper); overflow: hidden; }
 .keys b { font-weight: 600; }
 .keys span { font: 400 22px/1.3 var(--serif); }
 @media (max-width: 640px) { .keys li { grid-template-columns: 1fr; gap: 0; } }
+
+.length { padding: 0 12px; }
+.lengths { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.lengths input, .picks input[type="number"] { width: 92px; height: 40px; font: 400 18px var(--sans); border-bottom: 1px solid var(--line); outline: none; }
+.lengths input:focus { border-color: var(--ink); }
+.again { margin: 14px 0 0 -14px; }
+.lengths button, .picks .pick, .mine .pick { height: 40px; min-height: 40px; padding: 0 14px; }

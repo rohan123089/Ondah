@@ -112,6 +112,9 @@ await p.getByRole("button", { name: /^Why the river/ }).click(); await p.getByTe
 await p.locator(".reader header").getByRole("button", { name: "Done" }).click(); await p.waitForTimeout(400); assert.match(get("Read/To read.md"), /- \[x] \[Why the river/); assert.equal(fs.readdirSync(path.join(dir, "Saved")).length, 1);
 await p.getByRole("button", { name: "Undo" }).click(); await p.waitForTimeout(400); assert.match(get("Read/To read.md"), /- \[ ] \[Why the river/); await p.keyboard.press("Escape"); await p.waitForTimeout(350);
 // Working through the plan.
+// How long is chosen beside Start, also a number of your own.
+await p.getByRole("button", { name: "25 min" }).click(); await p.getByRole("button", { name: "50 min" }).click(); await p.locator(".length", { hasText: "50 min" }).waitFor(); assert.equal(settings.all.studyMinutes, 50);
+await p.locator(".length").click(); await p.waitForTimeout(400); await shot(p, "3b-length"); await p.getByLabel("Another number of minutes").fill("35"); await p.keyboard.press("Enter"); await p.locator(".length", { hasText: "35 min" }).waitFor(); await p.locator(".length").click(); await p.getByLabel("Another number of minutes").fill("25"); await p.keyboard.press("Enter"); await p.locator(".length", { hasText: "25 min" }).waitFor(); await p.waitForTimeout(400);
 await p.getByRole("button", { name: "Start" }).click();
 await p.getByText("25:00").waitFor();
 await p.getByText("Only your study sites open").waitFor();
@@ -288,11 +291,12 @@ assert.equal(get(today).split("---\n")[2], "- **First ✓** Edema lecture\n- **T
   const w = await open("/"); const next = async () => { await w.getByRole("button", { name: "Next" }).click(); await w.waitForTimeout(350); };
   await w.getByText("What should Ondah call you?").waitFor(); assert.equal(await w.locator(".memo-line").isVisible(), false); await shot(w, "w1-name");
   await w.getByLabel("Your name").fill("Priya"); await w.keyboard.press("Enter"); await w.getByText("What are you working toward?").waitFor(); assert.equal(settings.all.name, "Priya");
-  await w.getByRole("button", { name: "Deadlines" }).click(); await w.getByRole("button", { name: "45 minutes" }).click(); await w.waitForTimeout(350); await shot(w, "w2-focus"); assert.equal(settings.all.examWord, "deadline"); assert.equal(settings.all.studyMinutes, 45); await next();
+  await w.getByRole("button", { name: "Deadlines" }).click(); await w.getByRole("button", { name: "50 minutes" }).click(); await w.waitForTimeout(350); await shot(w, "w2-focus"); assert.equal(settings.all.examWord, "deadline"); assert.equal(settings.all.studyMinutes, 50); await next();
   const url = w.getByLabel("Address of a site"); await url.fill("nonsense here"); await w.keyboard.press("Enter"); await w.getByText("doesn't look right").waitFor(); await w.getByLabel("Address of a site").fill("github.com"); await w.keyboard.press("Enter"); await w.locator(".mine").getByText("Github").waitFor(); await w.waitForTimeout(350); await w.getByRole("button", { name: "Study", exact: true }).click(); await w.waitForTimeout(350); await shot(w, "w3-sites"); assert.equal(settings.all.sites[0].study, true);
   await w.reload(); await w.getByText("Which sites do you open every day?").waitFor(); await next(); await w.getByText("Where is your calendar?").waitFor(); await shot(w, "w4-calendar"); await w.getByRole("button", { name: "Skip", exact: true }).click();
   await w.getByText("Light or dark?").waitFor(); await w.waitForTimeout(350); await shot(w, "w5-look"); await w.getByRole("button", { name: "Dark" }).click(); await w.waitForTimeout(300); assert.deepEqual(looks, [true]); await w.waitForTimeout(800); await next();
   await w.getByText("Ready, Priya.").waitFor(); await shot(w, "w6-ready"); await w.getByRole("button", { name: "Open Home" }).click(); await w.locator(".memo-line").waitFor(); await w.getByText(/Good .*, Priya/).waitFor(); assert.equal(settings.all.welcomed, true);
+  await w.locator(".sites .quiet").click(); await w.locator("#you").getByRole("button", { name: "Light", exact: true }).click(); await w.waitForTimeout(200); assert.deepEqual(looks, [true, false]); await w.getByRole("button", { name: "Ask me the first questions again" }).click(); await w.getByText("What should Ondah call you?").waitFor(); assert.equal(await w.getByLabel("Your name").inputValue(), "Priya");
   await settings.change({ welcomed: false }); const v = await open("/", "dark"); await v.getByRole("button", { name: "Skip all" }).click(); await v.getByRole("button", { name: "Open Home" }).click(); await v.locator(".memo-line").waitFor(); await v.reload(); await v.locator(".memo-line").waitFor(); }
 await browser.close(); server.close();
 assert.deepEqual(problems, []);

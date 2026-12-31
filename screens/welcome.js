@@ -2,7 +2,7 @@
 import { h, kept } from "./tools.js";
 
 const WORDS = [["exam", "Exams"], ["deadline", "Deadlines"], ["due", "Things that are due"]];
-const MINUTES = [25, 45, 60, 90];
+export const MINUTES = [25, 50, 60, 90];
 
 /** [get] gives the settings, [set] saves some, [look] switches light and dark, [done] ends it. */
 export function welcome({ get, set, look, redraw, done }) {
@@ -24,11 +24,11 @@ export function welcome({ get, set, look, redraw, done }) {
       return { title: "What should Ondah call you?", body: [name], next: () => put({ name: name.value }, () => go(at + 1)) };
     },
     () => {
-      const { examWord: word, studyMinutes: minutes } = get(), own = line({ value: WORDS.some(([w]) => w === word) ? "" : word, "aria-label": "Another word", placeholder: "Another word" });
+      const { examWord: word, studyMinutes: minutes } = get(), other = line({ type: "number", min: 5, max: 180, value: MINUTES.includes(minutes) ? "" : minutes, "aria-label": "Another number of minutes", placeholder: "Other" }), own = line({ value: WORDS.some(([w]) => w === word) ? "" : word, "aria-label": "Another word", placeholder: "Another word" });
       return { title: "What are you working toward?", note: "Ondah counts the days to the next one in your calendar.",
         body: [h("div", { class: "picks" }, WORDS.map(([w, label]) => pick(w === word, label, () => put({ examWord: w }))), own),
-          h("p", { class: "note" }, "How long do you like to work before a break?"), h("div", { class: "picks" }, MINUTES.map((n) => pick(n === minutes, `${n} minutes`, () => put({ studyMinutes: n }))))],
-        next: () => (own.value.trim() && own.value.trim() !== word ? put({ examWord: own.value }, () => go(at + 1)) : go(at + 1)) };
+          h("p", { class: "note" }, "How long do you like to work before a break?"), h("div", { class: "picks" }, MINUTES.map((n) => pick(n === minutes, `${n} minutes`, () => put({ studyMinutes: n }))), other)],
+        next: () => put({ ...(own.value.trim() ? { examWord: own.value } : {}), ...(other.value ? { studyMinutes: other.value } : {}) }, () => go(at + 1)) };
     },
     () => {
       const all = get().sites, url = line({ "aria-label": "Address of a site", placeholder: all.length ? "Another one" : "canvas.edu" });
@@ -55,6 +55,7 @@ export function welcome({ get, set, look, redraw, done }) {
   ];
 
   return {
+    again() { at = 0; wrong = ""; kept.set("welcome", 0); },
     get key() { return `${at}|${wrong}`; },
     parts() {
       const s = steps[at](), form = h("form", { class: "welcome", onsubmit: (e) => { e.preventDefault(); s.next(); } },
