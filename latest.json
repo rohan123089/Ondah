@@ -1,5 +1,5 @@
 {
-  "version": "0.13.0",
-  "words": "- Update Ondah from the ink drop: open **More**, then **Ondah**.\n- Focuser is no longer inside Setup, because Windows blocked it.",
-  "sha256": "0d4b13ffce3a59e3f4ef325259de12e920a423851d6e9e9bf0951398ba20c0e0"
+  "version": "0.14.0",
+  "words": "- Study opens Understory in its own window, also when Kula is closed.\n- Any folder app from your notes opens from Find, and Home's **Change** says which one goes with studying.",
+  "sha256": "e5b8c24491f9722d179715d4dba0c9f22e2787f00088d2546d07a842f6383571"
 }
