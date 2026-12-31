@@ -216,9 +216,7 @@ Right fills in a moment later with the words inside your files, scans too. Tab g
 - Scans come from Organizer's shared store. Without Organizer they are found by name only.
 - Not read: files that are only in the cloud, photos, notes marked `privacy: local`, and anything named like a password or key.
 
-Press Alt+Space and type. It looks through open windows, apps, your sites, and the names and words of
-your notes, and tabs in Chrome. Enter opens the first one. The last line always saves what you typed as a memo. Notes open
-in Kula. While you study, only your study sites show.
+The last line on the left always saves what you typed as a memo. Notes open in Kula. While you study, only your study sites show.
 
 It can also do a few things by name: **All windows**, **Show Home**, **Tidy windows**, **New sticky
 note**, **Back to Windows** and **Exam mode**. Exam mode closes Seelen, Focuser, Handy and Ondah, and
@@ -226,8 +224,6 @@ says if Windhawk is still running. Do a practice run with the exam program befor
 
 PowerToys Run also uses Alt+Space. Change one of them if you have both. Seelen asks once before Find
 may open files, and once before it may switch windows. Choose Allow.
-
-Files outside your notes folder aren't searched yet.
 
 ## All windows
 
