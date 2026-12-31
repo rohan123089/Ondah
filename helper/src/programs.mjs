@@ -28,6 +28,15 @@ export class Programs {
     spawn(program, [...args, path.normalize(file)], { detached: true, stdio: "ignore" }).unref();
   }
 
+  /** A window with nothing around the page: Chrome's or Edge's, or an ordinary tab when neither is there. */
+  async window(url) {
+    if (!windows) throw new Error("only on Windows");
+    const { ProgramFiles = "", "ProgramFiles(x86)": x86 = "", LOCALAPPDATA = "" } = process.env;
+    const at = [[ProgramFiles, "Google\\Chrome\\Application\\chrome.exe"], [x86, "Google\\Chrome\\Application\\chrome.exe"], [LOCALAPPDATA, "Google\\Chrome\\Application\\chrome.exe"], [x86, "Microsoft\\Edge\\Application\\msedge.exe"], [ProgramFiles, "Microsoft\\Edge\\Application\\msedge.exe"]]
+      .filter(([d]) => d).map(([d, f]) => path.join(d, f)).find((f) => fs.existsSync(f));
+    spawn(at ?? "explorer.exe", [at ? `--app=${url}` : url], { detached: true, stdio: "ignore" }).unref();
+  }
+
   /** Closes what Ondah added, before an exam. Says what is still running. */
   async examMode() {
     if (!windows) return [];

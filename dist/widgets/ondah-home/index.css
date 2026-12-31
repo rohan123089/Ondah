@@ -152,8 +152,9 @@ body { background: var(--paper); overflow: hidden; }
 .site input:hover, .site input:focus { border-color: var(--line); }
 .site > div { display: flex; }
 .site button { width: 34px; padding: 0; font-size: 18px; color: var(--quiet); }
+.row .allow { padding: 0 12px; }
 .site .allow { width: auto; padding: 0 10px; font-size: 14px; }
-.site .allow[aria-pressed="true"] { background: var(--sky); color: var(--ink); font-weight: 600; }
+.row .allow[aria-pressed="true"], .site .allow[aria-pressed="true"] { background: var(--sky); color: var(--ink); font-weight: 600; }
 .field { border-color: var(--line); }
 .add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-top: 8px; }
 .wrong { color: var(--accent); font-size: 14px; min-height: 21px; margin-top: 4px; }

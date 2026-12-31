@@ -11,7 +11,7 @@ export function fits(name, q) {
 }
 
 export function finder(root, place) {
-  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], claude = false, studying = false, sure = null, tidy = false;
+  let rows = [], at = 0, asked = 0, windows = [], apps = [], notes = [], sites = [], folderApps = [], claude = false, studying = false, sure = null, tidy = false;
   const input = h("input", { placeholder: "Find or open", "aria-label": "Find or open", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-controls": "found", "aria-expanded": "true" });
   const list = h("ul", { id: "found", role: "listbox" });
   const said = h("p", { class: "wrong", role: "status", hidden: true });
@@ -47,12 +47,14 @@ export function finder(root, place) {
     if (!q) return calm(windows, (w) => `${w.appName}`).slice(0, 7).map(win);
     const app = (a) => ({ kind: "Apps", name: a.name, go: () => place.toApp(a) });
     const site = (s) => ({ kind: "Sites", name: s.name, more: new URL(s.url).host.replace(/^www\./, ""), go: () => place.toSite(s.url) });
+    const own = (a) => ({ kind: "Your apps", name: a.name, more: a.rel, go: () => ask("POST", "/apps", { start: a.rel }) });
     const note = (n) => ({ kind: "Notes and files", name: n.name, more: n.line || n.folder, go: () => ask("POST", "/open", { rel: n.rel }) });
     const act = (a) => ({ kind: "Ondah", ...a });
     return [
       ...best(calm(windows, (w) => w.appName), (w) => `${w.title} ${w.appName}`, 4).map(win),
       ...best(calm(apps, (a) => a.name), (a) => a.name, 4).map(app),
       ...best(sites.filter((s) => !studying || s.study), (s) => s.name, 3).map(site),
+      ...best(folderApps.filter((a) => !a.inKula), (a) => `${a.name} ${a.rel.split("/").at(-1)}`, 3).map(own),
       ...notes.slice(0, 5).map(note),
       ...(q.length > 1 ? best(actions(), (a) => `${a.name} ${a.words}`, 3).map(act) : []),
       { kind: "Memo", name: input.value.trim(), more: "Save as a memo", go: () => place.memo(input.value.trim()) },
@@ -97,7 +99,7 @@ export function finder(root, place) {
     try {
       const got = await ask("GET", `/find?q=${encodeURIComponent(q)}`);
       if (mine !== asked) return;
-      ({ notes, sites, claude } = got); studying = got.study;
+      ({ notes, sites, claude } = got); folderApps = got.apps ?? []; studying = got.study;
     } catch { if (mine !== asked) return; notes = []; }
     if (!sure) draw();
   }
@@ -118,7 +120,7 @@ export function finder(root, place) {
       // The window you are in is the one you don't need to find.
       if (!input.value) at = windows.length > 1 ? 1 : 0;
       draw();
-      ask("GET", "/find?q=").then((g) => { sites = g.sites; claude = g.claude; studying = g.study; if (studying && !sure) draw(); }).catch(() => {});
+      ask("GET", "/find?q=").then((g) => { sites = g.sites; folderApps = g.apps ?? []; claude = g.claude; studying = g.study; if (studying && !sure) draw(); }).catch(() => {});
     },
   };
 }

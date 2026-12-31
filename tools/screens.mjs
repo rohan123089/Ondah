@@ -33,7 +33,11 @@ const sync = { shown: { on: false, last: +new Date() - 5 * 86_400_000 }, soon() 
 const settings = await new Settings().load();
 await settings.change({ notes: dir, name: "Rohan" });
 const pages = Object.fromEntries([["/", "home"], ["/see/memo", "memo"], ["/see/study", "study"], ["/see/notes", "notes"]].map(([at, n]) => [at, fs.readFileSync(new URL(`../dist/helper/pages/${n}.html`, import.meta.url), "utf8")]));
-const server = serve(settings, { pages, calendars: new Calendars(async () => new Response(ics)), now: () => now, blocker, claude, sync });
+const own = path.join(dir, "School/Study Dashboard"); fs.mkdirSync(own, { recursive: true });
+fs.writeFileSync(path.join(own, "space.md"), "---\ntype: space\nview: dashboard.html\n---\n"); fs.writeFileSync(path.join(own, "state.json"), '{"lectures":{}}');
+fs.writeFileSync(path.join(own, "dashboard.html"), `<!doctype html><html><head><title>Understory</title></head><body><h1>Lectures</h1><label><input type="checkbox" onchange="fetch('/api/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unit:'L1',field:'watched',value:this.checked})}).then(r=>document.title=r.status)"> Hypertension</label><p id="b"></p><script>window.kulaBridge.list().then(l=>{b.textContent=l.entries.length+' files'})</script></body></html>`);
+const windowsShown = [], programs = { async open() {}, async window(u) { windowsShown.push(u); }, async examMode() { return []; } };
+const server = serve(settings, { programs, pages, calendars: new Calendars(async () => new Response(ics)), now: () => now, blocker, claude, sync });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -98,7 +102,10 @@ await p.getByRole("button", { name: "Start" }).click();
 await p.getByText("25:00").waitFor();
 await p.getByText("Only your study sites open").waitFor();
 assert.deepEqual(blocked.splice(0), ["canvas.edu"]);
-await shot(p, "9-studying");
+await p.getByRole("button", { name: "Open Understory" }).waitFor(); await shot(p, "9-studying");
+await server.apps.listen(0); await p.getByRole("button", { name: "Open Understory" }).click(); for (let i = 0; i < 40 && !windowsShown.length; i++) await p.waitForTimeout(50);
+{ const u = await p.context().newPage(); await u.goto(windowsShown[0]); await u.getByText("3 files").waitFor(); await u.getByRole("checkbox").check(); await u.waitForFunction(() => document.title === "200"); await u.close(); }
+assert.equal(JSON.parse(fs.readFileSync(path.join(own, "state.json"), "utf8")).lectures.L1.watched, true);
 await p.getByRole("button", { name: "Pause" }).click();
 await p.getByText("Paused.").waitFor();
 await p.getByRole("button", { name: "Go on" }).click();

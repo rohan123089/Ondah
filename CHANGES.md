@@ -1,5 +1,10 @@
 # What's new
 
+## 0.14.0
+
+- Study opens Understory in its own window, also when Kula is closed.
+- Any folder app from your notes opens from Find, and Home's **Change** says which one goes with studying.
+
 ## 0.13.0
 
 - Update Ondah from the ink drop: open **More**, then **Ondah**.

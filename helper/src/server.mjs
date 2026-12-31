@@ -14,18 +14,20 @@ import { Search } from "./search.mjs";
 import { Programs } from "./programs.mjs";
 import { Blocker } from "./blocker.mjs";
 import { Tasks } from "./tasks.mjs";
+import { Apps } from "./apps.mjs";
 import { Drives } from "./drives.mjs";
 
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, apps = null, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
     return (vault ??= new Vault(settings.all.notes));
   };
   const tasks = new Tasks(claude, notes);
+  apps ??= new Apps({ key: settings.all.key, notes: () => { notes(); return settings.all.notes; }, open: (f) => programs.open(f), show: (url) => programs.window(url), now });
   /** Assistants a memo can be sent to. A memo for any other waits in the Inbox. */
   const ready = () => (claude.there ? ["Claude"] : []);
   let search = null;
@@ -52,7 +54,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       // Nothing about Claude is shown while you study.
       const jobs = study.shown.on ? [] : (await v.tasks()).map((t) => t.status);
       if (jobs.includes("waiting")) tasks.kick();
-      return { day, today, plan, ideas, waiting: waiting.length, ...shown, guess, jobs, sync: sync.shown, study: study.shown, canBlock: blocker.there, settings: settings.shown };
+      return { day, today, plan, ideas, waiting: waiting.length, ...shown, guess, jobs, sync: sync.shown, study: study.shown, canBlock: blocker.there, app: await apps.forStudy(settings.all.studyApp).catch(() => null), settings: settings.shown };
     },
     async "PUT /today"({ day, items, was }) {
       if (!isDay(day ?? "") || !Array.isArray(items) || !Array.isArray(was)) throw new Problem("That plan can't be saved.", 400);
@@ -117,6 +119,9 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       return { how: await drives.eject(eject) };
     },
 
+    async "GET /apps"() { return { apps: await apps.shown() }; },
+    async "POST /apps"({ start }) { return apps.start(String(start)); },
+
     async "GET /update"() { return updates ? updates.shown() : { here: "", ready: null, busy: "", last: null }; },
     async "POST /update"({ do: what }) {
       if (!updates || !["check", "put"].includes(what)) throw new Problem("Ondah doesn't know that.", 400);
@@ -146,7 +151,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       return { pins: await v.pins(isoDay(now())) };
     },
 
-    async "GET /find"(_, q) { return { notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, claude: claude.there }; },
+    async "GET /find"(_, q) { return { notes: await finder().find((q.get("q") ?? "").slice(0, 200)), study: study.shown.on, sites: settings.shown.sites, claude: claude.there, apps: await apps.shown().catch(() => []) }; },
     async "POST /open"({ rel }) {
       if (typeof rel !== "string" || !(await finder().has(rel))) throw new Problem("That file is no longer there.");
       try { await programs.open(path.join(path.resolve(settings.all.notes), rel)); } catch { throw new Problem("That couldn't be opened."); }
@@ -244,6 +249,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     }
   });
   server.tasks = tasks;
+  server.apps = apps;
   return server;
 }
 

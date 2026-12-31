@@ -16,6 +16,7 @@ What Ondah uses from others. Seelen UI and the Windhawk mods are installed on th
 | Suggestion for the day, labels | calm ports | Rohan's own | `Guesser.kt` and `LabelSense.kt` rewritten in `helper/src/guess.mjs` and `helper/src/labels.mjs`, checked with the phone's own tests |
 | Message sorting | calm ports | Rohan's own | `InboxLogic.kt` and `MessageInbox.kt` rewritten in `screens/messages.js`, checked with the phone's test cases |
 | Day plan | calm ports | Rohan's own | One note, the same rules here (`helper/src/kula.mjs`) and there (`PlanNote.kt`) |
+| Folder apps | Kula, `electron/folderApps.cjs` | Rohan's own | The same `space.md` and page tools, rewritten for the helper in `helper/src/apps.mjs` |
 | Kula's sync | `ba453f8` | Rohan's own | Copied unchanged into `helper/src/kula-sync/` |
 | Kula | read in December 2026 | Rohan's own | The privacy rules in `helper/src/privacy.mjs` follow its `privacyZones.cjs` |
 | [Newsreader](https://github.com/productiontype/Newsreader) | `@fontsource-variable/newsreader` 6.0.2, Latin | OFL-1.1 | Font, inside `theme/shared/_fonts.scss` |

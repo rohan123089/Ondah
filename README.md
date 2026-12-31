@@ -89,6 +89,15 @@ There is no bar on top, and nothing takes room from your windows.
 - **If the helper is off:** memos wait on this laptop and are saved when it is back.
 - **If Home doesn't show in Seelen:** the installer prints a line that opens it in a browser.
 
+## Your own apps
+
+A folder in your notes with an HTML page and a `space.md`, as in Kula, is an app here too. Understory is one. Type its name in
+Find, or press **Open Understory** on Home while you study. Under **Change** you pick which app goes with studying.
+
+- It opens in a window of its own, also when Kula is closed. It can read and change files in its own folder only.
+- How a file was before its first change of the day stays for two weeks in `%APPDATA%\Ondah\apps-before`. Kula's History doesn't see these changes.
+- Apps that use Kula's shared question record, such as the Practice Map, still open in Kula.
+
 ## Give to Claude
 
 ![Claude's answers on Home](docs/pictures/claude-answers.png)

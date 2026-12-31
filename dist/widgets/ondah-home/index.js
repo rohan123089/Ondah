@@ -525,7 +525,7 @@ function home(root, { poke: poke2 = () => {
   const open = () => data.plan.filter(isOpen);
   const ownName = (i) => SLOTS.some(([s]) => s === i.slot) ? "" : i.slot;
   function drawNow(force) {
-    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today]);
+    const view = JSON.stringify([data?.plan, data?.ideas, data?.guess, off, hello(), planning?.day, data?.study?.on, data?.study?.paused, data?.study?.problem, timeUp(), data?.today, data?.app?.name]);
     if (!force && (view === shownNow || now.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) return;
     shownNow = view;
     const parts = [h("p", { class: "hello" }, hello())];
@@ -623,7 +623,8 @@ function home(root, { poke: poke2 = () => {
         h("button", { class: "go", onclick: () => study("done") }, "Done"),
         up && h("button", { onclick: () => study("more") }, "10 more minutes"),
         !up && (s.paused ? h("button", { onclick: () => study("resume") }, "Go on") : h("button", { onclick: () => study("pause") }, "Pause")),
-        leaveButton(() => study("leave"))
+        leaveButton(() => study("leave")),
+        data.app && h("button", { class: "app", onclick: () => ask("POST", "/apps", { start: data.app.rel }).catch((e) => note(e.message)) }, `Open ${data.app.name}`)
       ),
       h("p", { class: "off" }, s.problem || (s.paused ? "Paused. Every site is open until you go on." : s.blocking ? "Only your study sites open until you are done." : ""))
     ].filter(Boolean);
@@ -923,6 +924,18 @@ function home(root, { poke: poke2 = () => {
       }
     }
     fillSites();
+    const forStudy = h("div", {});
+    async function fillApps() {
+      const { apps } = await ask("GET", "/apps").catch(() => ({ apps: [] }));
+      const can = apps.filter((a) => !a.inKula), now2 = data.app?.rel ?? "none";
+      if (can.length) forStudy.replaceChildren(h("p", {}, "Opens beside you while you study"), h("div", { class: "row" }, [...can, { rel: "none", name: "Nothing" }].map((a) => h("button", { class: "allow", "aria-pressed": String(a.rel === now2), onclick: async () => {
+        if (await put("sites", { studyApp: a.rel })) {
+          await load();
+          fillApps();
+        }
+      } }, a.name))));
+    }
+    fillApps();
     const address = h("input", { class: "field", placeholder: "canvas.edu", "aria-label": "Address of a new site", autocomplete: "off" });
     const addSite = h("form", { class: "add", onsubmit: async (e) => {
       e.preventDefault();
@@ -993,7 +1006,8 @@ function home(root, { poke: poke2 = () => {
         addSite,
         wrong.sites,
         !data.canBlock && h("p", {}, "Closing sites needs Focuser, which isn\u2019t on this laptop yet."),
-        field("Minutes in one session", "studyMinutes", "sites")
+        field("Minutes in one session", "studyMinutes", "sites"),
+        forStudy
       ),
       h("section", { id: "calendar" }, h("h3", {}, "Your calendars"), h("p", {}, "In Google Calendar: Settings, pick a calendar, then \u201CSecret address in iCal format\u201D. The link stays on this laptop, and Ondah only reads from it."), cals, addCal, wrong.calendar, field("Count the days to events with this word", "examWord", "calendar")),
       h("section", { id: "phone" }, h("h3", {}, "Your phone"), h("p", {}, "Keep, your to-dos, the Inbox, To read, your day plan and Claude\u2019s answers stay the same on both, even when Kula is closed. In Kula: Settings, \u201CPair phone or another computer\u201D, then \u201CCopy pairing text\u201D. Treat that code like a password."), phone, wrong.phone),

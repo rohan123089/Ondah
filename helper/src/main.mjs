@@ -62,6 +62,7 @@ server.on("error", (e) => {
 });
 server.listen(settings.all.port, "127.0.0.1", () => {
   server.tasks.wake();
+  server.apps.listen(settings.all.port + 1).then(() => server.apps.list().catch(() => {}));
   // The key goes after "#", which browsers never send anywhere.
   if (process.argv[2] === "--open") spawn("explorer.exe", [`http://127.0.0.1:${settings.all.port}/#${settings.all.key}`], { detached: true, stdio: "ignore" }).unref();
 });

@@ -7,7 +7,7 @@ import { cleanLink } from "./calendar.mjs";
 import { Problem } from "./vault.mjs";
 
 export const folder = () => process.env.ONDAH_HOME || path.join(process.env.APPDATA || path.join(os.homedir(), ".config"), "Ondah");
-const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [] };
+const START = { port: 47615, key: "", notes: "", name: "", examWord: "exam", studyMinutes: 25, sites: [], calendars: [], studyApp: "" };
 
 export class Settings {
   #file = path.join(folder(), "settings.json");
@@ -28,8 +28,8 @@ export class Settings {
 
   /** What the screens may see. A calendar's private link stays here; they only get its number and where it is from. */
   get shown() {
-    const { name, examWord, studyMinutes, sites, calendars } = this.#all;
-    return { name, examWord, studyMinutes, sites, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
+    const { name, examWord, studyMinutes, sites, calendars, studyApp } = this.#all;
+    return { name, examWord, studyMinutes, sites, studyApp, calendars: calendars.map((c, i) => ({ id: i, from: new URL(c).host.replace(/^www\./, "") })) };
   }
 
   async change(want) {
@@ -45,6 +45,7 @@ export class Settings {
       if (!Array.isArray(want.sites) || want.sites.length > 40) throw new Problem("Those sites can't be saved.", 400);
       next.sites = want.sites.map(site);
     }
+    if ("studyApp" in want) next.studyApp = String(want.studyApp ?? "").slice(0, 400);
     if (want.addCalendar) {
       const link = cleanLink(want.addCalendar);
       if (!link) throw new Problem("That isn't a calendar link. It should start with https.", 400);

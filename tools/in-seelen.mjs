@@ -28,6 +28,8 @@ fs.writeFileSync(path.join(dir, "Medical School/Hypertension.md"), "Two or more 
 let stopped = false;
 const programs = { async open(f) { opened.push(path.basename(f)); }, async examMode() { return ["Windhawk"]; } };
 let plugged = [], ejects = [], up = { here: "0.13.0", ready: null, busy: "", last: { ok: true, version: "0.13.0" }, page: "https://github.com/x" };
+let appWindow = ""; fs.mkdirSync(path.join(dir, "School/Study"), { recursive: true }); fs.writeFileSync(path.join(dir, "School/Study/space.md"), "---\ntype: space\nview: d.html\n---\n"); fs.writeFileSync(path.join(dir, "School/Study/d.html"), "<title>Understory</title>");
+programs.window = async (u) => { appWindow = u; };
 const server = serve(settings, { blocker, pages, programs, updates: { shown: async () => up, check: async () => (up = { ...up, ready: { version: "0.14.0", words: "- **Study** has Understory\n- Faster start" } }), apply: async () => (up = { ...up, busy: "placing" }) }, drives: { list: async () => plugged, eject: async (id) => { const how = ejects.shift(); if (how === "out") plugged = plugged.filter((d) => d.id !== id); return how; } }, stop: () => { stopped = true; } });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
@@ -228,6 +230,8 @@ assert.equal(find.asked("weg_toggle_window_state")[0][1].id, "spotify", "an open
 await fire(find); await find.p.waitForTimeout(400);
 await ask.fill("calc"); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(300);
 assert.equal(find.asked("open_file")[0][1].path, "shell:AppsFolder\\Calc!App");
+await fire(find); await find.p.waitForTimeout(400);
+await server.apps.listen(0); await ask.fill("under"); await find.p.getByRole("option", { name: /Understory/ }).waitFor(); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(400); assert.match(appWindow, /^http:\/\/[0-9a-f]{32}\.localhost:\d+\/d\.html$/);
 await fire(find); await find.p.waitForTimeout(400);
 await ask.fill("two or more"); await find.p.getByText("Two or more readings").waitFor(); await find.p.keyboard.press("Enter"); await find.p.waitForTimeout(400);
 assert.deepEqual(opened, ["Hypertension.md"]);
