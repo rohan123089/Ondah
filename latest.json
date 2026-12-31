@@ -1,0 +1,5 @@
+{
+  "version": "0.13.0",
+  "words": "- Update Ondah from the ink drop: open **More**, then **Ondah**.\n- Focuser is no longer inside Setup, because Windows blocked it.",
+  "sha256": "0d4b13ffce3a59e3f4ef325259de12e920a423851d6e9e9bf0951398ba20c0e0"
+}
