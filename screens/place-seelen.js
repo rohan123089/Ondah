@@ -2,6 +2,7 @@
 import { invoke, SeelenCommand, SeelenEvent, subscribe, Widget } from "@seelen-ui/lib";
 import { emit } from "@tauri-apps/api/event";
 import { keep } from "./dock-apps.js";
+import { pathOf } from "./speed.js";
 import { ask } from "./tools.js";
 
 const primary = (all) => all.find((m) => m.is_primary ?? m.isPrimary) ?? all[0];
@@ -234,6 +235,7 @@ export async function alongTheBottom(start) {
     update: (what) => (what === "look" ? ask("GET", "/update") : ask("POST", "/update", { do: what }, 180_000)),
     unpair: (id) => say(SeelenCommand.DisconnectBluetoothDevice, { id }), radio: (kind, enabled) => say(SeelenCommand.SetRadioState, { kind, enabled }), hotspot: (enabled) => say(SeelenCommand.SetNetworkHotspotState, { enabled }),
     async useDevice(id) { for (const role of ["multimedia", "console"]) await say(SeelenCommand.MediaSetDefaultDevice, { id, role }); }, muteDevice: (deviceId) => say(SeelenCommand.MediaToggleMute, { deviceId, sessionId: null }),
+    speed: (body) => (body ? ask("POST", "/speed", body, 40_000) : ask("GET", "/speed")),
     /** Opens the app at that message. Windows then takes the message away. */
     openNote: (n) => done(SeelenCommand.ActivateNotification, { id: n.id, umid: n.appUmid, args: n.content["@launch"] ?? "", activationType: n.content["@activationType"], inputData: {} }),
     async clearNotes(ids) { const all = await Promise.all(ids.map((id) => done(SeelenCommand.NotificationsClose, { id }))); return all.every(Boolean); },
@@ -249,18 +251,31 @@ export async function alongTheBottom(start) {
       say(SeelenCommand.TriggerContextMenu, { forwardTo: null, menu: { identifier: crypto.randomUUID(), alignX: "Center", alignY: "End", items: [
         item("run", n ? `Open ${app.name} again` : `Open ${app.name}`, "IoOpenOutline"),
         ...(app.item.preventPinning ? [] : [app.item.pinned ? item("drop", "Take out of the dock", "RiUnpinLine") : item("keep", "Keep in the dock", "RiPushpinLine")]),
-        ...(n ? [{ type: "Separator" }, item("close", n > 1 ? `Close all ${n} windows` : "Close", "BiWindowClose"), item("quit", "Quit, nothing left running", "MdOutlineDangerous", true)] : []),
+        ...(n ? [{ type: "Separator" }, item("close", n > 1 ? `Close all ${n} windows` : "Close", "BiWindowClose"), ...(speed().alone.some((a) => a.path === pathOf(app)) ? [] : [item("quit", "Quit, nothing left running", "MdOutlineDangerous", true)])] : []),
+        ...(pathOf(app) ? [speed().alone.some((a) => a.path === pathOf(app)) ? item("touch", "Stop leaving it alone", "RiLockUnlockLine") : item("alone", "Leave alone: never slow or quit it", "RiLockLine")] : []),
       ] } });
     },
   };
   const screen = start(place);
+  const speed = () => screen.speed();
+  /** Asks its windows to close first, so nothing unsaved is lost. Then what is left of it in the background ends too. */
+  async function quit(app) {
+    const path = pathOf(app), still = () => windows.filter((w) => app.windows.some((x) => x.id === w.id));
+    for (const w of app.windows) place.close(w.id);
+    for (let i = 0; i < 40 && still().length; i++) await new Promise((r) => setTimeout(r, 250));
+    // It is asking something, such as whether to save. That goes first.
+    if (still().length) return place.toWindow(still()[0].id, false);
+    await new Promise((r) => setTimeout(r, 1500));
+    if (path) await place.speed({ do: "end", path }).catch((e) => console.warn(e.message));
+  }
 
   await widget.webview.listen("ondah::dock", async ({ payload: { key } }) => {
     const app = menuFor;
     if (!app) return;
     if (key === "run") return place.run(app);
     if (key === "close") return void app.windows.forEach((w) => place.close(w.id));
-    if (key === "quit") return void app.windows.forEach((w) => say(SeelenCommand.WegKillApp, { id: w.id }));
+    if (key === "alone" || key === "touch") return screen.leaveAlone(app, key === "alone");
+    if (key === "quit") return void quit(app);
     const next = keep(await invoke(SeelenCommand.StateGetWegItems), app, key === "keep", crypto.randomUUID());
     try { await invoke(SeelenCommand.StateWriteWegItems, { items: next }); } catch (e) { return console.error(e); }
     items = next; screen.set({ items });

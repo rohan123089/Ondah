@@ -17,12 +17,13 @@ import { Tasks } from "./tasks.mjs";
 import { isPage, read as article } from "./article.mjs";
 import { getPage } from "./fetch-page.mjs";
 import { Apps } from "./apps.mjs";
+import { Speed } from "./speed.mjs";
 import { Drives } from "./drives.mjs";
 
 const OURS = /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)$/;
 const LIMIT = 200_000;
 
-export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, apps = null, page = getPage, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
+export function serve(settings, { pages = {}, calendars = new Calendars(), now = () => new Date(), blocker = new Blocker(), study = new Study(settings, blocker, now), programs = new Programs(), drives = new Drives(), updates = null, apps = null, speed = new Speed(settings), page = getPage, guesses = new Guesses(path.join(folder(), "suggested.json"), fs), claude = { there: false }, sync = { shown: { on: false, last: 0 }, soon() {} }, stop = () => {} } = {}) {
   let vault = null;
   const notes = () => {
     if (!settings.all.notes) throw new Problem("Ondah doesn't know where your notes are yet. Run install.ps1 again.", 503);
@@ -124,6 +125,14 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     async "GET /apps"() { return { apps: await apps.shown() }; },
     async "POST /apps"({ start }) { return apps.start(String(start)); },
 
+    async "GET /speed"() { return speed.shown; },
+    async "POST /speed"({ do: what, idle, after, alone, path: file }) {
+      if (what === "idle" && Array.isArray(idle)) return speed.idle(idle);
+      if (what === "change") return speed.change({ after, alone });
+      if (what === "end") return speed.end(file);
+      throw new Problem("Ondah doesn't know that.", 400);
+    },
+
     async "GET /read"() { return { items: (await notes().reads()).reverse() }; },
     async "POST /read"({ do: what, raw, url }) {
       const v = notes();
@@ -187,6 +196,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
       await blocker.off();
       await tasks.close();
       await sync.stop?.();
+      await speed.wakeAll().catch(() => {});
       const left = await programs.examMode();
       setTimeout(stop, 1000);
       return { left };
@@ -223,7 +233,7 @@ export function serve(settings, { pages = {}, calendars = new Calendars(), now =
     },
 
     async "PUT /settings"(want) {
-      delete want.notes; // Only the installer says where the notes are.
+      delete want.notes; delete want.slowAfter; delete want.alone; // Only the installer says where the notes are.
       await settings.change(want);
       return { settings: settings.shown };
     },

@@ -12,6 +12,7 @@ import { serve } from "./server.mjs";
 import { Study } from "./study.mjs";
 import { kulaState, Sync } from "./sync.mjs";
 import { Blocker } from "./blocker.mjs";
+import { Speed } from "./speed.mjs";
 import { Updates } from "./updates.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -46,16 +47,18 @@ if (process.argv[2] === "--claude-notes") { await talk(settings.all.notes); proc
 if (process.argv[2] === "--spare-browsers") { await new Blocker().spareBrowsers().catch(() => process.exit(1)); process.exit(0); }
 
 // Used when Ondah is taken off, so no site stays blocked.
-if (process.argv[2] === "--unblock") { const problem = await new Blocker().off(); if (problem) console.error(problem); process.exit(problem ? 1 : 0); }
+if (process.argv[2] === "--unblock") { await new Speed(settings).load(); const problem = await new Blocker().off(); if (problem) console.error(problem); process.exit(problem ? 1 : 0); }
 
 const blocker = new Blocker();
 const study = await new Study(settings, blocker).load();
 const claude = new Claude({ folder: path.join(folder(), "claude"), reader: [process.execPath, fileURLToPath(import.meta.url), "--claude-notes"] });
 const sync = await new Sync(settings).load();
+const speed = new Speed(settings);
+speed.load().catch((e) => console.error(e.message));
 const updates = new Updates();
 updates.tidy();
 const page = (name) => fs.readFileSync(path.join(here, "pages", `${name}.html`), "utf8");
-const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, updates, stop: () => process.exit(0) });
+const server = serve(settings, { pages: { "/": page("home"), "/see/memo": page("memo"), "/see/study": page("study"), "/see/notes": page("notes") }, blocker, study, claude, sync, updates, speed, stop: () => process.exit(0) });
 server.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? "Ondah's helper is already running." : e);
   process.exit(e.code === "EADDRINUSE" ? 0 : 1);

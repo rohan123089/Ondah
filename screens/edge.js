@@ -2,6 +2,8 @@
 import { h, kept } from "./tools.js";
 import { click, dockApps } from "./dock-apps.js";
 import { peek } from "./peek.js";
+import { idleApps } from "./speed.js";
+import { speedView } from "./speed-view.js";
 import { more } from "./more.js";
 import { messages } from "./messages-view.js";
 
@@ -29,12 +31,24 @@ export function edge(root, place) {
   const quiet = h("button", { onclick: () => place.quiet(s.mode === "All") });
   const waiting = h("button", { onclick: () => { mail.fresh(); setView("mail"); } });
   const mail = messages({ open: place.openNote, clear: place.clearNotes, back: () => setView(""), all: go("@seelen/notifications") });
-  const rest = more(place, { back: () => setView(""), leave: () => setPanel(false), popup: (id) => go(id)() });
+  const rest = more(place, { back: () => setView(""), leave: () => setPanel(false), popup: (id) => go(id)(), speed: () => { slow.draw(); setView("speed"); } });
+  let speed = { there: false, after: 0, alone: [], slowed: [] }, devices = [];
+  const used = new Map(), allApps = () => (s.items ? dockApps(s.items, s.windows, null) : []);
+  const slow = speedView(place, { back: () => setView("more"), state: () => ({ speed, apps: allApps(), players: s.players, ins: devices }), changed: (next) => { speed = next; checkIdle(); } });
+  /** Once a minute, and at once when you return to an app that runs quietly. */
+  async function checkIdle() {
+    if (!speed.there || !s.items) return;
+    const idle = idleApps(allApps(), { used, focused: s.focused, after: speed.after, alone: speed.alone, players: s.players, ins: devices });
+    if (!speed.after && !speed.slowed.length) return;
+    try { speed = await place.speed({ do: "idle", idle }); if (!slow.root.hidden) slow.draw(); } catch { /* the next minute tries again */ }
+  }
+  const askSpeed = () => place.speed().then((x) => { speed = x; checkIdle(); }, () => {});
+  askSpeed(); setInterval(() => (speed.there ? checkIdle() : askSpeed()), 60_000);
   const moreButton = h("button", { onclick: () => { rest.fresh(); setView("more"); } }, "More");
   const setView = (name) => {
-    const had = panel.contains(document.activeElement), from = rest.root.hidden ? waiting : moreButton;
-    panel.classList.toggle("reading", Boolean(name)); mail.root.hidden = name !== "mail"; rest.root.hidden = name !== "more";
-    if (had) (name ? (name === "mail" ? mail : rest).root.querySelector("button") : from).focus();
+    const had = panel.contains(document.activeElement), from = mail.root.hidden ? moreButton : waiting;
+    panel.classList.toggle("reading", Boolean(name)); mail.root.hidden = name !== "mail"; rest.root.hidden = name !== "more"; slow.root.hidden = name !== "speed";
+    if (had) (name ? ({ mail, more: rest, speed: slow })[name].root.querySelector("button") : from).focus();
   };
   const plugged = h("div", { class: "row", hidden: true });
   function drawPlugged() {
@@ -52,7 +66,7 @@ export function edge(root, place) {
     batteryRow, row("Wi-Fi", wifi), row("Bluetooth", blue), h("div", { class: "row" }, mute, sound), lightRow, plugged,
     row("Messages", h("span", { class: "two" }, quiet, waiting)),
     h("div", { class: "ends" }, h("button", { onclick: () => { setPanel(false); place.note(); } }, "Sticky note"), h("button", { onclick: go("@seelen/system-tray") }, "Hidden apps"), moreButton,
-      h("button", { onclick: () => { setPanel(false); place.sleep(); } }, "Sleep"), h("button", { onclick: go("@seelen/power-menu") }, "Turn off"), hide), mail.root, rest.root);
+      h("button", { onclick: () => { setPanel(false); place.sleep(); } }, "Sleep"), h("button", { onclick: go("@seelen/power-menu") }, "Turn off"), hide), mail.root, rest.root, slow.root);
 
   /* ---- The dock ---- */
   const line = h("button", { class: "line", "aria-label": "Show your apps", tabindex: "-1", onclick: () => setDock(!dockUp) }, h("i"));
@@ -174,7 +188,10 @@ export function edge(root, place) {
   draw(); tick();
   return {
     mouse,
-    set(next) { s = { ...s, ...next }; if (next.notes) mail.set(next.notes); if (next.rest) rest.set(next.rest); if (s.full) { setPanel(false); setDock(false); } draw(); },
+    speed: () => speed, leaveAlone: (app, on) => slow.alone((app.windows[0]?.process?.path ?? app.item.path ?? "").toLowerCase(), app.name, on),
+    set(next) { s = { ...s, ...next }; if (next.notes) mail.set(next.notes); if (next.rest) rest.set(next.rest); if (next.rest?.ins) devices = next.rest.ins;
+      if ("focused" in next && speed.after) { const now = s.windows.find((w) => w.id === s.focused)?.process?.path?.toLowerCase(); if (now) { used.set(now, Date.now()); if (speed.slowed.includes(now)) checkIdle(); } }
+      if (s.full) { setPanel(false); setDock(false); } draw(); },
     /** From its shortcut, so the keyboard goes along. */
     async keys() { if (panelUp) return setPanel(false); if (s.full) return; byKeys = true; setPanel(true); await place.typing(true); panel.querySelector("button")?.focus(); },
   };

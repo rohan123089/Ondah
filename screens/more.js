@@ -7,7 +7,7 @@ const PAGES = [["Night light", "ms-settings:nightlight"], ["Battery saver", "ms-
   ["Task Manager", "taskmgr.exe"], ["All settings", "ms-settings:"]];
 const FLY = ["WiFi", "Bluetooth", "MobileBroadband"];
 
-export function more(place, { back, leave, popup }) {
+export function more(place, { back, leave, popup, speed }) {
   let s = { drives: [], blue: [], outs: [], ins: [], radios: [], spot: null, up: null }, busy = "", said = {}, shown = "";
   const root = h("div", { class: "mail more", hidden: true });
   const chosen = (all) => all.find((d) => d.isDefaultMultimedia);
@@ -72,7 +72,7 @@ export function more(place, { back, leave, popup }) {
       pick(s.outs, "Sound comes from"), pick(s.ins, "Microphone"),
       h("h2", {}, "Switches"),
       h("div", { class: "grid" }, s.radios.length > 0 && toggle("Airplane mode", airplane(), fly), s.spot && toggle("Mobile hotspot", s.spot.state === "On", () => place.hotspot(s.spot.state !== "On")),
-        mic && toggle("Microphone off", mic.muted, () => place.muteDevice(mic.id)), h("button", { onclick: () => popup("@seelen/media-popup") }, "App volumes"), h("button", { onclick: () => popup("@seelen/keyboard-selector") }, "Keyboard language")),
+        mic && toggle("Microphone off", mic.muted, () => place.muteDevice(mic.id)), h("button", { onclick: speed }, "App speed"), h("button", { onclick: () => popup("@seelen/media-popup") }, "App volumes"), h("button", { onclick: () => popup("@seelen/keyboard-selector") }, "Keyboard language")),
       h("h2", {}, "Opens in Windows"),
       h("div", { class: "grid" }, PAGES.map(([name, at]) => h("button", { onclick: () => { leave(); place.start(at); } }, name))),
       ondah()));

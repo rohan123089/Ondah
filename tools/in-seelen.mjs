@@ -27,10 +27,11 @@ fs.mkdirSync(path.join(dir, "Medical School"));
 fs.writeFileSync(path.join(dir, "Medical School/Hypertension.md"), "Two or more readings on two or more visits.\n");
 let stopped = false;
 const programs = { async open(f) { opened.push(path.basename(f)); }, async examMode() { return ["Windhawk"]; } };
+let pace = { there: true, after: 0, alone: [], slowed: [] }; const paced = [], ended = [];
 let plugged = [], ejects = [], up = { here: "0.13.0", ready: null, busy: "", last: { ok: true, version: "0.13.0" }, page: "https://github.com/x" };
 let appWindow = ""; fs.mkdirSync(path.join(dir, "School/Study"), { recursive: true }); fs.writeFileSync(path.join(dir, "School/Study/space.md"), "---\ntype: space\nview: d.html\n---\n"); fs.writeFileSync(path.join(dir, "School/Study/d.html"), "<title>Understory</title>");
 programs.window = async (u) => { appWindow = u; };
-const server = serve(settings, { blocker, pages, programs, updates: { shown: async () => up, check: async () => (up = { ...up, ready: { version: "0.14.0", words: "- **Study** has Understory\n- Faster start" } }), apply: async () => (up = { ...up, busy: "placing" }) }, drives: { list: async () => plugged, eject: async (id) => { const how = ejects.shift(); if (how === "out") plugged = plugged.filter((d) => d.id !== id); return how; } }, stop: () => { stopped = true; } });
+const server = serve(settings, { blocker, pages, programs, updates: { shown: async () => up, check: async () => (up = { ...up, ready: { version: "0.14.0", words: "- **Study** has Understory\n- Faster start" } }), apply: async () => (up = { ...up, busy: "placing" }) }, speed: { get shown() { return pace; }, async idle(p) { paced.push(p); return (pace = { ...pace, slowed: pace.after ? p : [] }); }, async change({ after, alone }) { return (pace = { ...pace, ...(after === undefined ? {} : { after }), ...(alone ? { alone } : {}) }); }, async end(p) { ended.push(p); return { ended: true }; }, async wakeAll() {} }, drives: { list: async () => plugged, eject: async (id) => { const how = ejects.shift(); if (how === "out") plugged = plugged.filter((d) => d.id !== id); return how; } }, stop: () => { stopped = true; } });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
 const loader = (await build({ entryPoints: [path.join(seelen, "src/ui/vanilla/third_party/index.ts")], bundle: true, write: false, outdir: "x", format: "esm" })).outputFiles;
@@ -303,11 +304,16 @@ for (const scheme of ["light", "dark"]) {
   assert.equal(e.asked("run")[0][1].program, "C:\\anki.exe");
   await at(720, 200); await at(720, 519, 750);
   await e.p.getByRole("button", { name: "Spotify, open" }).click({ button: "right" }); await e.p.waitForTimeout(100);
-  assert.deepEqual(e.asked("trigger_context_menu")[0][1].menu.items.map((i) => i.label ?? "-"), ["Open Spotify again", "Keep in the dock", "-", "Close", "Quit, nothing left running"]);
+  assert.deepEqual(e.asked("trigger_context_menu")[0][1].menu.items.map((i) => i.label ?? "-"), ["Open Spotify again", "Keep in the dock", "-", "Close", "Quit, nothing left running", "Leave alone: never slow or quit it"]);
   await e.p.evaluate(() => window.fire("ondah::dock", { key: "keep" })); await e.p.waitForTimeout(200);
   assert.equal(e.asked("state_write_weg_items")[0][1].items.center.at(-1).displayName, "Spotify");
   assert.equal(e.asked("plugin:event|emit")[0][1].event, "hidden::sync-dock-items");
   assert.equal(e.asked("plugin:event|emit")[0][1].payload.state.items.length, 9);
+  // Quit asks the windows first, and ends the rest only once they are gone.
+  { const had = ended.length, at0 = e.asked("weg_close_app").length; await e.p.evaluate(() => window.fire("ondah::dock", { key: "quit" })); await e.p.waitForTimeout(600); assert.equal(e.asked("weg_close_app").length, at0 + 1); assert.equal(ended.length, had, "not while a window is open"); assert.equal(e.asked("weg_kill_app").length, 0);
+    e.push("user::windows-changed", edgeWindows.filter((w) => w.id !== "spotify")); await e.p.waitForTimeout(2200); assert.equal(ended.length, had + 1); assert.match(ended.at(-1), /spotify\.exe$/i); e.push("user::windows-changed", edgeWindows); await e.p.waitForTimeout(200); }
+  await e.p.evaluate(() => window.fire("ondah::dock", { key: "alone" })); await e.p.waitForTimeout(200); assert.equal(pace.alone[0].name, "Spotify"); await at(720, 200); await at(720, 519, 750);
+  await e.p.getByRole("button", { name: "Spotify, open" }).click({ button: "right" }); await e.p.waitForTimeout(100); assert.deepEqual(e.asked("trigger_context_menu").at(-1)[1].menu.items.map((i) => i.label ?? "-").slice(-2), ["Close", "Stop leaving it alone"]); await e.p.evaluate(() => window.fire("ondah::dock", { key: "touch" })); await e.p.waitForTimeout(200); assert.equal(pace.alone.length, 0);
   // What is playing.
   const song = { umid: "Spotify!App", title: "A rather long song name that has to be cut", author: "Somebody", owner: { name: "Spotify" }, playing: true, default: true, availableControls: { previous: true, next: true } };
   assert.equal(await e.p.locator(".song").count(), 0); e.push("media-sessions", [{ ...song, umid: "Chrome", title: "Lecture 14", default: false, playing: false }, song]); await at(720, 200); await at(720, 519, 750);
@@ -370,18 +376,23 @@ for (const scheme of ["light", "dark"]) {
   await at(700, 100, 700); plugged = [{ id: "USB\\V1", name: "LECTURES", about: "E:, 64 GB" }, { id: "USB\\V2", name: "Samsung T7", about: "F:, 1 TB" }]; ejects = ["used", "out"];
   await at(1420, 500, 1000); await e.p.getByText("2 connected").waitFor(); { const r = await e.p.getByRole("button", { name: "Show", exact: true }).boundingBox(); await at(r.x + 10, r.y + 10, 60); } await e.p.getByRole("button", { name: "Show", exact: true }).click(); await e.p.waitForTimeout(150);
   await e.p.screenshot({ path: path.join(out, `edge-more-${scheme}.png`) });
-  const tap = async (name) => { const b = e.p.locator(".more").getByRole("button", { name, exact: true }).first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await at(r.x + r.width / 2, r.y + r.height / 2, 60); await b.click(); await e.p.waitForTimeout(150); };
-  await tap("Eject"); await e.p.getByText("Something still uses LECTURES. Close its files and try again.").waitFor(); await e.p.screenshot({ path: path.join(out, `edge-more-used-${scheme}.png`) }); await tap("Eject"); await e.p.getByText("You can unplug LECTURES now.").waitFor(); assert.equal(await e.p.locator("li.thing").count(), 2);
+  const tap = async (name) => { const b = e.p.locator(".more:not([hidden])").getByRole("button", { name, exact: true }).first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await at(r.x + r.width / 2, r.y + r.height / 2, 60); await b.click(); await e.p.waitForTimeout(150); };
+  await tap("Eject"); await e.p.getByText("Something still uses LECTURES. Close its files and try again.").waitFor(); await e.p.screenshot({ path: path.join(out, `edge-more-used-${scheme}.png`) }); await tap("Eject"); await e.p.getByText("You can unplug LECTURES now.").waitFor(); assert.equal(await e.p.locator(".more:not([hidden]) li.thing").count(), 2);
   await tap("Disconnect"); assert.deepEqual(e.asked("disconnect_bluetooth_device").at(-1)[1], { id: "h" });
   await tap("Headphones (FiiO EH11)"); assert.deepEqual(e.asked("media_set_default_device").map((c) => c[1]).slice(-2), [{ id: "hp", role: "multimedia" }, { id: "hp", role: "console" }]);
   await tap("Airplane mode"); assert.deepEqual(e.asked("set_radios_state").map((c) => c[1]).slice(-2), [{ kind: "WiFi", enabled: false }, { kind: "Bluetooth", enabled: false }]);
   e.push("radio::changed", [{ kind: "WiFi", isEnabled: false }, { kind: "Bluetooth", isEnabled: false }]); await e.p.waitForTimeout(150); assert.equal(await e.p.getByRole("button", { name: "Airplane mode" }).getAttribute("aria-pressed"), "true");
   await tap("Airplane mode"); assert.deepEqual(e.asked("set_radios_state").at(-1)[1], { kind: "Bluetooth", enabled: true });
   await tap("Mobile hotspot"); assert.deepEqual(e.asked("set_network_hotspot_state")[0][1], { enabled: true }); await tap("Microphone off"); assert.equal(e.asked("media_toggle_mute").at(-1)[1].deviceId, "mic");
-  await e.p.locator(".more .list").evaluate((x) => x.scrollTo(0, 9999)); await e.p.screenshot({ path: path.join(out, `edge-more-end-${scheme}.png`) });
+  await e.p.locator(".more:not([hidden]) .list").evaluate((x) => x.scrollTo(0, 9999)); await e.p.screenshot({ path: path.join(out, `edge-more-end-${scheme}.png`) });
   up = { ...up, ready: null, busy: "" };
-  await tap("Check for updates"); await e.p.getByText("Version 0.14.0 is ready").waitFor(); await e.p.getByText("Study has Understory").waitFor(); await e.p.locator(".more .list").evaluate((x) => x.scrollTo(0, 9999)); await e.p.screenshot({ path: path.join(out, `edge-update-${scheme}.png`) });
+  await tap("Check for updates"); await e.p.getByText("Version 0.14.0 is ready").waitFor(); await e.p.getByText("Study has Understory").waitFor(); await e.p.locator(".more:not([hidden]) .list").evaluate((x) => x.scrollTo(0, 9999)); await e.p.screenshot({ path: path.join(out, `edge-update-${scheme}.png`) });
   await tap("Update"); await e.p.getByText("Updating. The screen goes plain").waitFor(); up = { ...up, busy: "", last: { ok: false, version: "0.14.0", words: "The version you had is back. The reason: a test." } }; await e.p.getByText("The last update didn't go on.").waitFor(); up = { ...up, ready: null, last: null };
+  // App speed: off until you turn it on, and every app is yours to leave alone.
+  await tap("App speed"); const speedPage = e.p.locator(".more:not([hidden])"); assert.equal(await speedPage.getByRole("button", { name: "Off" }).getAttribute("aria-pressed"), "true"); await speedPage.getByText("Slows its own tabs").waitFor();
+  const tapIn = async (name) => { const b = speedPage.getByRole("button", { name, exact: true }); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await at(r.x + r.width / 2, r.y + r.height / 2, 60); await b.click(); await e.p.waitForTimeout(200); };
+  await tapIn("30 min"); assert.equal(pace.after, 30); await tapIn("Leave Notepad alone"); assert.equal(pace.alone[0].name, "Notepad"); await speedPage.getByText("Never slowed or quit").waitFor(); await speedPage.locator(".list").evaluate((x) => x.scrollTo(0, 0)); await e.p.screenshot({ path: path.join(out, `edge-speed-${scheme}.png`) });
+  pace = { ...pace, after: 0, alone: [], slowed: [] }; await tapIn("Off"); await tapIn("Back");
   await tap("Night light"); assert.equal(e.asked("run").at(-1)[1].program, "ms-settings:nightlight"); await e.p.waitForTimeout(500); assert.equal(await e.p.locator(".spread").count(), 0); plugged = [];
   e.push("radio::changed", [{ kind: "WiFi", isEnabled: true }, { kind: "Bluetooth", isEnabled: true }]); await at(700, 100, 700);
   // From the keyboard, then away with Escape.

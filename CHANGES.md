@@ -1,5 +1,11 @@
 # What's new
 
+## 0.17.0
+
+- **App speed**, under More in the corner: apps you haven't used for a while can run quietly. It is off until you pick a time.
+- You choose which apps are left alone. Those are never slowed or quit.
+- **Quit** now asks an app's windows to close first, so unsaved work isn't lost.
+
 ## 0.16.0
 
 - **To read** on Home: your saved links open as plain, clean text, and your place is kept.

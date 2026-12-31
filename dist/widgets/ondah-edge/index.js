@@ -230,6 +230,80 @@ function peek(place, { leave }) {
   };
 }
 
+// screens/speed.js
+var lower2 = (p) => String(p ?? "").toLowerCase();
+var pathOf = (app) => lower2(app.windows[0]?.process?.path ?? app.item?.path);
+var isBrowser = (path) => /\\(?:chrome|msedge|firefox|brave|vivaldi|opera|arc)\.exe$/i.test(path);
+function working(app, { players = [], ins = [] }) {
+  const name = lower2(app.windows[0]?.appName ?? app.name), path = pathOf(app), umid = lower2(app.windows[0]?.umid ?? app.item?.umid), exe = path.split("\\").at(-1).replace(/\.exe$/, "");
+  const is = (x) => x && (x === name || x === umid || x === exe || x === `${exe}.exe`);
+  return players.some((p) => p.playing && (is(lower2(p.umid)) || is(lower2(p.owner?.name)))) || ins.some((d) => (d.sessions ?? []).some((s) => !s.isSystem && (is(lower2(s.name)) || app.windows.some((w) => w.process?.id === s.processId) || lower2(s.appId).includes(`\\${exe}.exe`))));
+}
+function idleApps(apps, { used, focused, after, alone, players, ins }, now = Date.now()) {
+  if (!after) return [];
+  const keep2 = new Set(alone.map((a) => a.path)), out = [];
+  for (const a of apps) {
+    const path = pathOf(a);
+    if (!path || !a.windows.length) continue;
+    if (a.windows.some((w) => w.id === focused) || !used.has(path) || working(a, { players, ins })) {
+      used.set(path, now);
+      continue;
+    }
+    if (!keep2.has(path) && !isBrowser(path) && now - used.get(path) >= after * 6e4) out.push(path);
+  }
+  return out;
+}
+
+// screens/speed-view.js
+var TIMES = [[0, "Off"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]];
+function speedView(place, { back, state, changed }) {
+  const root = h("div", { class: "mail more", hidden: true });
+  let wrong = "";
+  async function put(want) {
+    wrong = "";
+    try {
+      changed(await place.speed({ do: "change", ...want }));
+    } catch (e) {
+      wrong = e.message;
+    }
+    draw();
+  }
+  function alone(path, name, on) {
+    const { alone: now } = state().speed;
+    return put({ alone: on ? [...now.filter((a) => a.path !== path), { path, name }] : now.filter((a) => a.path !== path) });
+  }
+  function draw() {
+    const { speed: s, apps, players, ins } = state(), top = root.querySelector(".list")?.scrollTop ?? 0, at = root.contains(document.activeElement) ? [...root.querySelectorAll("button")].indexOf(document.activeElement) : -1;
+    const open = apps.filter((a) => a.windows.length && pathOf(a)).map((a) => ({ path: pathOf(a), name: a.name, busy: working(a, { players, ins }) }));
+    const rest = s.alone.filter((a) => !open.some((o) => o.path === a.path)), kept2 = new Set(s.alone.map((a) => a.path));
+    const says = (a) => kept2.has(a.path) ? "Never slowed or quit" : isBrowser(a.path) ? "Slows its own tabs" : a.busy ? "In use now, so left alone" : s.slowed.includes(a.path) ? "Running quietly" : a.gone ? "Not open" : "";
+    root.replaceChildren(h("header", {}, h("button", { onclick: back }, "Back")), h(
+      "div",
+      { class: "list" },
+      h("h2", {}, "Apps you aren't using"),
+      h("p", { class: "note" }, "They keep running, but quietly, so the app in front stays quick. They speed up again when you return."),
+      wrong && h("p", { class: "bad", role: "status" }, wrong),
+      h("div", { class: "times", role: "group", "aria-label": "Slow an app down after" }, TIMES.map(([n, label]) => h("button", { "aria-pressed": String(s.after === n), onclick: () => put({ after: n }) }, label))),
+      h("h2", {}, "Leave alone"),
+      h("p", { class: "note" }, "Choose apps that must never be slowed or quit, such as a recorder or a backup. Apps that play or use the microphone are left alone by themselves."),
+      h(
+        "ul",
+        {},
+        [...open, ...rest.map((a) => ({ ...a, gone: true }))].sort((a, b) => a.name.localeCompare(b.name)).map((a) => h(
+          "li",
+          { class: "thing" },
+          h("span", {}, h("b", {}, a.name), says(a) && h("small", {}, says(a))),
+          h("button", { "aria-pressed": String(kept2.has(a.path)), "aria-label": `Leave ${a.name} alone`, onclick: () => alone(a.path, a.name, !kept2.has(a.path)) }, "Leave alone")
+        )),
+        !open.length && !rest.length && h("li", { class: "none" }, "Open an app and it shows here.")
+      )
+    ));
+    root.querySelector(".list").scrollTop = top;
+    if (at >= 0) root.querySelectorAll("button")[Math.min(at, root.querySelectorAll("button").length - 1)]?.focus();
+  }
+  return { root, draw, alone };
+}
+
 // screens/more.js
 var PAGES = [
   ["Night light", "ms-settings:nightlight"],
@@ -245,7 +319,7 @@ var PAGES = [
   ["All settings", "ms-settings:"]
 ];
 var FLY = ["WiFi", "Bluetooth", "MobileBroadband"];
-function more(place, { back, leave, popup }) {
+function more(place, { back, leave, popup, speed }) {
   let s = { drives: [], blue: [], outs: [], ins: [], radios: [], spot: null, up: null }, busy = "", said2 = {}, shown = "";
   const root = h("div", { class: "mail more", hidden: true });
   const chosen = (all) => all.find((d) => d.isDefaultMultimedia);
@@ -275,10 +349,10 @@ function more(place, { back, leave, popup }) {
     kept.set("radios", s.radios.filter((r) => r.isEnabled).map((r) => r.kind));
     for (const r of s.radios) if (FLY.includes(r.kind) && r.isEnabled) place.radio(r.kind, false);
   }
-  let telling = "", working = "";
+  let telling = "", working2 = "";
   async function update(what) {
-    if (working) return;
-    working = what;
+    if (working2) return;
+    working2 = what;
     telling = "";
     draw();
     try {
@@ -288,7 +362,7 @@ function more(place, { back, leave, popup }) {
     } catch (e) {
       telling = e.message;
     }
-    working = "";
+    working2 = "";
     draw();
   }
   function follow() {
@@ -296,7 +370,7 @@ function more(place, { back, leave, popup }) {
       const up = await place.update("look").catch(() => null);
       if (up && !up.busy) {
         clearInterval(wait);
-        working = "";
+        working2 = "";
         s = { ...s, up };
         draw();
       }
@@ -309,13 +383,13 @@ function more(place, { back, leave, popup }) {
     return [
       h("h2", {}, "Ondah"),
       (telling || failed) && h("p", { class: telling === "This is the newest version." ? "good" : "bad", role: "status" }, telling || `The last update didn't go on. ${failed}`),
-      working === "put" ? h("p", { class: "good", role: "status" }, "Updating. The screen goes plain for a moment, then the new Ondah comes up by itself.") : h(
+      working2 === "put" ? h("p", { class: "good", role: "status" }, "Updating. The screen goes plain for a moment, then the new Ondah comes up by itself.") : h(
         "div",
         { class: "thing" },
         h("span", {}, h("b", {}, up.ready ? `Version ${up.ready.version} is ready` : `Version ${up.here}`), h("small", {}, up.ready ? `You have ${up.here}` : up.last?.ok && up.last.version === up.here ? "Updated" : "")),
-        up.ready ? h("button", { class: "go", onclick: () => update("put") }, "Update") : h("button", { disabled: Boolean(working), onclick: () => update("check") }, working ? "Looking" : "Check for updates")
+        up.ready ? h("button", { class: "go", onclick: () => update("put") }, "Update") : h("button", { disabled: Boolean(working2), onclick: () => update("check") }, working2 ? "Looking" : "Check for updates")
       ),
-      up.ready?.words && working !== "put" && h("ul", { class: "news" }, up.ready.words.split("\n").map((l) => l.replace(/^[-*]\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 8).map((l) => h("li", {}, l))),
+      up.ready?.words && working2 !== "put" && h("ul", { class: "news" }, up.ready.words.split("\n").map((l) => l.replace(/^[-*]\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 8).map((l) => h("li", {}, l))),
       h("button", { class: "other", onclick: () => {
         leave();
         place.start(up.page);
@@ -326,7 +400,7 @@ function more(place, { back, leave, popup }) {
   const pick = (all, title) => all.length > 1 && [h("h2", {}, title), h("ul", { class: "picks" }, all.map((d) => h("li", {}, h("button", { "aria-pressed": String(d === chosen(all)), onclick: () => place.useDevice(d.id) }, d.name))))];
   const toggle = (name, on, does) => h("button", { "aria-pressed": String(on), onclick: does }, name);
   function draw(force = true) {
-    const look = JSON.stringify([s.drives, s.blue, [...s.outs, ...s.ins].map((d) => [d.id, d.name, d.isDefaultMultimedia, d.muted]), s.radios.map((r) => [r.kind, r.isEnabled]), s.spot?.state, busy, said2, s.up, telling, working]);
+    const look = JSON.stringify([s.drives, s.blue, [...s.outs, ...s.ins].map((d) => [d.id, d.name, d.isDefaultMultimedia, d.muted]), s.radios.map((r) => [r.kind, r.isEnabled]), s.spot?.state, busy, said2, s.up, telling, working2]);
     if (!force && look === shown) return;
     shown = look;
     const list = root.querySelector(".list"), top = list?.scrollTop ?? 0, at = root.contains(document.activeElement) ? [...root.querySelectorAll("button")].indexOf(document.activeElement) : -1, mic = chosen(s.ins);
@@ -355,6 +429,7 @@ function more(place, { back, leave, popup }) {
         s.radios.length > 0 && toggle("Airplane mode", airplane(), fly),
         s.spot && toggle("Mobile hotspot", s.spot.state === "On", () => place.hotspot(s.spot.state !== "On")),
         mic && toggle("Microphone off", mic.muted, () => place.muteDevice(mic.id)),
+        h("button", { onclick: speed }, "App speed"),
         h("button", { onclick: () => popup("@seelen/media-popup") }, "App volumes"),
         h("button", { onclick: () => popup("@seelen/keyboard-selector") }, "Keyboard language")
       ),
@@ -387,7 +462,7 @@ function more(place, { back, leave, popup }) {
     },
     fresh() {
       if (!busy) said2 = {};
-      if (!working) telling = "";
+      if (!working2) telling = "";
       draw();
       place.update("look").then((up) => {
         s = { ...s, up };
@@ -649,17 +724,44 @@ function edge(root, place) {
     setView("mail");
   } });
   const mail = messages({ open: place.openNote, clear: place.clearNotes, back: () => setView(""), all: go("@seelen/notifications") });
-  const rest = more(place, { back: () => setView(""), leave: () => setPanel(false), popup: (id) => go(id)() });
+  const rest = more(place, { back: () => setView(""), leave: () => setPanel(false), popup: (id) => go(id)(), speed: () => {
+    slow.draw();
+    setView("speed");
+  } });
+  let speed = { there: false, after: 0, alone: [], slowed: [] }, devices = [];
+  const used = /* @__PURE__ */ new Map(), allApps = () => s.items ? dockApps(s.items, s.windows, null) : [];
+  const slow = speedView(place, { back: () => setView("more"), state: () => ({ speed, apps: allApps(), players: s.players, ins: devices }), changed: (next) => {
+    speed = next;
+    checkIdle();
+  } });
+  async function checkIdle() {
+    if (!speed.there || !s.items) return;
+    const idle = idleApps(allApps(), { used, focused: s.focused, after: speed.after, alone: speed.alone, players: s.players, ins: devices });
+    if (!speed.after && !speed.slowed.length) return;
+    try {
+      speed = await place.speed({ do: "idle", idle });
+      if (!slow.root.hidden) slow.draw();
+    } catch {
+    }
+  }
+  const askSpeed = () => place.speed().then((x) => {
+    speed = x;
+    checkIdle();
+  }, () => {
+  });
+  askSpeed();
+  setInterval(() => speed.there ? checkIdle() : askSpeed(), 6e4);
   const moreButton = h("button", { onclick: () => {
     rest.fresh();
     setView("more");
   } }, "More");
   const setView = (name) => {
-    const had = panel.contains(document.activeElement), from = rest.root.hidden ? waiting : moreButton;
+    const had = panel.contains(document.activeElement), from = mail.root.hidden ? moreButton : waiting;
     panel.classList.toggle("reading", Boolean(name));
     mail.root.hidden = name !== "mail";
     rest.root.hidden = name !== "more";
-    if (had) (name ? (name === "mail" ? mail : rest).root.querySelector("button") : from).focus();
+    slow.root.hidden = name !== "speed";
+    if (had) (name ? { mail, more: rest, speed: slow }[name].root.querySelector("button") : from).focus();
   };
   const plugged = h("div", { class: "row", hidden: true });
   function drawPlugged() {
@@ -713,7 +815,8 @@ function edge(root, place) {
       hide
     ),
     mail.root,
-    rest.root
+    rest.root,
+    slow.root
   );
   const line = h("button", { class: "line", "aria-label": "Show your apps", tabindex: "-1", onclick: () => setDock(!dockUp) }, h("i"));
   const dock = h("nav", { class: "dock", "aria-label": "Your apps", inert: true });
@@ -924,10 +1027,20 @@ function edge(root, place) {
   tick();
   return {
     mouse,
+    speed: () => speed,
+    leaveAlone: (app, on) => slow.alone((app.windows[0]?.process?.path ?? app.item.path ?? "").toLowerCase(), app.name, on),
     set(next) {
       s = { ...s, ...next };
       if (next.notes) mail.set(next.notes);
       if (next.rest) rest.set(next.rest);
+      if (next.rest?.ins) devices = next.rest.ins;
+      if ("focused" in next && speed.after) {
+        const now = s.windows.find((w) => w.id === s.focused)?.process?.path?.toLowerCase();
+        if (now) {
+          used.set(now, Date.now());
+          if (speed.slowed.includes(now)) checkIdle();
+        }
+      }
       if (s.full) {
         setPanel(false);
         setDock(false);
@@ -6680,6 +6793,7 @@ async function alongTheBottom(start) {
       for (const role of ["multimedia", "console"]) await say(SeelenCommand.MediaSetDefaultDevice, { id, role });
     },
     muteDevice: (deviceId) => say(SeelenCommand.MediaToggleMute, { deviceId, sessionId: null }),
+    speed: (body) => body ? ask("POST", "/speed", body, 4e4) : ask("GET", "/speed"),
     /** Opens the app at that message. Windows then takes the message away. */
     openNote: (n) => done(SeelenCommand.ActivateNotification, { id: n.id, umid: n.appUmid, args: n.content["@launch"] ?? "", activationType: n.content["@activationType"], inputData: {} }),
     async clearNotes(ids) {
@@ -6701,17 +6815,28 @@ async function alongTheBottom(start) {
       say(SeelenCommand.TriggerContextMenu, { forwardTo: null, menu: { identifier: crypto.randomUUID(), alignX: "Center", alignY: "End", items: [
         item("run", n ? `Open ${app.name} again` : `Open ${app.name}`, "IoOpenOutline"),
         ...app.item.preventPinning ? [] : [app.item.pinned ? item("drop", "Take out of the dock", "RiUnpinLine") : item("keep", "Keep in the dock", "RiPushpinLine")],
-        ...n ? [{ type: "Separator" }, item("close", n > 1 ? `Close all ${n} windows` : "Close", "BiWindowClose"), item("quit", "Quit, nothing left running", "MdOutlineDangerous", true)] : []
+        ...n ? [{ type: "Separator" }, item("close", n > 1 ? `Close all ${n} windows` : "Close", "BiWindowClose"), ...speed().alone.some((a) => a.path === pathOf(app)) ? [] : [item("quit", "Quit, nothing left running", "MdOutlineDangerous", true)]] : [],
+        ...pathOf(app) ? [speed().alone.some((a) => a.path === pathOf(app)) ? item("touch", "Stop leaving it alone", "RiLockUnlockLine") : item("alone", "Leave alone: never slow or quit it", "RiLockLine")] : []
       ] } });
     }
   };
   const screen = start(place);
+  const speed = () => screen.speed();
+  async function quit(app) {
+    const path = pathOf(app), still = () => windows.filter((w) => app.windows.some((x) => x.id === w.id));
+    for (const w of app.windows) place.close(w.id);
+    for (let i = 0; i < 40 && still().length; i++) await new Promise((r) => setTimeout(r, 250));
+    if (still().length) return place.toWindow(still()[0].id, false);
+    await new Promise((r) => setTimeout(r, 1500));
+    if (path) await place.speed({ do: "end", path }).catch((e) => console.warn(e.message));
+  }
   await widget.webview.listen("ondah::dock", async ({ payload: { key } }) => {
     const app = menuFor;
     if (!app) return;
     if (key === "run") return place.run(app);
     if (key === "close") return void app.windows.forEach((w) => place.close(w.id));
-    if (key === "quit") return void app.windows.forEach((w) => say(SeelenCommand.WegKillApp, { id: w.id }));
+    if (key === "alone" || key === "touch") return screen.leaveAlone(app, key === "alone");
+    if (key === "quit") return void quit(app);
     const next = keep(await invoke2(SeelenCommand.StateGetWegItems), app, key === "keep", crypto.randomUUID());
     try {
       await invoke2(SeelenCommand.StateWriteWegItems, { items: next });

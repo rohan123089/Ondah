@@ -66,6 +66,7 @@ There is no bar on top, and nothing takes room from your windows.
   It turns orange when the battery is low. **Hide the drop** hides it and the short line; the corner and the edge still answer.
   Ctrl+Alt+Q opens it from the keyboard.
 - **Drives:** a plugged-in USB drive shows in the drop with **Eject**. If something still uses it, it says so and stays in.
+- **App speed:** under **More** in the drop. Choose after how long an unused app runs quietly (Windows' own efficiency mode; it starts **Off**), and which apps to **Leave alone**. Apps that play or use the microphone, browsers and Windows itself are never slowed. **Quit** closes an app's windows first; if one asks to save, Ondah stops there.
 - **More** in the drop has every drive and Bluetooth device, where sound comes from, the microphone, airplane mode, the hotspot,
   and doors to Windows' own pages such as night light, second screen, cast and VPN. **Other devices** opens Windows' own list for
   anything that isn't a drive. Airplane mode turns off Wi-Fi and Bluetooth, and later brings back what was on.
