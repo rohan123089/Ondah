@@ -29,7 +29,7 @@ Seelen's own styles. None were taken on a real laptop yet.
 
 ## Put it on
 
-Open **Ondah-Setup.exe**. It has everything inside: Seelen UI, Ondah and the Node it runs on.
+Download [Ondah-Setup.exe](https://github.com/rohan123089/Ondah/raw/download/Ondah-Setup.exe) and open it. It has everything inside: Seelen UI, Ondah and the Node it runs on.
 Handy and T3 Code are choices in Setup. T3 Code comes from the internet, Handy is inside.
 
 1. Windows may say it protected your PC, because the file isn't signed. Choose **More info**, then **Run anyway**.
@@ -56,6 +56,8 @@ It needs no GitHub login.
 **To put out a new version:** write what changed in `CHANGES.md`, raise `setup/VERSION`, commit and push `main`, then run
 `tools/publish.sh`. It tests, builds and pushes the update. The workflow in `.github/workflows` makes a GitHub release with the
 whole Setup; start it by hand.
+
+The Setup file people download is on the branch `download`. Replace it there when it should be newer.
 
 To make the Setup file yourself, see `setup/build.sh`. From this folder without Setup, `install.ps1` still works.
 
