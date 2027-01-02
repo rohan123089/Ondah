@@ -1,5 +1,5 @@
 {
-  "version": "0.23.0",
-  "words": "- **The Windows key opens Find.** Before, it opened a list that only knew apps. Alt+Space still works, and pressing again closes it.\n- **Find has two sides.** Left is there at once: windows, apps, pages and files by name. Right fills in a moment later with the words inside your files. With nothing typed, the right side is every app, A to Z.\n- **It looks through your whole laptop:** your own folders, folders of yours on C:, and your notes. It reads PDFs, Word, PowerPoint, Excel and text, and scans that Organizer has read.\n- **Several words work.** A space parts words, in any order, and the same spacing comes first. A slip of one letter is forgiven when nothing fits.\n- Windows' own settings are in Find too, such as File extensions.\n- Which folders it looks in is under More, **Ondah settings**, Where Find looks. The list stays on this laptop.",
-  "sha256": "a04f10412600d4d293aa6ccc26c7ddfc31cf2ef9a0f8216e643426bfcade3974"
+  "version": "0.23.1",
+  "words": "- **The bottom bar shows whole names.** The player at its end took room it didn't need, and every name was cut short for it.\n- **When the bar is really full,** apps that aren't open move behind a button such as **4 more**. Point at it to see them. Open apps stay in the bar as long as they fit, and the one you are in always does.",
+  "sha256": "b01877b3c35ce622f7e7e4ac5f69fc7c51694bda6f53f12fa3fdffcf979d40f7"
 }
