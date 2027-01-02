@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { click, dockApps, keep, shortName } from "../../screens/dock-apps.js";
+import { click, dockApps, keep, shortName, waiting } from "../../screens/dock-apps.js";
 
 const item = (id, displayName, p, umid = null, pinned = true) => ({ type: "AppOrFile", id, displayName, path: p, umid, pinned });
 const win = (id, appName, p, umid = null, at = 0) => ({ id, appName, umid, process: { path: p }, lastForegroundAt: at, title: id });
@@ -25,6 +25,11 @@ test("kept apps first, open ones after, one name for each app", () => {
   assert.equal(more.center.at(-1).umid, "Term"); assert.equal(items.center.length, 2);
   assert.equal(keep(items, apps[0], false).center[0].pinned, false, "still open, so it stays until it closes");
   assert.equal(keep(items, { ...apps[0], windows: [] }, false).center.length, 1);
+});
+test("a full dock: apps that aren't open wait first, the one in front never", () => {
+  const app = (key, ...ids) => ({ key, windows: ids.map((id) => ({ id })) }), apps = [app("a", 1), app("b"), app("c", 2), app("d"), app("e", 3)], wide = [50, 50, 50, 50, 50];
+  const who = (over) => [...waiting(apps, wide, over, (a) => a.key === "e")];
+  assert.deepEqual(who(0), []); assert.deepEqual(who(10), ["d"]); assert.deepEqual(who(51), ["d", "b"]); assert.deepEqual(who(101), ["d", "b", "c"]); assert.deepEqual(who(999), ["d", "b", "c", "a"]);
 });
 test("the bars go away, and come back exactly as they were", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ondah-")), f = path.join(dir, "s.json"), memory = path.join(dir, "before.json");

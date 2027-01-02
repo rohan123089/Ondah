@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ondah",
-  "version": "0.23.0",
+  "version": "0.23.1",
   "description": "Sorts your tabs, and keeps other sites closed while you study.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl1aDkaIcy7QXQ2A+4RtOhsi6MzJYq0EN94LUTS/9pP+ZU9MXuEg0YPoH248koBqZI6QfmwRVdtLJ5xpMX1aa/Zvc4GgWtyNdFB+DXXZ6sAkFvSE9NI9mCF9heYgbEbTWijotlYPUgaZr7PoqDZlNfZ99LVmPlvxAfDPhtcjfZG34idB1JVcPl3xo9qzuE+WUpyo5FA1r9hAk0B3BEcSxFKGfazx5kkt+5uLD5Yw4gQRb65zG2mvXoWMNcp26Zw1ojjLPSHLgFTEc0qJNLDRHh1E+Xe/Z66yX4TPHgp/AE2nWC+UyOtukzNT7vLahpyg7BAMQFjIsb4+ShnC+IVQkEwIDAQAB",
   "minimum_chrome_version": "121",

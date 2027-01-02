@@ -48,6 +48,19 @@ export function dockApps(items, windows, only, pages = []) {
   return [...(only ? kept.filter((a) => a.windows.length) : kept), ...rest.values(), ...sorted.values()];
 }
 
+/**
+ * Which names wait in the list when the dock is full. `over` is how much too wide it is, `wide` how wide each name is.
+ * Apps that aren't open go first, from the end, then open ones. The one in front and one that calls you always stay.
+ */
+export function waiting(apps, wide, over, stays = () => false) {
+  const out = new Set();
+  for (const open of [false, true]) for (let i = apps.length - 1; i >= 0 && over > 0; i--) {
+    if (Boolean(apps[i].windows.length) !== open || stays(apps[i])) continue;
+    out.add(apps[i].key); over -= wide[i];
+  }
+  return out;
+}
+
 /** What a click does: bring it, put it away if it was in front, or go to its next window. */
 export function click(app, focused) {
   if (!app.windows.length) return { run: true };

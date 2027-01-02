@@ -116,6 +116,15 @@ function dockApps(items, windows, only, pages = []) {
   for (const a of [...rest.values(), ...sorted.values()]) newest(a.windows);
   return [...only ? kept2.filter((a) => a.windows.length) : kept2, ...rest.values(), ...sorted.values()];
 }
+function waiting(apps, wide, over, stays = () => false) {
+  const out = /* @__PURE__ */ new Set();
+  for (const open of [false, true]) for (let i = apps.length - 1; i >= 0 && over > 0; i--) {
+    if (Boolean(apps[i].windows.length) !== open || stays(apps[i])) continue;
+    out.add(apps[i].key);
+    over -= wide[i];
+  }
+  return out;
+}
 function click(app, focused) {
   if (!app.windows.length) return { run: true };
   const front = app.windows.some((w) => w.id === focused);
@@ -718,6 +727,7 @@ var OPEN_AFTER = 220;
 var CLOSE_AFTER = 320;
 var PEEK_FIRST = 260;
 var PEEK_NEXT = 110;
+var OTHERS = "ondah others";
 var minutes = (s) => {
   const m = Math.round(s / 60);
   return m >= 90 ? `${Math.round(m / 60)} hours left` : `${m} minutes left`;
@@ -742,7 +752,7 @@ function edge(root, place) {
   const battery = h("span", { class: "now" });
   const batteryRow = row("Battery", battery);
   const quiet = h("button", { onclick: () => place.quiet(s.mode === "All") });
-  const waiting = h("button", { onclick: () => {
+  const waiting2 = h("button", { onclick: () => {
     mail.fresh();
     setView("mail");
   } });
@@ -803,7 +813,7 @@ function edge(root, place) {
     setView("more");
   } }, "More");
   const setView = (name) => {
-    const had = panel.contains(document.activeElement), from = mail.root.hidden ? moreButton : waiting;
+    const had = panel.contains(document.activeElement), from = mail.root.hidden ? moreButton : waiting2;
     panel.classList.toggle("reading", Boolean(name));
     mail.root.hidden = name !== "mail";
     rest.root.hidden = name !== "more";
@@ -844,7 +854,7 @@ function edge(root, place) {
     h("div", { class: "row" }, mute, sound),
     lightRow,
     plugged,
-    row("Messages", h("span", { class: "two" }, quiet, waiting)),
+    row("Messages", h("span", { class: "two" }, quiet, waiting2)),
     h(
       "div",
       { class: "ends" },
@@ -896,8 +906,12 @@ function edge(root, place) {
     ];
   }
   const seen = peek(place, { leave: () => setDock(false) });
+  const others = h("section", { class: "others", "aria-label": "More of your apps", inert: true });
+  const othersUp = () => others.classList.contains("on");
+  const othersButton = h("button", { class: "rest", "data-app": OTHERS, "aria-expanded": "false", onclick: () => setPeek(OTHERS) });
+  const calling = (a) => a.windows.some((w) => w.attention && w.attention !== "None"), inFront = (a) => a.windows.some((w) => w.id === s.focused);
   let apps = [], wanted = "";
-  root.replaceChildren(line, dock, seen.root, panel, drop);
+  root.replaceChildren(line, dock, others, seen.root, panel, drop);
   function drawDock() {
     apps = s.items ? dockApps(s.items, s.windows, s.only, pages) : [];
     const look = JSON.stringify([apps.map((a) => [a.key, a.name, a.item.pinned, a.windows.map((w) => [w.id, w.title, w.attention])]), s.focused, (({ umid, title, author, playing: playing2, availableControls: c } = {}) => [umid, title, author, playing2, c?.previous, c?.next])(player())]);
@@ -915,10 +929,9 @@ function edge(root, place) {
       } }, "Find"),
       apps.length > 0 && h("hr"),
       ...apps.map((a) => {
-        const front = a.windows.some((w) => w.id === s.focused), calls = a.windows.some((w) => w.attention && w.attention !== "None");
         return h("button", {
           "data-app": a.key,
-          class: [a.windows.length && "open", front && "front", calls && "calls"].filter(Boolean).join(" "),
+          class: [a.windows.length && "open", inFront(a) && "front", calling(a) && "calls"].filter(Boolean).join(" "),
           "aria-label": `${a.name}${a.windows.length ? ", open" : ""}`,
           onclick: () => {
             const what = click(a, s.focused);
@@ -938,7 +951,46 @@ function edge(root, place) {
       }),
       ...playing().filter(Boolean)
     );
+    fit();
   }
+  function fit() {
+    const names = new Map([...others.children, ...dock.children].filter((b) => b.dataset.app && b !== othersButton).map((b) => [b.dataset.app, b]));
+    const all = apps.map((a) => names.get(a.key)).filter(Boolean), had = othersUp();
+    othersButton.remove();
+    dock.classList.remove("short");
+    const after = dock.querySelector(".song")?.previousElementSibling ?? null;
+    for (const b of all) dock.insertBefore(b, after);
+    others.replaceChildren();
+    const over = () => {
+      const last = dock.lastElementChild;
+      return last.offsetLeft + last.offsetWidth + 8 - (innerWidth - 120);
+    };
+    if (over() > 0) dock.classList.add("short");
+    if (over() > 0) {
+      othersButton.textContent = `${all.length} more`;
+      dock.insertBefore(othersButton, after);
+      const gone = waiting(apps, all.map((b) => b.offsetWidth + 2), over(), (a) => inFront(a) || calling(a));
+      others.replaceChildren(...all.filter((b) => gone.has(b.dataset.app)));
+      othersButton.textContent = `${gone.size} more`;
+      if (!gone.size) othersButton.remove();
+    }
+    if (had) {
+      if (othersButton.isConnected) placeOthers();
+      else showOthers(false);
+    }
+  }
+  function placeOthers() {
+    const r = othersButton.getBoundingClientRect(), half = others.offsetWidth / 2;
+    others.style.left = `${Math.round(Math.min(Math.max(r.left + r.width / 2, half + 12), innerWidth - half - 12) - half)}px`;
+  }
+  function showOthers(on) {
+    if (on) placeOthers();
+    others.classList.toggle("on", on);
+    others.inert = !on;
+    othersButton.setAttribute("aria-expanded", String(on));
+  }
+  addEventListener("resize", fit);
+  document.fonts?.ready.then(fit);
   function draw() {
     root.classList.toggle("bare", bare);
     root.classList.toggle("full", s.full);
@@ -955,7 +1007,7 @@ function edge(root, place) {
     lightRow.hidden = s.brightness === null;
     if (!held && s.brightness !== null) light.value = s.brightness;
     quiet.textContent = s.mode === "All" ? "On" : "Only important";
-    waiting.textContent = mail.short(s.only !== null);
+    waiting2.textContent = mail.short(s.only !== null);
     hide.textContent = bare ? "Show the drop" : "Hide the drop";
     drawDock();
   }
@@ -965,7 +1017,7 @@ function edge(root, place) {
     day.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
     if (now.getSeconds() === 0) {
       mail.again();
-      waiting.textContent = mail.short(s.only !== null);
+      waiting2.textContent = mail.short(s.only !== null);
     }
   }
   function setPanel(on) {
@@ -1008,20 +1060,22 @@ function edge(root, place) {
     clearTimeout(timers.peek);
     timers.peek = 0;
     wanted = key;
+    showOthers(key === OTHERS && othersButton.isConnected);
     const app = key && apps.find((a) => a.key === key && a.windows.length), el = app && [...dock.children].find((b) => b.dataset.app === key);
     if (!el) return seen.hide();
     const r = el.getBoundingClientRect();
     seen.show(app, r.left + r.width / 2);
   }
   function pointAt(key) {
-    if (key === seen.key) {
+    const shown = othersUp() ? OTHERS : seen.key;
+    if (key === shown) {
       clearTimeout(timers.peek);
       timers.peek = 0;
       wanted = key;
     } else if (key !== wanted || !timers.peek) {
       clearTimeout(timers.peek);
       wanted = key;
-      timers.peek = setTimeout(() => setPeek(key), !key ? CLOSE_AFTER : seen.key ? PEEK_NEXT : PEEK_FIRST);
+      timers.peek = setTimeout(() => setPeek(key), !key ? CLOSE_AFTER : shown ? PEEK_NEXT : PEEK_FIRST);
     }
   }
   function later(name, want, is, set) {
@@ -1048,11 +1102,11 @@ function edge(root, place) {
     }
     if (!byKeys) later("panel", here && (panelUp ? inside(panel, x, y, 20) : x >= W - near && y >= H - near), panelUp, setPanel);
     const d = dock.getBoundingClientRect();
-    later("dock", here && !panelUp && (dockUp ? seen.key && inside(seen.root, x, y, 18) || x >= d.left - 24 && x <= d.right + 24 && y >= H - d.height - 40 : y >= H - 3 && x > W * 0.2 && x < W * 0.8 || !bare && inside(line, x, y)), dockUp, setDock);
+    later("dock", here && !panelUp && (dockUp ? seen.key && inside(seen.root, x, y, 18) || othersUp() && inside(others, x, y, 18) || x >= d.left - 24 && x <= d.right + 24 && y >= H - d.height - 40 : y >= H - 3 && x > W * 0.2 && x < W * 0.8 || !bare && inside(line, x, y)), dockUp, setDock);
     const at = here && document.elementFromPoint(x, Math.min(y, H - 1));
     if (dockUp) {
       const name = at && at.closest?.("[data-app]")?.dataset.app;
-      pointAt(name && apps.find((a) => a.key === name)?.windows.length ? name : seen.key && inside(seen.root, x, y, 18) ? seen.key : "");
+      pointAt(name === OTHERS || othersUp() && inside(others, x, y, 18) ? OTHERS : name && apps.find((a) => a.key === name)?.windows.length ? name : seen.key && inside(seen.root, x, y, 18) ? seen.key : "");
     }
     return Boolean(at && at !== root && root.contains(at));
   }

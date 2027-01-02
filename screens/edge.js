@@ -1,13 +1,13 @@
 // The bottom edge: your apps by name, and one ink drop in the corner. Both stay out of the way until you point at them.
 import { h, kept } from "./tools.js";
-import { click, dockApps } from "./dock-apps.js";
+import { click, dockApps, waiting as whoWaits } from "./dock-apps.js";
 import { peek } from "./peek.js";
 import { idleApps } from "./speed.js";
 import { speedView } from "./speed-view.js";
 import { more } from "./more.js";
 import { messages } from "./messages-view.js";
 
-const OPEN_AFTER = 220, CLOSE_AFTER = 320, PEEK_FIRST = 260, PEEK_NEXT = 110;
+const OPEN_AFTER = 220, CLOSE_AFTER = 320, PEEK_FIRST = 260, PEEK_NEXT = 110, OTHERS = "ondah others";
 const minutes = (s) => { const m = Math.round(s / 60); return m >= 90 ? `${Math.round(m / 60)} hours left` : `${m} minutes left`; };
 
 export function edge(root, place) {
@@ -95,8 +95,13 @@ export function edge(root, place) {
       can.previous !== false && press("Previous", "back", p.umid), press(p.playing ? "Pause" : "Play", "toggle", p.umid), can.next !== false && press("Next", "next", p.umid)];
   }
   const seen = peek(place, { leave: () => setDock(false) });
+  /* The names that don't fit wait in a list above the dock, behind one button that says how many. */
+  const others = h("section", { class: "others", "aria-label": "More of your apps", inert: true });
+  const othersUp = () => others.classList.contains("on");
+  const othersButton = h("button", { class: "rest", "data-app": OTHERS, "aria-expanded": "false", onclick: () => setPeek(OTHERS) });
+  const calling = (a) => a.windows.some((w) => w.attention && w.attention !== "None"), inFront = (a) => a.windows.some((w) => w.id === s.focused);
   let apps = [], wanted = "";
-  root.replaceChildren(line, dock, seen.root, panel, drop);
+  root.replaceChildren(line, dock, others, seen.root, panel, drop);
 
   function drawDock() {
     apps = s.items ? dockApps(s.items, s.windows, s.only, pages) : [];
@@ -106,13 +111,39 @@ export function edge(root, place) {
     if (seen.key) seen.fresh(apps.find((a) => a.key === seen.key));
     dock.replaceChildren(h("button", { onclick: () => { setDock(false); place.home(); } }, "Home"), h("button", { onclick: () => { setDock(false); place.find(); } }, "Find"),
       apps.length > 0 && h("hr"), ...apps.map((a) => {
-        const front = a.windows.some((w) => w.id === s.focused), calls = a.windows.some((w) => w.attention && w.attention !== "None");
-        return h("button", { "data-app": a.key, class: [a.windows.length && "open", front && "front", calls && "calls"].filter(Boolean).join(" "), "aria-label": `${a.name}${a.windows.length ? ", open" : ""}`,
+        return h("button", { "data-app": a.key, class: [a.windows.length && "open", inFront(a) && "front", calling(a) && "calls"].filter(Boolean).join(" "), "aria-label": `${a.name}${a.windows.length ? ", open" : ""}`,
           onclick: () => { const what = click(a, s.focused); if (what.run) place.run(a); else place.toWindow(what.id, what.wasFocused); if (a.windows.length < 2) setDock(false); },
           onauxclick: (e) => { if (e.button === 1 && a.windows[0]) place.close(a.windows[0].id); },
           oncontextmenu: (e) => { e.preventDefault(); setPeek(""); place.menu(a); } }, h("span", {}, a.name));
       }), ...playing().filter(Boolean));
+    fit();
   }
+  /** Names are never cut to make room. First the song gets shorter, then the apps you don't have open wait in the list. */
+  function fit() {
+    const names = new Map([...others.children, ...dock.children].filter((b) => b.dataset.app && b !== othersButton).map((b) => [b.dataset.app, b]));
+    const all = apps.map((a) => names.get(a.key)).filter(Boolean), had = othersUp();
+    othersButton.remove(); dock.classList.remove("short");
+    const after = dock.querySelector(".song")?.previousElementSibling ?? null;
+    for (const b of all) dock.insertBefore(b, after);
+    others.replaceChildren();
+    const over = () => { const last = dock.lastElementChild; return last.offsetLeft + last.offsetWidth + 8 - (innerWidth - 120); };
+    if (over() > 0) dock.classList.add("short");
+    if (over() > 0) {
+      othersButton.textContent = `${all.length} more`; dock.insertBefore(othersButton, after);
+      const gone = whoWaits(apps, all.map((b) => b.offsetWidth + 2), over(), (a) => inFront(a) || calling(a));
+      others.replaceChildren(...all.filter((b) => gone.has(b.dataset.app)));
+      othersButton.textContent = `${gone.size} more`;
+      if (!gone.size) othersButton.remove();
+    }
+    if (had) { if (othersButton.isConnected) placeOthers(); else showOthers(false); }
+  }
+  function placeOthers() {
+    const r = othersButton.getBoundingClientRect(), half = others.offsetWidth / 2;
+    others.style.left = `${Math.round(Math.min(Math.max(r.left + r.width / 2, half + 12), innerWidth - half - 12) - half)}px`;
+  }
+  function showOthers(on) { if (on) placeOthers(); others.classList.toggle("on", on); others.inert = !on; othersButton.setAttribute("aria-expanded", String(on)); }
+  addEventListener("resize", fit);
+  document.fonts?.ready.then(fit);
 
   function draw() {
     root.classList.toggle("bare", bare);
@@ -160,6 +191,7 @@ export function edge(root, place) {
   }
   function setPeek(key) {
     clearTimeout(timers.peek); timers.peek = 0; wanted = key;
+    showOthers(key === OTHERS && othersButton.isConnected);
     const app = key && apps.find((a) => a.key === key && a.windows.length), el = app && [...dock.children].find((b) => b.dataset.app === key);
     if (!el) return seen.hide();
     const r = el.getBoundingClientRect();
@@ -167,8 +199,9 @@ export function edge(root, place) {
   }
   /** The first look waits a little, the next ones come quickly. On the way up to a picture, crossing another name changes nothing. */
   function pointAt(key) {
-    if (key === seen.key) { clearTimeout(timers.peek); timers.peek = 0; wanted = key; }
-    else if (key !== wanted || !timers.peek) { clearTimeout(timers.peek); wanted = key; timers.peek = setTimeout(() => setPeek(key), !key ? CLOSE_AFTER : seen.key ? PEEK_NEXT : PEEK_FIRST); }
+    const shown = othersUp() ? OTHERS : seen.key;
+    if (key === shown) { clearTimeout(timers.peek); timers.peek = 0; wanted = key; }
+    else if (key !== wanted || !timers.peek) { clearTimeout(timers.peek); wanted = key; timers.peek = setTimeout(() => setPeek(key), !key ? CLOSE_AFTER : shown ? PEEK_NEXT : PEEK_FIRST); }
   }
   // Only what stays put opens or closes it, so passing by does nothing.
   function later(name, want, is, set) {
@@ -185,9 +218,9 @@ export function edge(root, place) {
     if (s.full) { setPanel(false); setDock(false); return false; }
     if (!byKeys) later("panel", here && (panelUp ? inside(panel, x, y, 20) : x >= W - near && y >= H - near), panelUp, setPanel);
     const d = dock.getBoundingClientRect();
-    later("dock", here && !panelUp && (dockUp ? (seen.key && inside(seen.root, x, y, 18)) || x >= d.left - 24 && x <= d.right + 24 && y >= H - d.height - 40 : (y >= H - 3 && x > W * 0.2 && x < W * 0.8) || (!bare && inside(line, x, y))), dockUp, setDock);
+    later("dock", here && !panelUp && (dockUp ? (seen.key && inside(seen.root, x, y, 18)) || (othersUp() && inside(others, x, y, 18)) || x >= d.left - 24 && x <= d.right + 24 && y >= H - d.height - 40 : (y >= H - 3 && x > W * 0.2 && x < W * 0.8) || (!bare && inside(line, x, y))), dockUp, setDock);
     const at = here && document.elementFromPoint(x, Math.min(y, H - 1));
-    if (dockUp) { const name = at && at.closest?.("[data-app]")?.dataset.app; pointAt(name && apps.find((a) => a.key === name)?.windows.length ? name : seen.key && inside(seen.root, x, y, 18) ? seen.key : ""); }
+    if (dockUp) { const name = at && at.closest?.("[data-app]")?.dataset.app; pointAt(name === OTHERS || (othersUp() && inside(others, x, y, 18)) ? OTHERS : name && apps.find((a) => a.key === name)?.windows.length ? name : seen.key && inside(seen.root, x, y, 18) ? seen.key : ""); }
     return Boolean(at && at !== root && root.contains(at));
   }
 

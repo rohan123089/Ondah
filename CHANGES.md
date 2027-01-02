@@ -1,5 +1,10 @@
 # What's new
 
+## 0.23.1
+
+- **The bottom bar shows whole names.** The player at its end took room it didn't need, and every name was cut short for it.
+- **When the bar is really full,** apps that aren't open move behind a button such as **4 more**. Point at it to see them. Open apps stay in the bar as long as they fit, and the one you are in always does.
+
 ## 0.23.0
 
 - **The Windows key opens Find.** Before, it opened a list that only knew apps. Alt+Space still works, and pressing again closes it.

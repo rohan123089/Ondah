@@ -68,6 +68,7 @@ There is no bar on top, and nothing takes room from your windows.
 - **The dock** is your apps by name. Point at the short line at the bottom of the screen. A dot means open, the orange line is
   the app in front. Point at a name to see its windows live; click one to go there, or close it with ×. Right-click a name to keep it, take it out, close it or quit it completely.
   What is playing sits at its end, with previous, pause and next; click the song for the whole player.
+  Names are never cut to make room. When they don't all fit, apps that aren't open wait behind a button such as **4 more**.
 - **The ink drop** in the bottom right corner spreads into the time, battery, Wi-Fi, Bluetooth, sound, brightness and messages.
   It turns orange when the battery is low. **Hide the drop** hides it and the short line; the corner and the edge still answer.
   Ctrl+Alt+Q opens it from the keyboard.
@@ -272,6 +273,7 @@ npm install
 npm test
 npm run build
 node tools/screens.mjs <picture folder>
+node tools/dock.mjs <picture folder>
 ```
 
 ## License
